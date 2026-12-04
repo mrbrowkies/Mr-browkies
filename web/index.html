@@ -311,7 +311,7 @@ footer .legal{grid-column:1/-1;border-top:1px solid color-mix(in srgb, var(--cre
     <div><h4>Tienda</h4><ul><li><a href="#menu" data-filter="galletas">Galletas NY</a></li><li><a href="#menu" data-filter="brownies">Brownies</a></li><li><a href="#menu" data-filter="cajas">Cajas de regalo</a></li><li><a href="#mensaje">Brownies con mensaje</a></li></ul></div>
     <div><h4>Empresa</h4><ul><li><a href="#inicio">Nuestra cocina</a></li><li><a href="#menu" data-filter="ocasion">Regalos empresariales</a></li><li><a href="#preguntas">Eventos</a></li></ul></div>
     <div><h4>Ayuda</h4><ul><li><a href="#preguntas">Preguntas frecuentes</a></li><li><a href="#preguntas">Envíos y entregas</a></li><li><a href="#preguntas">Alérgenos</a></li></ul></div>
-    <div><h4>Redes</h4><ul><li>Instagram: <span style="user-select:all">@mrbrowkies</span></li><li>TikTok: <span style="user-select:all">@mrbrowkies</span></li><li>WhatsApp: <span style="user-select:all">+00 000 000 0000</span></li></ul></div>
+    <div><h4>Redes</h4><ul><li>Instagram: <span style="user-select:all">@mrbrowkies</span></li><li>TikTok: <span style="user-select:all">@mrbrowkies</span></li><li>WhatsApp: <a class="wa-link" href="#" target="_blank" rel="noopener"><span class="wa-num">+00 000 000 0000</span></a></li></ul></div>
     <div class="legal"><span>© 2026 MR. Browkies</span><span>Horneado a mano · Lunes a sábado, 9:00 a 19:00</span></div>
   </div>
 </footer>
@@ -322,8 +322,8 @@ footer .legal{grid-column:1/-1;border-top:1px solid color-mix(in srgb, var(--cre
   <div class="lines" id="lines"></div>
   <div class="foot">
     <div class="tot"><span>Total</span><span id="cart-total">$0</span></div>
-    <button class="btn btn-main" id="checkout">Copiar pedido para WhatsApp</button>
-    <div class="note">Copia tu pedido y pégalo en nuestro WhatsApp. Te confirmamos pago, fecha y hora de entrega.</div>
+    <button class="btn btn-main" id="checkout">Enviar pedido por WhatsApp</button>
+    <div class="note"><b>Pide con 24 horas de anticipación.</b> Horneamos tu pedido la mañana siguiente. Se abre WhatsApp con tu pedido ya escrito; solo envíalo y te confirmamos pago, fecha y hora de entrega.</div>
   </div>
 </aside>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -513,11 +513,19 @@ document.getElementById("cart-btn").addEventListener("click", () => openCart(tru
 document.getElementById("cart-close").addEventListener("click", () => openCart(false));
 scrim.addEventListener("click", () => openCart(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") openCart(false); });
-document.getElementById("checkout").addEventListener("click", async () => {
+// Número de WhatsApp: código de país + número, solo dígitos (ej. México: 52 + 10 dígitos).
+const WA_NUMBER = "";
+const WA_SHOW = "+00 000 000 0000";
+function waUrl(text){ return `https://wa.me/${WA_NUMBER}` + (text ? `?text=${encodeURIComponent(text)}` : ""); }
+document.querySelectorAll(".wa-num").forEach(el => el.textContent = WA_SHOW);
+document.querySelectorAll(".wa-link").forEach(a => a.href = waUrl(""));
+document.getElementById("checkout").addEventListener("click", () => {
   if (!cart.length){ say("Agrega algo al carrito primero."); return; }
-  const text = `Hola MR. Browkies, quiero hacer un pedido:\n` + cart.map(c => `• ${c.qty} × ${c.name} (${c.detail}) – ${money(c.qty * c.price)}`).join("\n") + `\nTotal: ${money(cart.reduce((s, c) => s + c.qty * c.price, 0))}`;
-  try { await navigator.clipboard.writeText(text); say("Pedido copiado. Pégalo en WhatsApp para enviarlo."); }
-  catch { say("No se pudo copiar. Inténtalo de nuevo o escríbenos tu pedido."); }
+  const text = `Hola MR. Browkies, quiero hacer un pedido:\n` + cart.map(c => `• ${c.qty} × ${c.name} (${c.detail}) – ${money(c.qty * c.price)}`).join("\n") + `\nTotal: ${money(cart.reduce((s, c) => s + c.qty * c.price, 0))}\n\nFecha de entrega deseada: `;
+  const w = window.open(waUrl(text), "_blank");
+  if (w) w.opener = null; else location.href = waUrl(text);
+  navigator.clipboard?.writeText(text).catch(() => {});
+  say("Abriendo WhatsApp con tu pedido.");
 });
 renderCart();
 

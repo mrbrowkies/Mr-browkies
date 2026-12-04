@@ -55,7 +55,7 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .hero .wrap>div:first-child{max-width:820px;min-width:0}
 
 /* Bruki */
-.browki-zone{position:relative;width:clamp(170px,22vw,250px);margin-right:clamp(0px,4vw,60px)}
+.browki-zone{position:relative;width:clamp(220px,28vw,340px);margin-right:clamp(0px,3vw,40px)}
 .browki{position:relative;z-index:3;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .browki:focus-visible{outline:3px solid var(--brown);outline-offset:6px;border-radius:24px}
 .browki svg{display:block;width:100%;height:auto;overflow:visible}
@@ -82,13 +82,13 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .browki-hint{display:block;text-align:center;font:600 .72rem/1 var(--f-slab);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:4px;transition:opacity .3s}
 .browki-hint.gone{opacity:0}
 @media (max-width:640px){
-  .hero .wrap{grid-template-columns:minmax(0,1fr) 96px;grid-template-areas:"eye eye" "h1 h1" "lead bro" "cta cta";column-gap:12px;row-gap:0;align-items:end}
+  .hero .wrap{grid-template-columns:minmax(0,1fr) 130px;grid-template-areas:"eye eye" "h1 h1" "lead bro" "cta cta";column-gap:12px;row-gap:0;align-items:end}
   .hero .wrap>div:first-child{display:contents}
   .hero .eyebrow{grid-area:eye}
   .hero h1{grid-area:h1}
   .hero .lead{grid-area:lead;align-self:center}
   .hero .ctas{grid-area:cta}
-  .browki-zone{grid-area:bro;width:96px;margin:8px 0 -6px}
+  .browki-zone{grid-area:bro;width:130px;margin:8px 0 -6px}
   .bubble{right:74%;top:-30px;max-width:200px;font-size:1.05rem;padding:10px 14px}
   .browki-hint{display:none}
 }

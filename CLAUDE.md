@@ -1,18 +1,62 @@
-# MR. Browkies
+# Mr. Browkies
 
-Negocio de galletas estilo New York (180 g, centro suave) y brownies fudgy, horneados a pedido.
-Pedidos por WhatsApp. Idioma de todo el contenido: español.
+Galletas estilo New York rellenas, hechas a mano en Coquimbo, Chile, con chocolate belga.
+Pedidos por interno en Instagram: [@mr_browkies](https://instagram.com/mr_browkies).
+Idioma de todo el contenido: español de Chile.
+
+Frase de marca: "Tus mejores momentos, ¡con el mejor sabor!"
+
+## Galletas
+Precio por unidad. No cambiar los nombres de las galletas.
+
+| Galleta | Precio | Descripción |
+|---|---|---|
+| Red Velvet | $3.500 | Masa de cacao con chips de chocolate blanco Callebaut W2, rellena de cheesecake. |
+| Oreo | $3.200 | Masa de Oreo con chips de chocolate semiamargo Callebaut 811, rellena de cheesecake. |
+| Clásica | $3.200 | Masa de vainilla con chips de chocolate semiamargo Callebaut 811, rellena de ganache de chocolate. |
+| Bon o Bon | $3.200 | Masa de vainilla con chips de chocolate de leche Callebaut 823, rellena de insert de Bon o Bon. |
+
+Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Instagram.
+
+## Pedidos
+- **Pedido mínimo:** 4 galletas.
+- **Descuento:** 10% en las galletas desde 6 unidades.
+- **Anticipación:** los pedidos se hacen con 24 horas de anticipación y se hornean la mañana siguiente.
+- **Pago:** transferencia o efectivo.
+- **Entregas:** en Coquimbo y La Serena. El envío es por pagar: se paga al recibir y el valor depende de la dirección.
+- **Cómo se pide:** por interno en Instagram. La página arma el mensaje del pedido para copiarlo y enviarlo.
+
+## Datos para clientes
+- **Duración:** hasta 7 días desde el horneado, si se siguen las indicaciones de conservación. Esas indicaciones aún no están escritas en la página.
+- **Cómo disfrutarlas:** a temperatura ambiente, o calentadas unos 15 segundos en el microondas o de 3 a 5 minutos en el horno, hasta que estén blanditas.
+- **Alérgenos:** contienen gluten (trigo), huevo, leche y soya. Algunos sabores llevan frutos secos o maní. Todo se prepara en la misma cocina, así que cualquier galleta puede tener trazas. Ante alergias o dudas, escribir antes de pedir.
+
+## Historia
+Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta que siempre quisimos encontrar? Es un equipo pequeño que busca provocar las ganas de devorar una galleta y quedarse pensando en la siguiente.
 
 ## Marca
-- Colores: crema `#F1E8CD`, café `#61372C`, chocolate oscuro `#311F1A`.
-- Logo: `marca/logo-cafe.png` (sobre fondos claros) y `marca/logo-crema.png` (sobre café).
-- Tono: cercano, antojable, directo. Sin emojis de relleno.
+- **Colores:**
 
-## Productos y precios (de ejemplo, por confirmar)
-- Galleta Clásica NY $65 · Red Velvet Rellena $75 · Caja Mix de Otoño desde $360
-- Brownies Signature desde $330 · Brownies con Mensaje $40 por pieza · Brownie Bites $90
-- Caja Browkie Mix desde $480 · Caja de Cumpleaños desde $360 · Regalos empresariales desde 24 piezas
+  | Rol | Nombre | Código |
+  |---|---|---|
+  | Fondo de página | Blanco, igual que el fondo del logo | `#FFFFFF` |
+  | Botones y acciones importantes ("Pedir", "Ver la carta") | Marrón Cacao, el rojizo del recuadro "MR." | `#5A231C` |
+  | Texto y títulos | Marrón Espresso | `#291612` |
+  | Etiquetas de precio | Beige Galleta | `#F1E1B8` |
+  | Fondo de las fotos de galletas | Beige claro | `#F4E9D8` |
+
+  Los colores de la página mandan por sobre el manual de marca.
+- **Tipografías web:** Jost para títulos, Poppins para texto y Arvo para etiquetas pequeñas. Son equivalentes cercanas a las del manual de marca.
+- **Logo:**
+  - `web/img/logo-w.png`: original sobre fondo blanco, el que usa la página.
+  - `marca/logo-cafe.png` y `marca/logo-crema.png`: versiones con fondo transparente.
+- **Isotipo:** `web/img/isotipo-64.png` y `web/img/isotipo-180.png`, para íconos.
+- **Mascota:** Bruki, una galleta con sombrero. En la página saluda con "¡Hola! Soy Bruki." y "¿Ya pediste tus galletas?".
+- **Tono:** cercano y directo, tuteando, antojable. Hablar de "galletas" o "cookies" y de pedir "por interno".
 
 ## Proyecto
-- `web/index.html`: landing de la tienda.
-- `.claude/skills/ig-*`: skills de Instagram (de github.com/Jakeschincariol/instagram-agent-skill, licencia incluida).
+- `web/index.html`: landing en un solo archivo, con carta, carrito, pedido por interno en Instagram, envíos, historia y preguntas frecuentes.
+- `web/img/`: fotos de las galletas (entera y partida), logo e isotipo.
+- `.claude/skills/ig-*`: skills de Instagram, tomadas de github.com/Jakeschincariol/instagram-agent-skill. La licencia está incluida.
+
+En `web/index.html`, los precios, el mínimo, el descuento y el usuario de Instagram se configuran al inicio del `<script>`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC` e `IG`. Si cambian, actualizar también este archivo.

@@ -311,7 +311,7 @@ footer .legal{grid-column:1/-1;border-top:1px solid color-mix(in srgb, var(--cre
     <div><h4>Tienda</h4><ul><li><a href="#menu" data-filter="galletas">Galletas NY</a></li><li><a href="#menu" data-filter="brownies">Brownies</a></li><li><a href="#menu" data-filter="cajas">Cajas de regalo</a></li><li><a href="#mensaje">Brownies con mensaje</a></li></ul></div>
     <div><h4>Empresa</h4><ul><li><a href="#inicio">Nuestra cocina</a></li><li><a href="#menu" data-filter="ocasion">Regalos empresariales</a></li><li><a href="#preguntas">Eventos</a></li></ul></div>
     <div><h4>Ayuda</h4><ul><li><a href="#preguntas">Preguntas frecuentes</a></li><li><a href="#preguntas">Envíos y entregas</a></li><li><a href="#preguntas">Alérgenos</a></li></ul></div>
-    <div><h4>Redes</h4><ul><li>Instagram: <span style="user-select:all">@mrbrowkies</span></li><li>TikTok: <span style="user-select:all">@mrbrowkies</span></li><li>WhatsApp: <a class="wa-link" href="#" target="_blank" rel="noopener"><span class="wa-num">+00 000 000 0000</span></a></li></ul></div>
+    <div><h4>Redes</h4><ul><li>Instagram: <span style="user-select:all">@mrbrowkies</span></li><li>TikTok: <span style="user-select:all">@mrbrowkies</span></li><li>WhatsApp: <a class="wa-link" href="#" target="_blank" rel="noopener"><span class="wa-num">+56 9 3266 1660</span></a></li></ul></div>
     <div class="legal"><span>© 2026 MR. Browkies</span><span>Horneado a mano · Lunes a sábado, 9:00 a 19:00</span></div>
   </div>
 </footer>
@@ -513,9 +513,9 @@ document.getElementById("cart-btn").addEventListener("click", () => openCart(tru
 document.getElementById("cart-close").addEventListener("click", () => openCart(false));
 scrim.addEventListener("click", () => openCart(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") openCart(false); });
-// Número de WhatsApp: código de país + número, solo dígitos (ej. México: 52 + 10 dígitos).
-const WA_NUMBER = "";
-const WA_SHOW = "+00 000 000 0000";
+// Número de WhatsApp: código de país + número, solo dígitos (Chile: 56 + 9 dígitos).
+const WA_NUMBER = "56932661660";
+const WA_SHOW = "+56 9 3266 1660";
 function waUrl(text){ return `https://wa.me/${WA_NUMBER}` + (text ? `?text=${encodeURIComponent(text)}` : ""); }
 document.querySelectorAll(".wa-num").forEach(el => el.textContent = WA_SHOW);
 document.querySelectorAll(".wa-link").forEach(a => a.href = waUrl(""));

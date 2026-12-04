@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mrbrowkiesweb.vercel.app/sitemap.xml
+Sitemap: https://www.mrbrowkies.com/sitemap.xml

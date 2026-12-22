@@ -55,7 +55,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - **Tono:** cercano y directo, tuteando, antojable. Hablar de "galletas" o "cookies" y de pedir "por interno".
 
 ## Proyecto
-- `web/index.html`: landing en un solo archivo, con carta, carrito, pedido por interno en Instagram, envíos, historia y preguntas frecuentes. La portada y la carta muestran primero la galleta partida (relleno); "Prueba las 4" agrega una de cada sabor sumando los precios de `PRODUCTS`; el formulario del pedido solo aparece cuando hay galletas.
+- `web/index.html`: landing en un solo archivo, con carta, carrito, pedido por interno en Instagram, envíos, historia y preguntas frecuentes.
 - `web/img/`: fotos de las galletas (entera y partida), logo, isotipo y `og.jpg` (imagen que aparece al compartir el enlace).
 - `web/robots.txt` y `web/sitemap.xml`: para Google.
 - Dominio: https://www.mrbrowkies.com (comprado en HostGator; `mrbrowkies.com` redirige a `www`). Publicada en Vercel, proyecto `mrbrowkiesweb`, también en https://mrbrowkiesweb.vercel.app (se actualiza sola al subir cambios a `main`; carpeta raíz del proyecto: `web`). Si cambia la dirección, actualizar `canonical`, `og:url`, `og:image` y el JSON-LD en `web/index.html`, además de `robots.txt` y `sitemap.xml`.

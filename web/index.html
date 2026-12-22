@@ -141,6 +141,42 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .hero-art figcaption b{font-family:var(--f-head);font-size:1.1rem;color:var(--brown)}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr;gap:28px}.hero-art{padding:28px 20px 50px}}
 
+/* galletas en la portada */
+.tira{grid-column:1/-1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tira li{position:relative;background:var(--beige);border-radius:20px;min-width:0}
+.tira li:nth-child(even){background:var(--cream)}
+.tira a{display:block;padding:16px;text-decoration:none}
+.tira img{display:block;width:100%;height:168px;object-fit:contain;filter:drop-shadow(0 12px 12px rgba(41,22,18,.18))}
+.tira b{display:block;margin-top:12px;font:700 1.35rem/1 var(--f-head)}
+.tira small{display:block;margin-top:6px;font-size:.95rem;color:var(--muted)}
+.tira button{position:absolute;right:14px;bottom:16px;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid var(--brown);background:var(--brown);color:var(--white);font:700 1.25rem/1 var(--f-body);cursor:pointer}
+.tira button.on{background:var(--white);color:var(--brown)}
+@media (max-width:860px){.tira{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-left:16px;margin:18px -16px 0;padding:0 16px;scrollbar-width:none}.tira::-webkit-scrollbar{display:none}.tira li{flex:0 0 232px;scroll-snap-align:start}}
+@media (max-width:640px){
+  .hero{padding-block:20px 22px}
+  .hero .wrap{grid-template-columns:minmax(0,1fr) 78px;grid-template-areas:"eye eye" "h1 h1" "lead bro" "tira tira" "cta cta"}
+  .hero .eyebrow{font-size:.74rem;letter-spacing:.08em}
+  .hero h1{font-size:2.2rem}
+  .hero .lead{font-size:1rem;margin-top:8px}
+  .browki-zone{width:78px;margin:8px 0 0}
+  .bubble{top:-30px;max-width:none;white-space:nowrap;font-size:.92rem;padding:7px 12px}
+  .tira{grid-area:tira}
+  .hero .ctas{margin-top:16px}
+  .hero .ctas .btn{width:100%;justify-content:center}
+  .hero .ctas .ghost{display:none}
+}
+
+.toast:empty{min-height:0;margin:0}
+/* prueba las 4 */
+.mix{background:var(--cream);border-radius:var(--r);padding:24px 28px;margin-bottom:22px;display:grid;grid-template-columns:1.1fr 1fr;gap:16px 32px;align-items:center}
+.mix-fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mix-fotos img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(41,22,18,.18))}
+.mix h3{font-size:clamp(1.8rem,3vw,2.2rem)}
+.mix p{margin-top:6px}
+.mix-buy{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.mix-price{font:800 1.7rem/1 var(--f-head);font-variant-numeric:tabular-nums}
+@media (max-width:760px){.mix{grid-template-columns:1fr;padding:22px}}
+
 /* sections */
 section{padding-block:80px}
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 40px;margin-bottom:36px}
@@ -164,6 +200,8 @@ section{padding-block:80px}
 .cookie .info{padding:20px 24px 24px;display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
 .cookie h3{font-size:clamp(1.7rem,3vw,2.1rem);text-transform:uppercase}
 .cookie p{font-size:.95rem;color:var(--muted);flex:1}
+.cookie .fill{flex:none;font:700 1.2rem/1.25 var(--f-head);color:var(--brown)}
+.cookie{scroll-margin-top:90px}
 .cookie .buy{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{width:38px;height:38px;border-radius:50%;border:2px solid var(--brown);background:transparent;color:var(--brown);font:700 1.2rem/1 var(--f-body);cursor:pointer}
@@ -185,18 +223,18 @@ section{padding-block:80px}
 
 /* pedir */
 #pedir{background:var(--soft)}
-.order{display:grid;grid-template-columns:1fr 1.1fr;gap:36px;align-items:start}
-.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:24px}
-.steps li{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:start}
-.steps .n{width:52px;height:52px;border-radius:50%;background:var(--brown);color:var(--white);display:grid;place-items:center;font:800 1.4rem/1 var(--f-head);padding-top:4px}
-.steps h3{font-size:1.45rem;color:var(--ink)}
-.steps p{color:var(--muted);margin-top:4px;font-size:.95rem}
-.ship{margin-top:30px;background:var(--white);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.order{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,auto);gap:12px 28px}
+.steps li{font:700 1.05rem/1.2 var(--f-head);display:flex;align-items:center;gap:10px}
+.steps .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--brown);color:var(--white);display:grid;place-items:center;padding-top:2px}
+@media (max-width:760px){.steps{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.steps li{flex-direction:column;align-items:flex-start;font-size:1rem}}
+.ship{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
 .ship b{font-family:var(--f-head);font-size:1.2rem;display:block;color:var(--ink)}
 .ship p{color:var(--muted);font-size:.93rem;margin-top:4px}
 .box{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:26px;min-width:0;box-shadow:0 10px 30px -18px rgba(41,22,18,.35)}
 .box h3{font-size:1.9rem}
 .box .empty{color:var(--muted);margin-top:10px}
+[hidden]{display:none!important}
 .lines{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;gap:8px}
 .lines li{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
 .total{display:flex;justify-content:space-between;border-top:2px solid var(--ink);margin-top:14px;padding-top:12px;font:800 1.4rem var(--f-head);font-variant-numeric:tabular-nums}
@@ -206,7 +244,8 @@ section{padding-block:80px}
 .box textarea{min-height:170px;resize:vertical}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .toast{font-size:.92rem;color:var(--brown);font-weight:600;min-height:1.4em;margin-top:10px}
-@media (max-width:860px){.order{grid-template-columns:1fr}}
+@media (max-width:860px){.order{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){section{padding-block:56px}.sec-head{margin-bottom:24px}}
 
 /* reglas del pedido */
 .rules{list-style:none;padding:0;margin:-12px 0 26px;display:flex;flex-wrap:wrap;gap:8px}
@@ -274,9 +313,9 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <div>
         <p class="eyebrow">Hecha a mano · Estilo New York</p>
         <h1>Las verdaderas New York cookies</h1>
-        <p class="lead">Chocolate belga y un relleno que llega al paladar.</p>
+        <p class="lead">Rellenas de verdad, con chocolate belga. En Coquimbo y La Serena.</p>
         <div class="ctas">
-          <a class="btn" href="#carta">Ver la carta</a>
+          <a class="btn" href="#carta">Armar mi pedido</a>
           <a class="btn ghost ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
             <span class="ig-handle">@mr_browkies</span>
@@ -326,6 +365,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         </button>
         <span class="browki-hint" id="browkiHint">Toca a Bruki</span>
       </div>
+      <ul class="tira" id="tira" aria-label="Sabores"></ul>
     </div>
   </section>
 
@@ -343,6 +383,14 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         <li class="hot"><b>10% de descuento</b> desde 6 galletas</li>
         <li><b>Pide con 24 h</b> de anticipación</li>
       </ul>
+      <div class="mix">
+        <div class="mix-fotos" id="mixFotos" aria-hidden="true"></div>
+        <div class="mix-info">
+          <h3>¿No sabes cuál? Prueba las 4</h3>
+          <p>Una de cada sabor. Con esto ya cumples el mínimo.</p>
+          <div class="mix-buy"><span class="mix-price" id="mixPrice"></span><button type="button" class="btn add-mix">Agregar las 4</button></div>
+        </div>
+      </div>
       <div class="menu" id="menu"></div>
       <div class="note">
         <div>
@@ -362,32 +410,29 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <p class="eyebrow">Pedidos por interno</p>
           <h2>Pide en 3 pasos</h2>
         </div>
-        <p>Armas tu pedido aquí, lo copias y nos lo mandas por mensaje directo en Instagram. Te respondemos para coordinar la entrega.</p>
+        <ol class="steps">
+          <li><span class="n">1</span>Elige tus galletas</li>
+          <li><span class="n">2</span>Copia el pedido</li>
+          <li><span class="n">3</span>Pégalo en Instagram</li>
+        </ol>
       </div>
       <div class="order">
-        <div>
-          <ol class="steps">
-            <li><span class="n">1</span><div><h3>Elige tus cookies</h3><p>Pulsa + en la carta. Las cantidades y el total aparecen aquí al lado.</p></div></li>
-            <li><span class="n">2</span><div><h3>Copia el pedido</h3><p>El mensaje queda escrito. Solo completa tu nombre y la dirección o el día.</p></div></li>
-            <li><span class="n">3</span><div><h3>Mándalo por interno</h3><p>Abre nuestro Instagram, pega el mensaje en un DM y coordinamos.</p></div></li>
-          </ol>
-          <div class="ship" id="envios">
-            <b>Entregas en Coquimbo y La Serena</b>
-            <p>Nos encontramos en Coquimbo y hacemos envíos tanto a Coquimbo como a La Serena. El envío es por pagar y su valor depende de la dirección desde donde pides.</p>
-          </div>
-        </div>
         <div class="box" aria-live="polite">
           <h3>Tu pedido</h3>
-          <p class="empty" id="empty">Todavía no has añadido nada. Pulsa + en la carta para empezar.</p>
+          <div class="empty" id="empty">
+            <p>Aún no eliges galletas. Parte con una de cada sabor o arma tu mezcla en la carta.</p>
+            <div class="actions"><button type="button" class="btn add-mix">Agregar una de cada</button><a class="btn ghost" href="#carta">Ir a la carta</a></div>
+          </div>
           <ul class="lines" id="lines"></ul>
           <div class="nudge" id="nudge" hidden>
             <p id="nudgeText"></p>
             <div class="bar" aria-hidden="true"><span id="nudgeBar"></span><i style="left:66.66%"></i></div>
-            <div class="marks" aria-hidden="true"><span style="left:66.66%">Mínimo 4</span><span style="left:100%">10% dcto. 6</span></div>
+            <div class="marks" aria-hidden="true"><span style="left:66.66%">Mín. 4</span><span style="left:100%">10% en 6</span></div>
           </div>
           <div class="sub" id="subRow" hidden><span>Subtotal</span><span id="subtotal">$0</span></div>
           <div class="sub disc" id="discRow" hidden><span>Descuento 10%</span><span id="discount">−$0</span></div>
           <div class="total" id="totalRow" hidden><span>Total<small>Envío por pagar</small></span><span id="total">$0</span></div>
+          <div id="datos" hidden>
           <label for="entrega">Entrega</label>
           <select id="entrega">
             <option value="Envío a La Serena (por pagar)">Envío a La Serena (por pagar)</option>
@@ -398,15 +443,20 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <option value="Transferencia">Transferencia</option>
             <option value="Efectivo">Efectivo</option>
           </select>
-          <label for="msg">Mensaje para enviar por Instagram</label>
-          <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas."></textarea>
+          <div id="msgWrap" hidden><label for="msg">Mensaje para enviar por Instagram</label>
+          <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas."></textarea></div>
           <div class="actions">
             <button class="btn" id="copy" type="button">Copiar pedido</button>
             <a class="btn ghost ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Abrir Instagram</a>
             <button class="btn ghost" id="clear" type="button">Vaciar</button>
           </div>
+          </div>
           <p class="toast" id="toast" role="status"></p>
         </div>
+        <div class="ship" id="envios">
+            <b>Entregas en Coquimbo y La Serena</b>
+            <p>Nos encontramos en Coquimbo y hacemos envíos tanto a Coquimbo como a La Serena. El envío es por pagar y su valor depende de la dirección desde donde pides.</p>
+          </div>
       </div>
     </div>
   </section>
@@ -464,27 +514,28 @@ const MINIMO = 4;          // pedido mínimo de galletas
 const DESC_DESDE = 6;      // desde cuántas galletas hay descuento
 const DESC = 0.10;         // 10% de descuento
 const PRODUCTS = [
-  {id:"red-velvet",name:"Red Velvet",desc:"Masa de cacao con chips de chocolate blanco Callebaut W2, rellena de cheesecake.",price:3500,img:"img/red-velvet.webp",cut:"img/red-velvet-cut.webp"},
-  {id:"oreo",name:"Oreo",desc:"Masa de Oreo con chips de chocolate semiamargo Callebaut 811, rellena de cheesecake.",price:3200,img:"img/oreo.webp",cut:"img/oreo-cut.webp"},
-  {id:"clasica",name:"Clásica",desc:"Masa de vainilla con chips de chocolate semiamargo Callebaut 811, rellena de ganache de chocolate.",price:3200,img:"img/clasica.webp",cut:"img/clasica-cut.webp"},
-  {id:"bon-o-bon",name:"Bon o Bon",desc:"Masa de vainilla con chips de chocolate de leche Callebaut 823, rellena de insert de Bon o Bon.",price:3200,img:"img/bon-o-bon.webp",cut:"img/bon-o-bon-cut.webp"}
+  {id:"red-velvet",name:"Red Velvet",fill:"Rellena de cheesecake",desc:"Masa de cacao con chips de chocolate blanco Callebaut W2.",price:3500,img:"img/red-velvet.webp",cut:"img/red-velvet-cut.webp"},
+  {id:"oreo",name:"Oreo",fill:"Rellena de cheesecake",desc:"Masa de Oreo con chips de chocolate semiamargo Callebaut 811.",price:3200,img:"img/oreo.webp",cut:"img/oreo-cut.webp"},
+  {id:"clasica",name:"Clásica",fill:"Rellena de ganache de chocolate",desc:"Masa de vainilla con chips de chocolate semiamargo Callebaut 811.",price:3200,img:"img/clasica.webp",cut:"img/clasica-cut.webp"},
+  {id:"bon-o-bon",name:"Bon o Bon",fill:"Rellena de insert de Bon o Bon",desc:"Masa de vainilla con chips de chocolate de leche Callebaut 823.",price:3200,img:"img/bon-o-bon.webp",cut:"img/bon-o-bon-cut.webp"}
 ];
 /* ============================================ */
 
 const clp = n => "$" + n.toLocaleString("es-CL");
 const menu = document.getElementById("menu");
 menu.innerHTML = PRODUCTS.map(p=>`
-  <article class="cookie">
+  <article class="cookie" id="c-${p.id}">
     <div class="photo">
-      <div class="slides" id="slides-${p.id}" tabindex="0" aria-label="Fotos de la ${p.name}. Desliza para ver el relleno">
-        <div class="slide"><img src="${p.img}" alt="Cookie ${p.name} entera" draggable="false"></div>
+      <div class="slides" id="slides-${p.id}" tabindex="0" aria-label="Fotos de la ${p.name}. Desliza para verla entera">
         <div class="slide"><img src="${p.cut}" alt="Cookie ${p.name} partida por la mitad mostrando el relleno" draggable="false"></div>
+        <div class="slide"><img src="${p.img}" alt="Cookie ${p.name} entera" draggable="false"></div>
       </div>
-      <button type="button" class="flip" id="flip-${p.id}">Ver relleno →</button>
-      <div class="dots"><button type="button" id="dot0-${p.id}" data-go="0" aria-label="Ver entera" aria-current="true"></button><button type="button" id="dot1-${p.id}" data-go="1" aria-label="Ver relleno" aria-current="false"></button></div>
+      <button type="button" class="flip" id="flip-${p.id}">Ver entera →</button>
+      <div class="dots"><button type="button" id="dot0-${p.id}" data-go="0" aria-label="Ver relleno" aria-current="true"></button><button type="button" id="dot1-${p.id}" data-go="1" aria-label="Ver entera" aria-current="false"></button></div>
     </div>
     <div class="info">
       <h3>${p.name}</h3>
+      <p class="fill">${p.fill}</p>
       <p>${p.desc}</p>
       <div class="buy">
         <span class="pill">${clp(p.price)}</span>
@@ -497,6 +548,15 @@ menu.innerHTML = PRODUCTS.map(p=>`
     </div>
   </article>`).join("");
 
+/* portada: las 4 partidas, con botón directo */
+const TIRA=["oreo","red-velvet","clasica","bon-o-bon"].map(id=>PRODUCTS.find(p=>p.id===id));
+const tira=document.getElementById("tira");
+tira.innerHTML=TIRA.map(p=>`
+  <li><a href="#c-${p.id}"><img src="${p.cut}" alt="Cookie ${p.name} partida, con su relleno a la vista"><b>${p.name}</b><small>${clp(p.price)}</small></a>
+  <button type="button" id="t-${p.id}" data-add="${p.id}" aria-label="Añadir una ${p.name}">+</button></li>`).join("");
+document.getElementById("mixFotos").innerHTML=PRODUCTS.map(p=>`<img src="${p.cut}" alt="">`).join("");
+document.getElementById("mixPrice").textContent=clp(PRODUCTS.reduce((a,p)=>a+p.price,0));
+
 function goSlide(sl,i){
   const smooth=!matchMedia("(prefers-reduced-motion: reduce)").matches;
   sl.scrollTo({left:i*sl.clientWidth,behavior:smooth?"smooth":"auto"});
@@ -505,7 +565,7 @@ function goSlide(sl,i){
 function setSlide(sl,i){
   const c=sl.closest(".cookie");if(c.classList.contains("open")===(i===1))return;
   c.classList.toggle("open",i===1);
-  c.querySelector(".flip").textContent=i===1?"← Ver entera":"Ver relleno →";
+  c.querySelector(".flip").textContent=i===1?"← Ver relleno":"Ver entera →";
   c.querySelectorAll("[data-go]").forEach(d=>d.setAttribute("aria-current",String(Number(d.dataset.go)===i)));
 }
 document.querySelectorAll(".slides").forEach(sl=>{
@@ -527,6 +587,11 @@ menu.addEventListener("click",e=>{
   const id=b.dataset.id;cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
   if(!cart[id])delete cart[id];render();
 });
+tira.addEventListener("click",e=>{const b=e.target.closest("[data-add]");if(!b)return;cart[b.dataset.add]=(cart[b.dataset.add]||0)+1;render()});
+document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>{
+  PRODUCTS.forEach(p=>cart[p.id]=(cart[p.id]||0)+1);render();
+  const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
+}));
 const entrega=document.getElementById("entrega");
 entrega.addEventListener("change",render);
 const pago=document.getElementById("pago");
@@ -551,6 +616,9 @@ function render(){
   const {lines,n,sub,desc,total}=calc();
   PRODUCTS.forEach(p=>{document.getElementById("q-"+p.id).textContent=cart[p.id]||0});
   document.getElementById("empty").hidden=n>0;
+  document.getElementById("datos").hidden=!n;
+  document.getElementById("msgWrap").hidden=n<MINIMO;
+  TIRA.forEach(p=>{const b=document.getElementById("t-"+p.id),q=cart[p.id]||0;b.textContent=q||"+";b.classList.toggle("on",q>0)});
   document.getElementById("lines").innerHTML=lines.map(({p,q})=>`<li><span>${q} × ${p.name}</span><span>${clp(q*p.price)}</span></li>`).join("");
   const nd=document.getElementById("nudge");
   nd.hidden=!n; nd.classList.toggle("ok",n>=DESC_DESDE);

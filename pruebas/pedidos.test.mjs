@@ -6,7 +6,7 @@ import pg from "../web/node_modules/pg/lib/index.js";
 
 if (!/prueba/.test(process.env.DATABASE_URL ?? "")) throw new Error("Usa una base cuyo nombre incluya 'prueba'.");
 process.env.PANEL_CLAVE = "clave-de-prueba-123";
-const { calendario, instante, local, sumarDias } = await import("../web/api/_lib/fechas.mjs");
+const { calendario, local, sumarDias } = await import("../web/api/_lib/fechas.mjs");
 const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
 const db = await import("../web/api/_lib/db.mjs");
 const { GET: disponibilidad } = await import("../web/api/disponibilidad.mjs");
@@ -22,23 +22,19 @@ after(async () => { await sql.end(); await db.cerrar(); });
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
 const pasado = sumarDias(local(new Date()).fecha, 2);
 let k = 0;
-const pedido = (x = {}) => ({ clave: `prueba-${Date.now()}-${k++}`.padEnd(20, "0"), items: { clasica: 4 }, total: 12800, nombre: "Ana", contacto: "9 1234 5678", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", fecha: pasado, hora: "15:00", ...x });
+const pedido = (x = {}) => ({ clave: `prueba-${Date.now()}-${k++}`.padEnd(20, "0"), items: { clasica: 4 }, total: 12800, nombre: "Ana", contacto: "9 1234 5678", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", fecha: pasado, ...x });
 const enviar = async (x, ip = "1.1.1.1") => { const r = await pedir(req(pedido(x), { "x-real-ip": ip })); return { s: r.status, ...(await r.json()) }; };
 const sesion = async () => (await entrar(req({ clave: "clave-de-prueba-123" }))).headers.get("set-cookie").split(";")[0];
 const accion = async (b, cookie) => { const r = await panel.POST(req(b, cookie ? { cookie } : {})); return { s: r.status, ...(await r.json()) }; };
 const libre = async () => (await (await disponibilidad(new Request("http://x"))).json()).dias.find(d => d.fecha === pasado)?.libre;
 
-test("hora de Chile, en verano y en invierno", () => {
-  assert.equal(new Date(instante("2026-12-24", "15:00")).toISOString(), "2026-12-24T18:00:00.000Z");
-  assert.equal(new Date(instante("2026-07-01", "15:00")).toISOString(), "2026-07-01T19:00:00.000Z");
-});
-
-test("respeta las 24 horas de anticipación", () => {
-  const dias = calendario({ ajustes: { cupo_dia: 10, hora_desde: 12, hora_hasta: 20 }, cupos: {}, ocupadas: {}, anticipacion: 24, ahora: new Date(instante("2026-12-23", "15:30")) });
-  assert.deepEqual(dias[0].horas, []);
-  assert.equal(dias[1].fecha, "2026-12-24");
-  assert.equal(dias[1].horas[0], "16:00");
-  assert.equal(dias[2].horas[0], "12:00");
+test("se pide hasta la medianoche de Chile para el día siguiente", () => {
+  const primero = ahora => calendario({ ajustes: { cupo_dia: 10 }, cupos: {}, ocupadas: {}, ahora: new Date(ahora) }).find(d => d.abierto).fecha;
+  /* verano (UTC-3) e invierno (UTC-4) */
+  assert.equal(primero("2026-12-24T02:59:00Z"), "2026-12-24");
+  assert.equal(primero("2026-12-24T03:00:00Z"), "2026-12-25");
+  assert.equal(primero("2026-07-02T03:59:00Z"), "2026-07-02");
+  assert.equal(primero("2026-07-02T04:00:00Z"), "2026-07-03");
 });
 
 test("reconoce celulares y usuarios de Instagram", () => {
@@ -76,9 +72,9 @@ test("el servidor revisa mínimo, precio, sabores, día y datos", async () => {
   assert.equal((await enviar({ items: { clasica: 4.5 } })).s, 400);
   assert.equal((await enviar({ items: { clasica: 8, oreo: -4 } })).s, 400);
   assert.equal((await enviar({ fecha: sumarDias(pasado, -2) })).s, 409);
+  assert.equal((await enviar({ fecha: sumarDias(pasado, -1) })).s, 201);
   assert.equal((await enviar({ fecha: sumarDias(pasado, 60) })).s, 409);
   assert.equal((await enviar({ fecha: "2026-02-31" })).s, 400);
-  assert.equal((await enviar({ hora: "03:00" })).s, 409);
   assert.equal((await enviar({ contacto: "" })).s, 400);
   await db.guardarAjustes({ pausados: ["clasica"] });
   const r = await enviar(); assert.equal(r.s, 409); assert.match(r.error, /Clásica/);

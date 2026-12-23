@@ -38,6 +38,9 @@ header img{height:36px;width:auto;display:block}
 .hornear{background:var(--claro);border-radius:18px;padding:14px 18px;margin-top:10px}
 .hornear ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-weight:500}
 .hornear b{font:800 1.2rem/1 var(--head)}
+.comuna{font-size:1.12rem;margin-top:18px}
+.comuna .suave{font-family:var(--body);font-weight:400;margin-left:4px}
+.ped .datos a{color:var(--brown);font-weight:600;white-space:nowrap}
 .ped .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .ped h3{font-size:1.25rem}
 .ped .monto{text-align:right;font:800 1.25rem/1.15 var(--head);font-variant-numeric:tabular-nums}
@@ -50,6 +53,7 @@ header img{height:36px;width:auto;display:block}
 .ped.pasado{opacity:.72}
 label{display:block;font-weight:600;font-size:.92rem;margin-top:14px}
 input,select,textarea{width:100%;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 16px/1.4 var(--body);padding:11px 12px}
+.dos select{padding-inline:8px 2px}
 textarea{min-height:140px;resize:vertical}
 .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:0 12px}
 .cupo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
@@ -118,13 +122,12 @@ dialog h2{font-size:1.5rem}
     <p class="linea"><span>Total</span><b id="nuevoTotal"></b></p>
     <div class="dos">
       <div><label for="nFecha">Día</label><input id="nFecha" type="date"></div>
-      <div><label for="nHora">Hora</label><select id="nHora"></select></div>
       <div><label for="nNombre">Nombre</label><input id="nNombre" maxlength="60" autocomplete="off"></div>
       <div><label for="nContacto">Instagram o celular</label><input id="nContacto" maxlength="60" autocomplete="off" autocapitalize="none"></div>
       <div><label for="nComuna">Comuna</label><select id="nComuna"><option>La Serena</option><option>Coquimbo</option></select></div>
       <div><label for="nPago">Pago</label><select id="nPago"><option>Transferencia</option><option>Efectivo</option></select></div>
+      <div><label for="nDireccion">Dirección</label><input id="nDireccion" maxlength="120" autocomplete="off"></div>
     </div>
-    <label for="nDireccion">Dirección</label><input id="nDireccion" maxlength="120" autocomplete="off">
     <p class="error" id="nuevoError" role="alert"></p>
     <div class="acc"><button class="btn">Guardar pedido</button><button class="liga" type="button" id="nuevoCerrar">Cerrar</button></div>
   </form>
@@ -189,11 +192,12 @@ function tarjeta(p){
     :p.pagado?'<span class="estado ok">Pagado</span>':`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":"Falta transferencia"}</span>`;
   const items=TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ");
   const b=(t,x,c="liga")=>`<button type="button" class="${c}" data-id="${p.id}" data-c='${JSON.stringify(x)}'>${t}</button>`;
+  const mapa=p.direccion?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Ver mapa</a>`:"";
   return `<article class="tarjeta ped${p.estado==="activo"?"":" pasado"}">
-    <div class="cab"><div><h3>${esc(p.hora)} · ${esc(p.nombre)}</h3><p class="suave">${esc(p.codigo)}${p.origen==="panel"?" · anotado por ti":""}</p></div>
+    <div class="cab"><div><h3>${esc(p.nombre)}</h3><p class="suave">${esc(p.codigo)}${p.origen==="panel"?" · anotado por ti":""}</p></div>
     <div class="monto">${clp(p.total)}<br>${est}</div></div>
     <p class="items">${items}</p>
-    <p class="datos">${esc([p.direccion,p.comuna].filter(Boolean).join(", "))}${p.contacto?"<br>"+esc(p.contacto):""}</p>
+    <p class="datos">${esc([p.direccion,p.comuna].filter(Boolean).join(", "))}${mapa}${p.contacto?"<br>"+esc(p.contacto):""}</p>
     <div class="acc">${p.estado==="activo"
       ?(p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
         +contacto(p)+(p.pagado?b("Quitar pago",{pagado:false}):"")+b("Cancelar",{estado:"cancelado"})
@@ -208,7 +212,8 @@ function pintarPedidos(){
     const dia=D.dias.find(d=>d.fecha===f),suma={};
     ps.forEach(p=>Object.entries(p.items).forEach(([id,q])=>suma[id]=(suma[id]||0)+q));
     h+=`<div class="dia-cab"><h2>${f===D.hoy?"Hoy, ":""}${larga(f)}</h2><span class="suave">${dia?(dia.cupo?`${dia.usadas} de ${dia.cupo}`:`${dia.usadas} · día cerrado`):"Atrasado"}</span></div>
-      <div class="hornear"><span class="suave">Por hornear y entregar</span><ul>${TIENDA.PRODUCTS.filter(p=>suma[p.id]).map(p=>`<li><b>${suma[p.id]}</b> ${esc(p.name)}</li>`).join("")}</ul></div>${ps.map(tarjeta).join("")}`;
+      <div class="hornear"><span class="suave">Por hornear y entregar · recorrido desde las ${hh(D.ajustes.salida)}</span><ul>${TIENDA.PRODUCTS.filter(p=>suma[p.id]).map(p=>`<li><b>${suma[p.id]}</b> ${esc(p.name)}</li>`).join("")}</ul></div>`
+      +["La Serena","Coquimbo"].map(c=>[c,ps.filter(p=>p.comuna===c)]).filter(([,x])=>x.length).map(([c,x])=>`<h3 class="comuna">${c} <span class="suave">${x.length===1?"1 entrega":x.length+" entregas"}</span></h3>${x.map(tarjeta).join("")}`).join("");
   }
   if(!activos.length)h=`<div class="tarjeta" style="margin-top:24px"><h2>No hay pedidos pendientes</h2><p class="suave" style="margin-top:6px">Los nuevos aparecen aquí solos. Si te llega uno por Instagram, usa “Anotar pedido”.</p></div>`;
   if(otros.length)h+=`<button type="button" class="liga" id="pasados" style="margin-top:24px" aria-expanded="${verPasados}">${verPasados?"Ocultar":"Ver"} entregados y cancelados (${otros.length})</button>${verPasados?otros.map(p=>`<p class="suave" style="margin-top:16px">${larga(p.fecha)}</p>${tarjeta(p)}`).join(""):""}`;
@@ -246,14 +251,14 @@ function pintarAjustes(){
   const a=D.ajustes,op=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?" selected":""}>${hh(h)}</option>`).join("");
   $("ajustes").innerHTML=`<form class="tarjeta" id="ajForm" style="margin-top:24px">
     <label for="aCupo" style="margin-top:0">¿Cuántas galletas puedes hornear al día?</label><input id="aCupo" type="number" inputmode="numeric" min="0" max="1000" value="${a.cupo_dia}">
-    <div class="dos"><div><label for="aDesde">Entregas desde</label><select id="aDesde">${op(a.hora_desde)}</select></div><div><label for="aHasta">Hasta</label><select id="aHasta">${op(a.hora_hasta)}</select></div></div>
+    <label for="aSalida">¿Desde qué hora sales a repartir?</label><select id="aSalida">${op(a.salida)}</select>
     <label for="aBanco">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
     <p class="suave" style="margin-top:6px">Los ve el cliente solo después de confirmar un pedido con transferencia.</p>
     <div class="acc"><button class="btn">Guardar ajustes</button></div></form>
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
-  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),hora_desde:Number($("aDesde").value),hora_hasta:Number($("aHasta").value),transferencia:$("aBanco").value}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
+  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),salida:Number($("aSalida").value),transferencia:$("aBanco").value}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
 let ajSucio=false;
 $("ajustes").addEventListener("input",()=>ajSucio=true);
 $("ajustes").addEventListener("click",async e=>{if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
@@ -276,7 +281,6 @@ function pintarN(){
 $("anotar").addEventListener("click",()=>{
   N={};claveN=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
   $("nuevoForm").reset();$("nFecha").min=D.hoy;$("nFecha").value=D.dias[1].fecha;
-  $("nHora").innerHTML=Array.from({length:24},(_,h)=>`<option${h===D.ajustes.hora_desde?" selected":""}>${hh(h)}</option>`).join("");
   pintarN();$("nuevo").showModal();
 });
 $("nuevoItems").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.p;N[id]=Math.max(0,(N[id]||0)+Number(b.dataset.d));if(!N[id])delete N[id];pintarN();$(b.id).focus()});
@@ -285,7 +289,7 @@ $("nuevoCerrar").onclick=()=>$("nuevo").close();
 $("nuevoForm").addEventListener("submit",async e=>{
   e.preventDefault();
   try{
-    D=await api("datos","POST",{accion:"crear",pedido:{clave:claveN,items:N,fecha:$("nFecha").value,hora:$("nHora").value,nombre:$("nNombre").value,contacto:$("nContacto").value,comuna:$("nComuna").value,pago:$("nPago").value,direccion:$("nDireccion").value}});
+    D=await api("datos","POST",{accion:"crear",pedido:{clave:claveN,items:N,fecha:$("nFecha").value,nombre:$("nNombre").value,contacto:$("nContacto").value,comuna:$("nComuna").value,pago:$("nPago").value,direccion:$("nDireccion").value}});
     $("nuevo").close();pintar();avisar("Pedido anotado.");
   }catch(e){$("nuevoError").textContent=e.message}
 });

@@ -5,7 +5,7 @@ import { formatoDia } from "./texto.mjs";
 export async function avisarPedido(p) {
   const { TELEGRAM_BOT_TOKEN: bot, TELEGRAM_CHAT_ID: chat } = process.env;
   if (!bot || !chat) return;
-  const text = `🍪 Pedido nuevo ${p.codigo}\n${p.galletas} galletas · $${p.total.toLocaleString("es-CL")} · ${p.pago}\nEntrega: ${formatoDia(p.fecha)}, ${p.hora}`;
+  const text = `🍪 Pedido nuevo ${p.codigo}\n${p.galletas} galletas · $${p.total.toLocaleString("es-CL")} · ${p.pago}\nEntrega: ${formatoDia(p.fecha)}, ${p.comuna}`;
   try {
     const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
       method: "POST", headers: { "content-type": "application/json" },

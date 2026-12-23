@@ -5,7 +5,7 @@ const TIENDA = {
   MINIMO: 4,          // pedido mínimo de galletas
   DESC_DESDE: 6,      // desde cuántas galletas hay descuento
   DESC: 0.10,         // 10% de descuento
-  ANTICIPACION: 24,   // horas de anticipación
+  SALIDA: 17,         // hora en que parte el recorrido de entregas (se puede cambiar en el panel)
   PRODUCTS: [
     {id:"clasica",name:"Clásica",fill:"Rellena de ganache de chocolate",desc:"Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate.",price:3200,img:"img/clasica.webp"},
     {id:"oreo",name:"Oreo",fill:"Rellena de cheesecake",desc:"Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema.",price:3200,img:"img/oreo.webp"},

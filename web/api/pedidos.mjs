@@ -10,6 +10,6 @@ export const POST = ruta(async request => {
     throw new Aviso("Recibimos muchos pedidos seguidos desde tu conexión. Escríbenos por Instagram.", 429);
   const { pedido, ajustes, nuevo } = await crearPedido(datos);
   if (nuevo) waitUntil(avisarPedido(pedido));
-  const { codigo, fecha, hora, galletas, total, pago } = pedido;
-  return json({ codigo, fecha, hora, galletas, total, pago, transferencia: pago === "Transferencia" ? ajustes.transferencia : "" }, 201);
+  const { codigo, fecha, galletas, total, pago } = pedido;
+  return json({ codigo, fecha, salida: ajustes.salida, galletas, total, pago, transferencia: pago === "Transferencia" ? ajustes.transferencia : "" }, 201);
 });

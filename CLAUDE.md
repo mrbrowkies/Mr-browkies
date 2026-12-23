@@ -25,11 +25,11 @@ Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Ins
 ## Pedidos
 - **Pedido mínimo:** 4 galletas.
 - **Descuento:** 10% en las galletas desde 6 unidades.
-- **Anticipación:** los pedidos se hacen con 24 horas de anticipación y se hornean la mañana siguiente.
+- **Anticipación:** se pide como mínimo el día anterior, a cualquier hora (hasta las 23:59), y se hornea la mañana de la entrega.
 - **Pago:** transferencia o efectivo.
-- **Entregas:** en Coquimbo y La Serena. El envío es por pagar: se paga al recibir y el valor depende de la dirección.
-- **Cómo se pide:** en la página, eligiendo un día con cupo y confirmando ahí mismo. Se guardan nombre, contacto, dirección, día y hora, solo para preparar y entregar el pedido. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
-- **Cupo diario:** cuántas galletas se pueden hornear por día. Se cambia en el panel (`/panel`), igual que los días cerrados, los sabores pausados, el horario de entrega y los datos para transferir. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten cupo.
+- **Entregas:** en Coquimbo y La Serena, en un solo recorrido al día desde las 17:00. El cliente elige el día, no la hora. El envío es por pagar: se paga al recibir y el valor depende de la dirección.
+- **Cómo se pide:** en la página, eligiendo un día con cupo y confirmando ahí mismo. Se guardan nombre, contacto, dirección y día, solo para preparar y entregar el pedido. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
+- **Cupo diario:** cuántas galletas se pueden hornear por día. Se cambia en el panel (`/panel`), igual que los días cerrados, los sabores pausados, la hora de salida y los datos para transferir. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten cupo.
 - **Más adelante:** pago en línea con Flow, que ofrece Apple Pay y Google Pay.
 
 ## Datos para clientes
@@ -72,6 +72,6 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - Dominio: https://www.mrbrowkies.com (comprado en HostGator; `mrbrowkies.com` redirige a `www`). Publicada en Vercel, proyecto `mrbrowkiesweb`, también en https://mrbrowkiesweb.vercel.app (se actualiza sola al subir cambios a `main`; carpeta raíz del proyecto: `web`). Si cambia la dirección, actualizar `canonical`, `og:url`, `og:image` y el JSON-LD en `web/index.html`, además de `robots.txt` y `sitemap.xml`.
 - `.claude/skills/ig-*`: skills de Instagram, tomadas de github.com/Jakeschincariol/instagram-agent-skill. La licencia está incluida.
 
-Los precios, el mínimo, el descuento, la anticipación y el usuario de Instagram se configuran en `web/datos.js`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC`, `ANTICIPACION` e `IG`. Si cambian, actualizar también este archivo y los textos de `web/index.html` que los mencionan.
+Los precios, el mínimo, el descuento, la hora de salida y el usuario de Instagram se configuran en `web/datos.js`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC`, `SALIDA` e `IG`. Si cambian, actualizar también este archivo y los textos de `web/index.html` que los mencionan.
 
 Variables en Vercel: `DATABASE_URL` (la crea la base Neon al conectarla al proyecto), `PANEL_CLAVE` (10 caracteres o más) y, opcionales para avisos al celular, `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`. Si falta la base o falla, la página vuelve sola al pedido por Instagram.

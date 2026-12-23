@@ -9,7 +9,7 @@ const url = () => process.env.DATABASE_URL || process.env.POSTGRES_URL;
 export const hayBase = () => Boolean(url());
 
 /* Valores iniciales; después mandan los que guardes en el panel */
-const AJUSTES = { cupo_dia: 24, hora_desde: 12, hora_hasta: 20, pausados: [], transferencia: "" };
+const AJUSTES = { cupo_dia: 24, salida: TIENDA.SALIDA, pausados: [], transferencia: "" };
 
 const TABLAS = `
   create table if not exists ajustes (clave text primary key, valor jsonb not null);
@@ -23,7 +23,6 @@ const TABLAS = `
     creado timestamptz not null default now(),
     origen text not null,
     fecha date not null,
-    hora text not null,
     nombre text not null,
     contacto text not null,
     comuna text not null,
@@ -77,7 +76,7 @@ async function leerEstado(c, ahora) {
   const oc = await c.query("select fecha::text, sum(galletas)::int as n from pedidos where fecha >= $1 and estado <> 'cancelado' group by fecha", [hoy]);
   const ajustes = { ...AJUSTES, ...Object.fromEntries(aj.rows.map(r => [r.clave, r.valor])) };
   const dias = calendario({
-    ajustes, ahora, anticipacion: TIENDA.ANTICIPACION,
+    ajustes, ahora,
     cupos: Object.fromEntries(cu.rows.map(r => [r.fecha, r.cupo])),
     ocupadas: Object.fromEntries(oc.rows.map(r => [r.fecha, r.n])),
   });
@@ -101,9 +100,9 @@ export async function crearPedido(p, { manual = false, ahora = new Date() } = {}
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, hora, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *, fecha::text as fecha`,
-      [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.hora, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *, fecha::text as fecha`,
+      [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
         JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total]);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
@@ -111,8 +110,8 @@ export async function crearPedido(p, { manual = false, ahora = new Date() } = {}
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, hora, nombre, contacto, comuna, direccion, pago, items, galletas, total, pagado, estado
-     from pedidos where fecha >= $1 order by fecha, hora, id`, [sumarDias(local(ahora).fecha, -60)]);
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, total, pagado, estado
+     from pedidos where fecha >= $1 order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
 

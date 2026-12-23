@@ -216,7 +216,7 @@ p{text-wrap:pretty}
 @media (max-width:860px){.order{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){section{padding-block:56px}.sec-head{margin-bottom:24px}}
 
-/* pedido en la página: día, hora y confirmación */
+/* pedido en la página: día y confirmación */
 .dias{border:0;margin:18px 0 0;padding:0;min-width:0}
 .dias legend{font-weight:600;font-size:.9rem;padding:0}
 .dias-fila{display:flex;gap:8px;overflow-x:auto;margin:0 -26px;padding:8px 26px 10px;scrollbar-width:thin;overscroll-behavior-x:contain}
@@ -327,7 +327,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <ul class="rules" aria-label="Condiciones del pedido">
         <li><b>4 galletas</b> pedido mínimo</li>
         <li><b>10% dcto.</b> desde 6</li>
-        <li><b>24 horas</b> de anticipación</li>
+        <li><b>1 día antes</b> a cualquier hora</li>
       </ul>
       <div class="menu" id="menu"></div>
       <div class="mix">
@@ -399,10 +399,9 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <fieldset class="dias" data-modo="web" hidden>
             <legend>¿Qué día las quieres?</legend>
             <div class="dias-fila" id="dias"></div>
+            <p class="nota">Pide hoy, a cualquier hora, y recibe desde mañana. Repartimos en un solo recorrido, desde las <span class="salida">17:00</span>.</p>
           </fieldset>
           <div class="campos">
-            <div data-modo="web" hidden><label for="hora">Hora de entrega</label>
-            <select id="hora"></select></div>
             <div><label for="entrega">Entrega</label>
             <select id="entrega">
               <option value="Envío a La Serena (por pagar)">Envío a La Serena</option>
@@ -417,12 +416,12 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <input id="nombre" type="text" maxlength="60" autocomplete="name" placeholder="Tu nombre"></div>
             <div class="ancho" data-modo="web" hidden><label for="contacto">Tu Instagram o celular</label>
             <input id="contacto" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@tu_usuario o 9 1234 5678"></div>
-            <div data-modo="ig"><label for="cuando">Día y hora</label>
-            <input id="cuando" type="text" maxlength="60" autocomplete="off" placeholder="Ej: viernes a las 17:00" aria-describedby="cuandoNota"></div>
+            <div data-modo="ig"><label for="cuando">Día</label>
+            <input id="cuando" type="text" maxlength="60" autocomplete="off" placeholder="Ej: viernes" aria-describedby="cuandoNota"></div>
             <div class="ancho"><label for="direccion">Dirección</label>
             <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector"></div>
           </div>
-          <p class="nota" id="cuandoNota" data-modo="ig">Pide con 24 horas de anticipación. Tus datos solo van en el mensaje: la página no los guarda.</p>
+          <p class="nota" id="cuandoNota" data-modo="ig">Repartimos desde las <span class="salida">17:00</span>. Pide como mínimo el día anterior. Tus datos solo van en el mensaje: la página no los guarda.</p>
           <p class="nota" data-modo="web" hidden>Guardamos tus datos solo para preparar y entregar tu pedido. Si tienes alguna alergia, escríbenos antes de pedir.</p>
           <details id="msgWrap" class="vermsg" hidden><summary>Ver el mensaje</summary>
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
@@ -441,7 +440,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           </div>
         <div class="ship" id="envios">
             <b>Entregas en Coquimbo y La&nbsp;Serena</b>
-            <p>El envío lo pagas al recibir y su valor depende de tu dirección.</p>
+            <p>Salimos a repartir desde las <span class="salida">17:00</span>. El envío lo pagas al recibir y su valor depende de tu dirección.</p>
           </div>
         </div>
       </div>
@@ -463,7 +462,8 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
     <div class="wrap">
       <div class="sec-head"><div><p class="eyebrow">Preguntas frecuentes</p><h2>Antes de pedir</h2></div></div>
       <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</p></details>
-      <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y con 24 horas de anticipación. Las horneamos la mañana siguiente, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
+      <details><summary>¿A qué hora llega mi pedido?</summary><p>Hacemos un solo recorrido al día, desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Tú eliges el día.</p></details>
+      <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
       <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo.</p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
@@ -624,7 +624,7 @@ function render(){
   document.getElementById("msg").value = okMin
     ? `¡Hola Mr Browkies! Quiero hacer este pedido:\n${lines.map(({p,q})=>`• ${q} × ${p.name} (${clp(q*p.price)})`).join("\n")}\n`+
       (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+
-      `Total: ${clp(total)} + envío por pagar\n\nEntrega: ${entrega.value}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía y hora: ${cuando.value.trim()}`
+      `Total: ${clp(total)} + envío por pagar\n\nEntrega: ${entrega.value}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía: ${cuando.value.trim()}`
     : "";
   const tt=document.getElementById("toast");if(tt)tt.textContent="";
   if(typeof updateBar==="function")updateBar();
@@ -641,8 +641,9 @@ function updateBar(){
 /* ====== Pedido en la página ======
    Si el servidor responde, se elige el día y se confirma aquí. Si no, queda el pedido por Instagram. */
 const $=id=>document.getElementById(id);
-const hora=$("hora"),contacto=$("contacto"),toast=$("toast"),confirmar=$("confirmar");
+const contacto=$("contacto"),toast=$("toast"),confirmar=$("confirmar");
 const fechaLarga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
+const hh=h=>String(h).padStart(2,"0")+":00";
 const parteDia=(f,o)=>new Intl.DateTimeFormat("es-CL",{...o,timeZone:"UTC"}).format(new Date(f+"T12:00:00Z")).replace(".","");
 function ponerModo(m){
   modo=m;toast.textContent="";
@@ -661,10 +662,6 @@ function pintarDias(n){
   fila.innerHTML=dias.map(d=>`<div class="dia"><input type="radio" name="dia" id="d-${d.fecha}" value="${d.fecha}"${d.fecha===fecha?" checked":""}${cabe(d)?"":" disabled"}><label for="d-${d.fecha}"><span>${parteDia(d.fecha,{weekday:"short"})}</span><b>${Number(d.fecha.slice(8))}</b><span>${!d.libre?"Agotado":d.libre<=12?(d.libre===1?"Queda 1":"Quedan "+d.libre):parteDia(d.fecha,{month:"short"})}</span></label></div>`).join("");
   fila.scrollLeft=x;
   if(foco)fila.querySelector(":checked")?.focus({preventScroll:true});
-  const horas=dias.find(d=>d.fecha===fecha)?.horas||[],h=hora.value;
-  hora.disabled=!horas.length;
-  hora.innerHTML=horas.length?horas.map(v=>`<option>${v}</option>`).join(""):"<option value=''>Elige primero el día</option>";
-  if(horas.includes(h))hora.value=h;
 }
 $("dias").addEventListener("change",e=>{fecha=e.target.value;render()});
 async function cargarDias(){
@@ -673,6 +670,7 @@ async function cargarDias(){
     if(!r.ok)return;
     const d=await r.json();
     dias=d.dias;
+    document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     PRODUCTS.forEach(p=>{
       const no=d.pausados.includes(p.id),c=$("c-"+p.id);
       c.classList.toggle("pausada",no);
@@ -692,7 +690,7 @@ confirmar.addEventListener("click",async()=>{
   const falta=[[n>=MINIMO,`El pedido mínimo es de ${MINIMO} galletas.`,$("tuPedido")],[fecha,"Elige el día de entrega.",document.querySelector('[name="dia"]:not(:disabled)')],
     [nombre.value.trim(),"Falta tu nombre.",nombre],[contacto.value.trim(),"Falta tu Instagram o celular.",contacto],[direccion.value.trim(),"Falta tu dirección.",direccion]].find(x=>!x[0]);
   if(falta){toast.textContent=falta[1];falta[2]?.focus();return}
-  const datos={items:{...cart},total,fecha,hora:hora.value,nombre:nombre.value,contacto:contacto.value,direccion:direccion.value,comuna:entrega.value.includes("Serena")?"La Serena":"Coquimbo",pago:pago.value};
+  const datos={items:{...cart},total,fecha,nombre:nombre.value,contacto:contacto.value,direccion:direccion.value,comuna:entrega.value.includes("Serena")?"La Serena":"Coquimbo",pago:pago.value};
   /* misma clave al reintentar el mismo pedido: así no se duplica */
   const firma=JSON.stringify(datos);
   if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
@@ -710,7 +708,7 @@ confirmar.addEventListener("click",async()=>{
 function mostrarListo(d,enfocar){
   const transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";
   $("listoCodigo").textContent=d.codigo;
-  $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, ${d.hora}`],["Pedido",gal(d.galletas)],["Total",clp(d.total)+" + envío"]]
+  $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, desde las ${hh(d.salida)}`],["Pedido",gal(d.galletas)],["Total",clp(d.total)+" + envío"]]
     .flatMap(([a,b])=>[["dt",a],["dd",b]].map(([t,x])=>{const e=document.createElement(t);e.textContent=x;return e})));
   $("listoPago").textContent=transfiere?"Paga por transferencia":"Pagas en efectivo al recibir";
   $("listoCuenta").hidden=!transfiere||!cuenta;$("listoCuenta").textContent=cuenta;
@@ -736,7 +734,7 @@ document.getElementById("copy").addEventListener("click",()=>{
   const ta=document.getElementById("msg");
   const {n}=calc();
   if(n<MINIMO){toast.textContent=`El pedido mínimo es de ${MINIMO} galletas. Te ${MINIMO-n===1?"falta":"faltan"} ${gal(MINIMO-n)}.`;return}
-  const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día y hora"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
+  const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
   const ok=()=>toast.textContent="Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":"");
   const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();toast.textContent="Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram."};
   try{navigator.clipboard.writeText(ta.value).then(ok,fallback)}catch(e){fallback()}

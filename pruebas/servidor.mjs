@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain", ".xml": "text/xml" };
-const RUTAS = ["/api/disponibilidad", "/api/pedidos", "/api/panel/entrar", "/api/panel/datos"];
+const RUTAS = ["/api/disponibilidad", "/api/pedidos", "/api/envio", "/api/cuenta", "/api/baja", "/api/panel/entrar", "/api/panel/datos"];
 const puerto = Number(process.argv[2] ?? 3000);
 
 http.createServer(async (req, res) => {

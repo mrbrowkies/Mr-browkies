@@ -245,6 +245,23 @@ p{text-wrap:pretty}
 .listo .banco pre{margin:8px 0 0;font:500 .95rem/1.6 var(--f-body);white-space:pre-wrap;overflow-wrap:anywhere}
 .listo .banco p{color:var(--muted);font-size:.93rem;margin-top:8px}
 
+/* envío por distancia y cuenta con correo */
+.envio-nota{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--beige);font-size:.92rem;line-height:1.45}
+.envio-nota b{font:700 1.15rem/1.2 var(--f-head)}
+.envio-nota small{display:block;font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.box .acepto{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.45;cursor:pointer}
+.box .acepto input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--brown)}
+.box input[readonly]{background:transparent;color:var(--muted)}
+.cuenta{margin-top:12px;padding:4px 14px;border:1px solid var(--line);border-radius:14px;font-size:.95rem}
+.cuenta .enlace{padding-inline:0;line-height:1.3;text-align:left}
+.cuenta form{padding-bottom:12px}
+.cuenta form label{margin-top:4px}
+.cuenta .toast{margin-top:8px}
+.cuenta .dentro{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tramos{list-style:none;margin:12px 0 0;padding:0;font-variant-numeric:tabular-nums}
+.tramos li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.tramos b{display:inline;font-size:1.08rem}
+
 /* reglas del pedido */
 /* la caja que se llena */
 .nudge{margin-top:16px}
@@ -393,11 +410,22 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <ul class="lines" id="lines"></ul>
           <div class="sub" id="subRow" hidden><span>Subtotal</span><span id="subtotal">$0</span></div>
           <div class="sub disc" id="discRow" hidden><span>Descuento 10%</span><span id="discount">−$0</span></div>
-          <div class="total" id="totalRow" hidden><span>Total<small>Envío por pagar</small></span><span id="total">$0</span></div>
+          <div class="sub" id="envRow" hidden><span>Envío</span><span id="envio">$0</span></div>
+          <div class="total" id="totalRow" hidden><span>Total<small id="totalNota">Envío por pagar</small></span><span id="total">$0</span></div>
         </div>
         <div class="lado">
           <div class="box" id="datos" hidden>
           <h3>Envío y pago</h3>
+          <div data-modo="web" hidden><div class="cuenta" id="cuenta" hidden>
+            <button class="enlace" type="button" id="cuentaAbrir" aria-expanded="false" aria-controls="cuentaForm">¿Ya pediste? Entra con tu correo</button>
+            <form id="cuentaForm" novalidate hidden>
+              <div id="paso1"><label for="cCorreo">Tu correo</label><input id="cCorreo" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.cl"></div>
+              <div id="paso2" hidden><label for="cCodigo">Código de 6 números</label><input id="cCodigo" type="text" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></div>
+              <div class="actions"><button class="btn ghost" id="cuentaBoton">Enviarme un código</button></div>
+              <p class="toast" id="cuentaToast" role="status"></p>
+            </form>
+            <div class="dentro" id="cuentaDentro" hidden><span>¡Hola, <b id="cuentaNombre"></b>!</span><button class="enlace" type="button" id="cuentaSalir">Salir</button></div>
+          </div></div>
           <fieldset class="dias" data-modo="web" hidden>
             <legend>¿Qué día las quieres?</legend>
             <div class="dias-fila" id="dias"></div>
@@ -406,25 +434,29 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <div class="campos">
             <div><label for="entrega">Entrega</label>
             <select id="entrega">
-              <option value="Envío a La Serena (por pagar)">Envío a La Serena</option>
-              <option value="Envío a Coquimbo (por pagar)">Envío a Coquimbo</option>
+              <option value="La Serena">Envío a La Serena</option>
+              <option value="Coquimbo">Envío a Coquimbo</option>
             </select></div>
             <div><label for="pago">Medio de pago</label>
             <select id="pago">
               <option value="Transferencia">Transferencia</option>
               <option value="Efectivo">Efectivo</option>
             </select></div>
+            <div class="ancho"><label for="direccion">Dirección</label>
+            <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector" aria-describedby="envioNota">
+            <p class="envio-nota" id="envioNota" role="status" hidden></p></div>
             <div><label for="nombre">Nombre</label>
             <input id="nombre" type="text" maxlength="60" autocomplete="name" placeholder="Tu nombre"></div>
-            <div class="ancho" data-modo="web" hidden><label for="contacto">Tu Instagram o celular</label>
-            <input id="contacto" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@tu_usuario o 9 1234 5678"></div>
+            <div data-modo="web" hidden><label for="correo">Correo</label>
+            <input id="correo" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.cl"></div>
             <div data-modo="ig"><label for="cuando">Día</label>
             <input id="cuando" type="text" maxlength="60" autocomplete="off" placeholder="Ej: viernes" aria-describedby="cuandoNota"></div>
-            <div class="ancho"><label for="direccion">Dirección</label>
-            <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector"></div>
+            <div class="ancho" data-modo="web" hidden><label for="contacto">Tu Instagram o celular</label>
+            <input id="contacto" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@tu_usuario o 9 1234 5678"></div>
+            <div class="ancho" data-modo="web" hidden><label class="acepto"><input type="checkbox" id="promos"><span>Quiero recibir promociones y sabores nuevos en mi correo</span></label></div>
           </div>
           <p class="nota" id="cuandoNota" data-modo="ig">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Pide como mínimo el día anterior. Tus datos solo van en el mensaje: la página no los guarda.</p>
-          <p class="nota" data-modo="web" hidden>Guardamos tus datos solo para preparar y entregar tu pedido. Si tienes alguna alergia, escríbenos antes de pedir.</p>
+          <p class="nota" data-modo="web" hidden>Guardamos tus datos para entregar tu pedido y recordarlos la próxima vez. <a href="#privacidad">Qué hacemos con ellos</a>. Si tienes alguna alergia, escríbenos antes de pedir.</p>
           <details id="msgWrap" class="vermsg" hidden><summary>Ver el mensaje</summary>
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
           <div class="actions" data-modo="web" hidden>
@@ -442,7 +474,8 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           </div>
         <div class="ship" id="envios">
             <b>Entregas en Coquimbo y La&nbsp;Serena</b>
-            <p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. El envío lo pagas al recibir y su valor depende de tu dirección.</p>
+            <p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. <span data-envio="pagar">El envío lo pagas al recibir y su valor depende de tu dirección.</span><span data-envio="tramos" hidden>El envío se suma a tu total según la distancia:</span></p>
+            <ul class="tramos" id="tramos" data-envio="tramos" hidden></ul>
           </div>
         </div>
       </div>
@@ -463,13 +496,14 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
   <section class="faq" id="faq">
     <div class="wrap">
       <div class="sec-head"><div><p class="eyebrow">Preguntas frecuentes</p><h2>Antes de pedir</h2></div></div>
-      <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</p></details>
+      <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en el pedido y lo ves antes de confirmar. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
       <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo.</p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
       <details><summary>¿Cómo las caliento?</summary><p>Sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
+      <details id="privacidad" data-modo="web" hidden><summary>¿Qué hacen con mis datos?</summary><p>Guardamos tu nombre, correo, contacto, dirección y pedidos para entregarte y para que no tengas que escribirlos de nuevo. No los vendemos. Usamos Google Maps para calcular la distancia a tu dirección.</p><p>Solo te enviamos promociones si marcas la casilla, y cada correo trae un enlace para dejar de recibirlas. Si quieres ver, corregir o borrar tus datos, escríbenos por Instagram.</p></details>
     </div>
   </section>
 </main>
@@ -571,24 +605,27 @@ document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>
   const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
 }));
 const entrega=document.getElementById("entrega");
-entrega.addEventListener("change",render);
+entrega.addEventListener("change",()=>{render();cotizar()});
 const pago=document.getElementById("pago");
 pago.addEventListener("change",render);
 /* stock de cada sabor; sin servidor no hay tope */
 let stock=null;
 const tope=id=>stock?stock[id]??0:Infinity;
 let modo="ig",dias=[],diasFirma="",fecha="",enviando=false,eligioIg=false;
+/* envío: `tramos` es null si se cobra aparte. `cot` es la respuesta para la dirección escrita */
+let tramos=null,cot=null;
+const cotizaciones=new Map();
 const datosCliente=["nombre","direccion","cuando"].map(id=>document.getElementById(id));
 datosCliente.forEach(el=>el.addEventListener("input",render));
 const [nombre,direccion,cuando]=datosCliente;
 
-const calc=()=>TIENDA.calcular(cart);
+const calc=()=>TIENDA.calcular(cart,cot?.precio);
 const gal=k=>k+(k===1?" galleta":" galletas");
 function nudgeText(n){
   if(!n) return "";
   if(n<MINIMO) return `El pedido mínimo es de ${MINIMO} galletas. Agrega ${gal(MINIMO-n)} más.`;
   if(n<DESC_DESDE) return `Agrega ${gal(DESC_DESDE-n)} más y obtienes un 10% de descuento.`;
-  return "¡Listo! Tienes un 10% de descuento en tu pedido.";
+  return "¡Listo! Tienes un 10% de descuento en tus galletas.";
 }
 /* la caja: un espacio por galleta, con el mínimo y el descuento marcados */
 let antes=null;
@@ -618,10 +655,14 @@ function render(){
   nd.hidden=!n; nd.classList.toggle("ok",n>=DESC_DESDE);
   document.getElementById("nudgeText").textContent=nudgeText(n);
   pintarCaja(n);
-  document.getElementById("subRow").hidden=!desc;
+  const envio=n&&cot?.estado==="ok"?cot.precio:null;
+  document.getElementById("subRow").hidden=!desc&&envio===null;
   document.getElementById("discRow").hidden=!desc;
   document.getElementById("subtotal").textContent=clp(sub);
   document.getElementById("discount").textContent="−"+clp(desc);
+  document.getElementById("envRow").hidden=envio===null;
+  document.getElementById("envio").textContent=clp(envio||0);
+  document.getElementById("totalNota").textContent=envio!==null?"Envío incluido":!tramos?"Envío por pagar":["no_ubicada","sin_mapa"].includes(cot?.estado)?"+ envío por confirmar":"+ envío según tu dirección";
   document.getElementById("totalRow").hidden=!n;
   document.getElementById("total").textContent=clp(total);
   const okMin=n>=MINIMO;
@@ -630,8 +671,8 @@ function render(){
   ["copy","openIg"].forEach(id=>{const el=document.getElementById(id);if(el)el.setAttribute("aria-disabled",String(!okMin))});
   document.getElementById("msg").value = okMin
     ? `¡Hola Mr Browkies! Quiero hacer este pedido:\n${lines.map(({p,q})=>`• ${q} × ${p.name} (${clp(q*p.price)})`).join("\n")}\n`+
-      (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+
-      `Total: ${clp(total)} + envío por pagar\n\nEntrega: ${entrega.value}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía: ${cuando.value.trim()}`
+      (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
+      `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: ${entrega.selectedOptions[0].text}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía: ${cuando.value.trim()}`
     : "";
   const tt=document.getElementById("toast");if(tt)tt.textContent="";
   if(typeof updateBar==="function")updateBar();
@@ -648,7 +689,7 @@ function updateBar(){
 /* ====== Pedido en la página ======
    Si el servidor responde, se elige el día y se confirma aquí. Si no, queda el pedido por Instagram. */
 const $=id=>document.getElementById(id);
-const contacto=$("contacto"),toast=$("toast"),confirmar=$("confirmar");
+const contacto=$("contacto"),correo=$("correo"),promos=$("promos"),toast=$("toast"),confirmar=$("confirmar");
 const fechaLarga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
 const hh=h=>String(h).padStart(2,"0")+":00";
 const parteDia=(f,o)=>new Intl.DateTimeFormat("es-CL",{...o,timeZone:"UTC"}).format(new Date(f+"T12:00:00Z")).replace(".","");
@@ -670,6 +711,89 @@ function pintarDias(n){
   fila.scrollLeft=x;
   if(foco)fila.querySelector(":checked")?.focus({preventScroll:true});
 }
+/* ---- envío según la distancia ---- */
+const lugar=()=>({direccion:direccion.value.replace(/\s+/g," ").trim(),comuna:entrega.value});
+let tEnvio;
+function pintarEnvio(calculando){
+  const e=$("envioNota"),ig='<a href="https://ig.me/m/'+IG+'" target="_blank" rel="noopener">Escríbenos por Instagram</a>';
+  e.hidden=!tramos;if(!tramos)return;
+  e.innerHTML=calculando?"Calculando tu envío…":!cot?"Escribe tu dirección y te mostramos el valor del envío.":{
+    ok:()=>`<b>Envío: ${clp(cot.precio)}</b><small>Hasta ${String(cot.hasta).replace(".",",")} km · <span id="ubicada"></span></small>`,
+    fuera:()=>`Esa dirección queda a más de ${String(cot.maximo).replace(".",",")} km. ${ig} y vemos si podemos llegar.`,
+    no_ubicada:()=>`No encontramos esa dirección en ${entrega.value}. Revisa la calle y el número. También puedes confirmar así, y te escribiremos con el valor del envío.`,
+    sin_mapa:()=>"No pudimos calcular tu envío. Puedes confirmar igual, y te escribiremos con el valor."
+  }[cot.estado]();
+  if(!calculando&&cot?.estado==="ok")$("ubicada").textContent=cot.direccion;
+}
+async function cotizar(){
+  clearTimeout(tEnvio);
+  const l=lugar(),k=JSON.stringify(l);
+  if(!tramos||l.direccion.length<5){cot=null;pintarEnvio();render();return}
+  if(!cotizaciones.has(k)){
+    cot=null;pintarEnvio(true);render();
+    cotizaciones.set(k,(async()=>{
+      try{const r=await fetch("api/envio",{method:"POST",headers:{"content-type":"application/json"},body:k});if(r.ok)return await r.json()}catch(e){}
+      cotizaciones.delete(k);return {estado:"sin_mapa"};
+    })());
+  }
+  const c=await cotizaciones.get(k);
+  if(k!==JSON.stringify(lugar()))return;
+  cot=c;pintarEnvio();render();
+}
+direccion.addEventListener("input",()=>{clearTimeout(tEnvio);cot=null;pintarEnvio();render();if(/\d/.test(direccion.value))tEnvio=setTimeout(cotizar,1200)});
+direccion.addEventListener("change",cotizar);
+function ponerTramos(t){
+  const cambio=JSON.stringify(t)!==JSON.stringify(tramos);
+  tramos=t;
+  document.querySelectorAll("[data-envio]").forEach(e=>e.hidden=(e.dataset.envio==="tramos")!==Boolean(t));
+  if(!cambio)return;
+  if(t){$("tramos").innerHTML=t.map(x=>`<li><span>Hasta ${String(x.hasta).replace(".",",")} km</span><b>${clp(x.precio)}</b></li>`).join("");$("maximoKm").textContent=String(t.at(-1).hasta).replace(".",",")}
+  cotizaciones.clear();cotizar();
+}
+
+/* ---- cuenta con correo ---- */
+let cuenta=null;
+async function pedirCuenta(metodo,cuerpo){
+  const r=await fetch("api/cuenta",{method:metodo,cache:"no-store",headers:cuerpo?{"content-type":"application/json"}:{},body:cuerpo?JSON.stringify(cuerpo):undefined});
+  const d=await r.json();if(!r.ok)throw new Error(d.error);return d;
+}
+function ponerCuenta(c,pisar){
+  cuenta=c;
+  $("cuentaAbrir").hidden=!!c;$("cuentaDentro").hidden=!c;correo.readOnly=!!c;
+  if(c){
+    $("cuentaForm").hidden=true;$("cuentaNombre").textContent=c.nombre.split(" ")[0];
+    const vacia=!direccion.value;
+    [[nombre,c.nombre],[contacto,c.contacto],[direccion,c.direccion]].forEach(([el,v])=>{if(pisar||!el.value)el.value=v});
+    if(pisar||vacia)entrega.value=c.comuna;
+    correo.value=c.correo;promos.checked=c.promos;cotizar();
+  }
+  try{c?localStorage.setItem("mrb-cuenta","1"):localStorage.removeItem("mrb-cuenta")}catch(e){}
+}
+function pasoCuenta(n){$("paso1").hidden=n!==1;$("paso2").hidden=n!==2;$("cuentaBoton").textContent=n===1?"Enviarme un código":"Entrar";$(n===1?"cCorreo":"cCodigo").focus()}
+$("cuentaAbrir").addEventListener("click",()=>{const f=$("cuentaForm");f.hidden=!f.hidden;$("cuentaAbrir").setAttribute("aria-expanded",String(!f.hidden));$("cuentaToast").textContent="";if(!f.hidden){$("cCorreo").value||=correo.value;$("cCodigo").value="";pasoCuenta(1)}});
+$("cuentaForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const b=$("cuentaBoton"),t=$("cuentaToast"),m=$("cCorreo").value.trim();if(b.disabled)return;
+  b.disabled=true;t.textContent="";
+  try{
+    if($("paso2").hidden){await pedirCuenta("POST",{accion:"codigo",correo:m});pasoCuenta(2);t.textContent=`Si ya pediste con ${m}, te llegó un código. Revisa también el correo no deseado.`}
+    else{ponerCuenta((await pedirCuenta("POST",{accion:"entrar",correo:m,codigo:$("cCodigo").value})).cuenta,true);$("cuentaSalir").focus()}
+  }catch(x){t.textContent=x.message||"Sin conexión. Inténtalo de nuevo."}
+  b.disabled=false;
+});
+$("cuentaSalir").addEventListener("click",async()=>{
+  try{await pedirCuenta("DELETE")}catch(e){return}
+  ponerCuenta(null);[nombre,contacto,direccion,correo].forEach(el=>el.value="");promos.checked=false;$("cuentaAbrir").setAttribute("aria-expanded","false");cotizar();$("cuentaAbrir").focus();
+});
+document.querySelector('a[href="#privacidad"]').addEventListener("click",()=>{$("privacidad").open=true});
+let buscoCuenta=false;
+function activarCuentas(si){
+  $("cuenta").hidden=!si;
+  if(!si||buscoCuenta)return;buscoCuenta=true;
+  let antes=null;try{antes=localStorage.getItem("mrb-cuenta")}catch(e){}
+  if(antes)pedirCuenta("GET").then(d=>ponerCuenta(d.cuenta)).catch(()=>{});
+}
+
 $("dias").addEventListener("change",e=>{fecha=e.target.value;render()});
 async function cargarDias(){
   try{
@@ -680,6 +804,7 @@ async function cargarDias(){
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     stock=d.stock;
+    ponerTramos(d.tramos);activarCuentas(d.cuentas);
     const menos=[];
     PRODUCTS.forEach(p=>{
       const q=tope(p.id),c=$("c-"+p.id);
@@ -697,12 +822,20 @@ document.querySelectorAll("[data-cambiar]").forEach(b=>b.addEventListener("click
 
 let intento={};
 confirmar.addEventListener("click",async()=>{
-  const {n,total}=calc();
   if(enviando)return;
+  const {n}=calc();
   const falta=[[n>=MINIMO,`El pedido mínimo es de ${MINIMO} galletas.`,$("tuPedido")],[fecha,"Elige el día de entrega.",document.querySelector('[name="dia"]:not(:disabled)')],
-    [nombre.value.trim(),"Falta tu nombre.",nombre],[contacto.value.trim(),"Falta tu Instagram o celular.",contacto],[direccion.value.trim(),"Falta tu dirección.",direccion]].find(x=>!x[0]);
+    [direccion.value.trim(),"Falta tu dirección.",direccion],[nombre.value.trim(),"Falta tu nombre.",nombre],[correo.value.trim()&&correo.validity.valid,"Revisa tu correo.",correo],[contacto.value.trim(),"Falta tu Instagram o celular.",contacto]].find(x=>!x[0]);
   if(falta){toast.textContent=falta[1];falta[2]?.focus();return}
-  const datos={items:{...cart},total,fecha,nombre:nombre.value,contacto:contacto.value,direccion:direccion.value,comuna:entrega.value.includes("Serena")?"La Serena":"Coquimbo",pago:pago.value};
+  if(tramos&&!cot){
+    /* nadie confirma sin haber visto el total con su envío */
+    toast.textContent="Calculando tu envío…";await cotizar();
+    if(cot?.estado==="ok"){toast.textContent=`Sumamos el envío: tu total es ${clp(calc().total)}. Toca “Confirmar pedido” para terminar.`;return}
+    if(cot?.estado!=="fuera"){toast.textContent="No pudimos calcular tu envío. Revisa la dirección, o confirma igual y te escribiremos con el valor.";return}
+  }
+  if(cot?.estado==="fuera"){toast.textContent=`Por ahora repartimos hasta ${cot.maximo} km. Escríbenos por Instagram y vemos si podemos llegar.`;direccion.focus();return}
+  const {total}=calc();
+  const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),cotizacion:cot?.cotizacion,pago:pago.value};
   /* misma clave al reintentar el mismo pedido: así no se duplica */
   const firma=JSON.stringify(datos);
   if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
@@ -713,19 +846,21 @@ confirmar.addEventListener("click",async()=>{
     const d=await r.json();
     if(r.ok){error="";try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
       for(const k in cart)delete cart[k];mostrarListo(d,true)}
-    else{error=d.error||error;if(r.status===409)await cargarDias()}
+    else{error=d.error||error;if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
   }catch(e){}
   enviando=false;confirmar.textContent="Confirmar pedido";render();toast.textContent=error;
 });
 function mostrarListo(d,enfocar){
   const transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";
   $("listoCodigo").textContent=d.codigo;
-  $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, desde las ${hh(d.salida)}`],["Pedido",gal(d.galletas)],["Total",clp(d.total)+" + envío"]]
+  $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, desde las ${hh(d.salida)}`],["Pedido",gal(d.galletas)],...(d.envio==null?[]:[["Envío",clp(d.envio)]]),["Total",clp(d.total)+(d.envio==null?" + envío":"")]]
     .flatMap(([a,b])=>[["dt",a],["dd",b]].map(([t,x])=>{const e=document.createElement(t);e.textContent=x;return e})));
   $("listoPago").textContent=transfiere?"Paga por transferencia":"Pagas en efectivo al recibir";
   $("listoCuenta").hidden=!transfiere||!cuenta;$("listoCuenta").textContent=cuenta;
-  $("listoNota").textContent=!transfiere?"Te escribiremos para coordinar la entrega. El envío también lo pagas al recibir."
-    :cuenta?`Escribe ${d.codigo} en el mensaje de la transferencia. Al recibirla, te escribimos para confirmar.`:"Te escribiremos con los datos para transferir.";
+  $("listoNota").textContent=(d.envioPorConfirmar?"Te escribiremos con el valor del envío. "+(transfiere?"Espera nuestro mensaje para transferir todo junto. ":""):d.envio==null?"El envío lo pagas al recibir. ":"")
+    +(!transfiere?"Te escribiremos para coordinar la entrega."
+    :cuenta?`Escribe ${d.codigo} en el mensaje de la transferencia. Al recibirla, te escribimos para confirmar.`:"Te escribiremos con los datos para transferir.")
+    +(d.copia?" Te enviamos una copia a tu correo.":"");
   $("copiarCuenta").hidden=!transfiere||!cuenta;
   $("copiarCuenta").onclick=()=>{const ok=()=>$("listoToast").textContent="Datos copiados.",no=()=>$("listoToast").textContent="No se pudo copiar. Mantén presionado el texto para seleccionarlo.";
     try{navigator.clipboard.writeText(`${cuenta}\nMonto: ${clp(d.total)}\nMensaje: ${d.codigo}`).then(ok,no)}catch(e){no()}};
@@ -751,7 +886,7 @@ document.getElementById("copy").addEventListener("click",()=>{
   const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();toast.textContent="Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram."};
   try{navigator.clipboard.writeText(ta.value).then(ok,fallback)}catch(e){fallback()}
 });
-document.querySelectorAll("[data-vaciar]").forEach(b=>b.addEventListener("click",()=>{for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");contacto.value="";render();document.getElementById("tuPedido").focus()}));
+document.querySelectorAll("[data-vaciar]").forEach(b=>b.addEventListener("click",()=>{for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");contacto.value=correo.value="";promos.checked=false;if(cuenta)ponerCuenta(cuenta,true);else cotizar();render();document.getElementById("tuPedido").focus()}));
 
 document.querySelectorAll(".ig-handle").forEach(e=>e.textContent="@"+IG);
 document.querySelectorAll(".ig-link").forEach(a=>a.href="https://instagram.com/"+IG);

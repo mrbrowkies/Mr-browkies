@@ -20,8 +20,27 @@ export function contactoLimpio(v) {
   return ig && /[a-z]/i.test(ig[1]) ? "@" + ig[1].toLowerCase() : null;
 }
 
-/* `manual`: pedido que anotas tú en el panel; no exige mínimo ni todos los datos */
-export function validarPedido(b, manual = false) {
+/* null si no parece un correo */
+export function correoLimpio(v) {
+  const t = texto(v, 120).toLowerCase();
+  return /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(t) ? t : null;
+}
+
+export function validarDireccion(b) {
+  const direccion = texto(b?.direccion, 120);
+  if (!direccion) throw new Aviso("Falta la dirección de entrega.");
+  if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.");
+  return { direccion, comuna: b.comuna };
+}
+
+export function validarEnvio(v) {
+  if (!Number.isInteger(v) || v < 0 || v > 50000) throw new Aviso("Revisa el valor del envío.");
+  return v;
+}
+
+/* `manual`: pedido que anotas tú en el panel; no exige mínimo ni todos los datos.
+   `envio`: valor ya calculado, o null si queda por confirmar */
+export function validarPedido(b, { manual = false, envio = null } = {}) {
   if (!b || typeof b !== "object") throw new Aviso("No recibimos el pedido.");
   const items = {};
   for (const p of TIENDA.PRODUCTS) {
@@ -29,14 +48,15 @@ export function validarPedido(b, manual = false) {
     if (!Number.isInteger(q) || q < 0 || q > 500) throw new Aviso("Revisa las cantidades del pedido.");
     if (q) items[p.id] = q;
   }
-  const c = TIENDA.calcular(items);
+  const c = TIENDA.calcular(items, envio);
   if (!c.n) throw new Aviso("Elige al menos una galleta.");
   if (!manual && c.n < TIENDA.MINIMO) throw new Aviso(`El pedido mínimo es de ${TIENDA.MINIMO} galletas.`);
 
   const nombre = texto(b.nombre, 60), direccion = texto(b.direccion, 120);
-  const contacto = contactoLimpio(b.contacto);
+  const contacto = contactoLimpio(b.contacto), correo = correoLimpio(b.correo);
   if (!nombre) throw new Aviso("Falta tu nombre.");
   if (!contacto && (!manual || texto(b.contacto, 60))) throw new Aviso("Escribe tu Instagram (@usuario) o tu celular (9 1234 5678).");
+  if (!correo && (!manual || texto(b.correo, 120))) throw new Aviso("Revisa tu correo.");
   if (!direccion && !manual) throw new Aviso("Falta la dirección de entrega.");
   if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.");
   if (!PAGOS.includes(b.pago)) throw new Aviso("Elige un medio de pago.");
@@ -45,7 +65,8 @@ export function validarPedido(b, manual = false) {
   if (typeof b.clave !== "string" || !/^[\w-]{16,64}$/.test(b.clave)) throw new Aviso("Recarga la página e inténtalo de nuevo.");
 
   return {
-    clave: b.clave, items, galletas: c.n, subtotal: c.sub, descuento: c.desc, total: c.total,
+    clave: b.clave, items, galletas: c.n, subtotal: c.sub, descuento: c.desc, envio, total: c.total,
+    correo: correo ?? "", promos: !manual && b.promos === true,
     nombre, contacto: contacto ?? "", direccion, comuna: b.comuna, pago: b.pago, fecha: b.fecha,
   };
 }
@@ -76,6 +97,13 @@ export function validarStock(b) {
   return r;
 }
 
+export function validarNovedad(b) {
+  const asunto = texto(b?.asunto, 90), mensaje = (typeof b?.mensaje === "string" ? b.mensaje : "").trim().slice(0, 3000);
+  if (!asunto || !mensaje) throw new Aviso("Escribe el asunto y el mensaje.");
+  if (typeof b.clave !== "string" || !/^[\w-]{16,64}$/.test(b.clave)) throw new Aviso("Recarga el panel e inténtalo de nuevo.");
+  return { asunto, mensaje, clave: b.clave };
+}
+
 export function validarAjustes(b) {
   const entero = (v, min, max, que) => {
     if (!Number.isInteger(v) || v < min || v > max) throw new Aviso(`Revisa ${que}.`);
@@ -90,6 +118,15 @@ export function validarAjustes(b) {
     if (!r.dias_reparto.length) throw new Aviso("Elige al menos un día de reparto.");
   }
   if ("transferencia" in b) r.transferencia = (typeof b.transferencia === "string" ? b.transferencia : "").trim().slice(0, 600);
+  if ("partida" in b) r.partida = texto(b.partida, 160);
+  if ("tramos" in b) {
+    if (!Array.isArray(b.tramos) || !b.tramos.length || b.tramos.length > 10) throw new Aviso("Escribe entre 1 y 10 tramos de envío.");
+    r.tramos = b.tramos.map(t => {
+      if (typeof t?.hasta !== "number" || !(t.hasta > 0 && t.hasta <= 200)) throw new Aviso("Revisa los kilómetros de los tramos.");
+      return { hasta: Math.round(t.hasta * 10) / 10, precio: validarEnvio(t.precio) };
+    }).sort((x, y) => x.hasta - y.hasta);
+    if (r.tramos.some((t, i, l) => i && t.hasta === l[i - 1].hasta)) throw new Aviso("Hay dos tramos con los mismos kilómetros.");
+  }
   if ("pausados" in b) {
     if (!Array.isArray(b.pausados)) throw new Aviso("Revisa los sabores.");
     r.pausados = TIENDA.PRODUCTS.map(p => p.id).filter(id => b.pausados.includes(id));

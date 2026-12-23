@@ -1,16 +1,25 @@
-import { cambiarDia, cambiarPedido, cambiarStock, crearPedido, estado, guardarAjustes, listarPedidos } from "../_lib/db.mjs";
+import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
+import { anotarNovedad, borrarCliente, cambiarDia, cambiarPedido, cambiarStock, contarNovedad, crearPedido, estado, guardarAjustes, listarClientes, listarPedidos, ultimaNovedad } from "../_lib/db.mjs";
 import { esFecha } from "../_lib/fechas.mjs";
 import { exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
-import { Aviso, validarAjustes, validarPedido, validarStock } from "../_lib/validar.mjs";
+import { hayMapa } from "../_lib/mapa.mjs";
+import { Aviso, validarAjustes, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
-const todo = async () => ({ ...(await estado()), pedidos: await listarPedidos() });
+const todo = async () => ({
+  ...(await estado()), pedidos: await listarPedidos(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
+  conexiones: { mapa: hayMapa(), correo: hayCorreo() },
+});
 
 const ACCIONES = {
-  async crear(b) { await crearPedido(validarPedido(b.pedido, true), { manual: true }); },
-  async pedido({ id, pagado, estado }) {
+  async crear(b) {
+    const envio = b.pedido?.envio ?? null;
+    await crearPedido(validarPedido(b.pedido, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), { manual: true });
+  },
+  async pedido({ id, pagado, estado, envio }) {
     if (!Number.isInteger(id) || (pagado !== undefined && typeof pagado !== "boolean") ||
         (estado !== undefined && !["activo", "entregado", "cancelado"].includes(estado))) throw new Aviso("Cambio no válido.");
-    if (!await cambiarPedido(id, { pagado, estado })) throw new Aviso("Ese pedido no existe.", 404);
+    if (envio !== undefined) validarEnvio(envio);
+    if (!await cambiarPedido(id, { pagado, estado, envio })) throw new Aviso("Ese pedido no existe.", 404);
   },
   async dia({ fecha, cupo }) {
     if (!esFecha(fecha) || !(cupo === null || (Number.isInteger(cupo) && cupo >= 0 && cupo <= 1000))) throw new Aviso("Revisa el máximo de ese día.");
@@ -19,6 +28,15 @@ const ACCIONES = {
   async stock({ modo, cantidades }) {
     if (!["sumar", "contar"].includes(modo)) throw new Aviso("Acción no válida.");
     await cambiarStock(modo, validarStock(cantidades));
+  },
+  async borrar_cliente({ correo }) { await borrarCliente(String(correo)); },
+  async novedad(b) {
+    const n = validarNovedad(b);
+    if (!hayCorreo()) throw new Aviso("Falta conectar el correo en Vercel (RESEND_API_KEY y CORREO_DESDE).", 503);
+    const correos = await anotarNovedad(n), enviadas = correos.length ? await enviarNovedad(n, correos) : 0;
+    await contarNovedad(n.clave, enviadas);
+    if (!correos.length) throw new Aviso("Todavía nadie aceptó recibir novedades.");
+    if (enviadas < correos.length) throw new Aviso(`Se envió a ${enviadas} de ${correos.length} personas. Revisa tu cuenta de Resend: puede que hayas llegado al límite del día.`, 502);
   },
   async ajustes({ cambios }) { await guardarAjustes(validarAjustes(cambios ?? {})); },
 };

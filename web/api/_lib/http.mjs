@@ -32,7 +32,7 @@ export const huella = request => {
 
 /* ---- Sesión del panel ---- */
 const DIAS = 30, COOKIE = "mrb_panel";
-const igual = (a, b) => {
+export const igual = (a, b) => {
   const h = x => createHash("sha256").update(x).digest();
   return timingSafeEqual(h(a), h(b));
 };

@@ -1,5 +1,7 @@
+import { hayCorreo } from "./_lib/correo.mjs";
 import { estado } from "./_lib/db.mjs";
 import { json, ruta } from "./_lib/http.mjs";
+import { envioActivo } from "./_lib/mapa.mjs";
 
 export const GET = ruta(async () => {
   const { ajustes, dias, venta } = await estado();
@@ -7,6 +9,9 @@ export const GET = ruta(async () => {
     stock: venta,
     salida: ajustes.salida,
     reparto: ajustes.dias_reparto,
+    /* null: el envío se cobra aparte, como antes */
+    tramos: envioActivo(ajustes) ? ajustes.tramos : null,
+    cuentas: hayCorreo(),
     dias: dias.filter(d => d.abierto).map(({ fecha, libre }) => ({ fecha, libre })),
   });
 });

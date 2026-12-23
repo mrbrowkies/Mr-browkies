@@ -27,10 +27,12 @@ Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Ins
 - **Descuento:** 10% en las galletas desde 6 unidades.
 - **Anticipación:** se pide como mínimo el día anterior, a cualquier hora (hasta las 23:59), y se hornea la mañana de la entrega.
 - **Pago:** transferencia o efectivo.
-- **Entregas:** en Coquimbo y La Serena, los viernes, sábados y domingos, en un solo recorrido desde las 17:00. Se puede pedir cualquier día de la semana y el cliente elige qué día recibe, no la hora. El envío es por pagar: se paga al recibir y el valor depende de la dirección.
-- **Cómo se pide:** en la página, eligiendo el día y confirmando ahí mismo. Se guardan nombre, contacto, dirección y día, solo para preparar y entregar el pedido. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
+- **Entregas:** en Coquimbo y La Serena, los viernes, sábados y domingos, en un solo recorrido desde las 17:00. Se puede pedir cualquier día de la semana y el cliente elige qué día recibe, no la hora. El envío se suma al total según los km por calle desde la cocina: hasta 5 km $2.000, hasta 10 km $3.000, hasta 15 km $4.000 y hasta 20 km $5.000. Más lejos, se ve por Instagram. El 10% de descuento no se aplica al envío. Mientras no esté conectado Google Maps, el envío es por pagar, como antes.
+- **Cómo se pide:** en la página, eligiendo el día y confirmando ahí mismo. Se guardan nombre, correo, contacto, dirección y pedidos, para entregar y para recordarlos la próxima vez. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
 - **Producción y stock:** se preparan unas 120 galletas al día durante la semana y se hornean el día de la entrega (18 a 24 cada 30 minutos). El límite es el stock preparado de cada sabor: se actualiza a mano en el panel (`/panel`), cada pedido lo descuenta y la página vende solo lo que hay.
-- **Panel:** además del stock, ahí se cambian los días de reparto, los días cerrados o especiales, el máximo de galletas por día de reparto (120), los sabores pausados, la hora de salida y los datos para transferir. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten stock.
+- **Clientes:** cada pedido en la página crea una ficha con su correo. La próxima vez entran con un código que les llega ahí, sin contraseña. Las novedades se envían desde el panel y solo a quienes marcaron la casilla; cada correo trae un enlace de baja.
+- **Dirección de la cocina:** es privada. Nunca mostrar al cliente la dirección de partida ni los km exactos, solo el tramo.
+- **Panel:** además del stock, ahí se cambian los días de reparto, los días cerrados o especiales, el máximo de galletas por día de reparto (120), los sabores pausados, la hora de salida, los tramos de envío, el punto de partida y los datos para transferir. También están los clientes y el envío de novedades. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten stock.
 - **Más adelante:** pago en línea con Flow, que ofrece Apple Pay y Google Pay.
 
 ## Datos para clientes
@@ -64,15 +66,15 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 
 ## Proyecto
 - `web/index.html`: landing con carta, carrito, pedido en la página o por interno en Instagram, envíos, historia y preguntas frecuentes.
-- `web/datos.js`: precios, mínimo, descuento e Instagram. Lo usan la página, el panel y el servidor.
-- `web/panel/index.html`: panel privado de pedidos, stock, días y ajustes. Se entra con la clave `PANEL_CLAVE`.
-- `web/api/`: funciones de Vercel (`disponibilidad`, `pedidos`, `panel/entrar`, `panel/datos`); lo compartido está en `web/api/_lib/`. Usan Postgres y las tablas se crean solas.
+- `web/datos.js`: precios, mínimo, descuento, tramos de envío e Instagram. Lo usan la página, el panel y el servidor.
+- `web/panel/index.html`: panel privado de pedidos, stock, días, clientes y ajustes. Se entra con la clave `PANEL_CLAVE`.
+- `web/api/`: funciones de Vercel (`disponibilidad`, `envio`, `pedidos`, `cuenta`, `baja`, `panel/entrar`, `panel/datos`); lo compartido está en `web/api/_lib/`. Usan Postgres y las tablas se crean solas.
 - `pruebas/`: `pedidos.test.mjs` (necesita una base Postgres cuyo nombre incluya "prueba", porque la vacía) y `servidor.mjs` para ver todo en local.
 - `web/img/`: `portada.webp`, fotos en plato para la carta (`*-plato.webp` entera y `*-cut-plato.webp` partida), galletas recortadas sin fondo (las enteras se usan en la caja del pedido), logo, isotipo y `og.jpg` (imagen que aparece al compartir el enlace).
 - `web/robots.txt` y `web/sitemap.xml`: para Google.
 - Dominio: https://www.mrbrowkies.com (comprado en HostGator; `mrbrowkies.com` redirige a `www`). Publicada en Vercel, proyecto `mrbrowkiesweb`, también en https://mrbrowkiesweb.vercel.app (se actualiza sola al subir cambios a `main`; carpeta raíz del proyecto: `web`). Si cambia la dirección, actualizar `canonical`, `og:url`, `og:image` y el JSON-LD en `web/index.html`, además de `robots.txt` y `sitemap.xml`.
 - `.claude/skills/ig-*`: skills de Instagram, tomadas de github.com/Jakeschincariol/instagram-agent-skill. La licencia está incluida.
 
-Los precios, el mínimo, el descuento, la hora de salida, los días de reparto y el usuario de Instagram se configuran en `web/datos.js`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC`, `SALIDA`, `REPARTO` e `IG`. Si cambian, actualizar también este archivo y los textos de `web/index.html` que los mencionan.
+Los precios, el mínimo, el descuento, la hora de salida, los días de reparto, los tramos de envío y el usuario de Instagram se configuran en `web/datos.js`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC`, `SALIDA`, `REPARTO`, `TRAMOS` e `IG`. Si cambian, actualizar también este archivo y los textos de `web/index.html` que los mencionan.
 
-Variables en Vercel: `DATABASE_URL` (la crea la base Neon al conectarla al proyecto), `PANEL_CLAVE` (10 caracteres o más) y, opcionales para avisos al celular, `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`. Si falta la base o falla, la página vuelve sola al pedido por Instagram.
+Variables en Vercel: `DATABASE_URL` (la crea la base Neon al conectarla al proyecto), `PANEL_CLAVE` (10 caracteres o más) y, opcionales: `GOOGLE_MAPS_KEY` para el envío por distancia (con las API Geocoding y Routes; falta además escribir el punto de partida en el panel), `RESEND_API_KEY` y `CORREO_DESDE` para códigos, confirmaciones y novedades por correo, y `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` para avisos al celular. Si falta la base o falla, la página vuelve sola al pedido por Instagram.

@@ -1,16 +1,16 @@
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import pg from "pg";
 import { attachDatabasePool } from "@vercel/functions";
 import TIENDA from "../../datos.js";
 import { calendario, local, sumarDias } from "./fechas.mjs";
 import { aLaVenta, resumirStock } from "./stock.mjs";
-import { revisarCupo } from "./validar.mjs";
+import { Aviso, revisarCupo } from "./validar.mjs";
 
 const url = () => process.env.DATABASE_URL || process.env.POSTGRES_URL;
 export const hayBase = () => Boolean(url());
 
 /* Valores iniciales; después mandan los que guardes en el panel */
-const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "" };
+const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "", partida: "", tramos: TIENDA.TRAMOS };
 
 const TABLAS = `
   create table if not exists ajustes (clave text primary key, valor jsonb not null);
@@ -34,13 +34,29 @@ const TABLAS = `
     galletas int not null,
     subtotal int not null,
     descuento int not null,
+    envio int,
     total int not null,
+    correo text not null default '',
     pagado boolean not null default false,
     estado text not null default 'activo' check (estado in ('activo','entregado','cancelado'))
   );
-  create index if not exists pedidos_fecha_idx on pedidos (fecha);`;
+  create index if not exists pedidos_fecha_idx on pedidos (fecha);
+  create index if not exists pedidos_correo_idx on pedidos (correo);
+  create table if not exists clientes (
+    correo text primary key,
+    creado timestamptz not null default now(),
+    nombre text not null,
+    contacto text not null,
+    comuna text not null,
+    direccion text not null,
+    promos boolean not null default false,
+    promos_desde timestamptz
+  );
+  create table if not exists codigos (correo text primary key, huella text not null, vence timestamptz not null, intentos int not null default 0);
+  create table if not exists novedades (clave text primary key, creado timestamptz not null default now(), asunto text not null, mensaje text not null, enviadas int not null default 0);
+  create table if not exists secretos (clave text primary key, valor text not null);`;
 
-let pool, listo;
+let pool, listo, secreto;
 async function base() {
   if (!pool) {
     pool = new pg.Pool({ connectionString: url(), max: 4, idleTimeoutMillis: 5000, connectionTimeoutMillis: 8000 });
@@ -51,6 +67,10 @@ async function base() {
   listo ??= transaccion(pool, async c => {
     await c.query("select pg_advisory_xact_lock(727001)");
     await c.query(TABLAS);
+    /* Firma las sesiones de clientes, los valores de envío y los enlaces de baja. Es al azar y no sale de la base:
+       si se firmaran con PANEL_CLAVE, un cliente podría intentar adivinarla con lo que recibe. */
+    await c.query("insert into secretos values ('firma', $1) on conflict do nothing", [randomBytes(32).toString("hex")]);
+    secreto = (await c.query("select valor from secretos where clave = 'firma'")).rows[0].valor;
   }).catch(e => { listo = undefined; throw e; });
   await listo;
   return pool;
@@ -69,7 +89,8 @@ async function transaccion(p, fn) {
   } finally { c.release(); }
 }
 
-export async function cerrar() { await pool?.end(); pool = listo = undefined; }
+export async function cerrar() { await pool?.end(); pool = listo = secreto = undefined; }
+export async function secretoFirma() { await base(); return secreto; }
 
 async function leerEstado(c, ahora) {
   const hoy = local(ahora).fecha;
@@ -96,7 +117,7 @@ const LETRAS = "ACDEFGHJKLMNPQRTUVWXY34679";
 const codigoNuevo = () => "MB-" + Array.from({ length: 5 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
 
 /* El candado hace que los pedidos entren de a uno: dos personas no pueden tomar la misma galleta */
-export async function crearPedido(p, { manual = false, ahora = new Date() } = {}) {
+export async function crearPedido(p, { manual = false, verificado = false, ahora = new Date() } = {}) {
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     const { ajustes, dias, venta } = await leerEstado(c, ahora);
@@ -107,24 +128,26 @@ export async function crearPedido(p, { manual = false, ahora = new Date() } = {}
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *, fecha::text as fecha`,
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *, fecha::text as fecha`,
       [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
-        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total]);
+        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo]);
+    if (p.correo) await guardarCliente(c, p, verificado);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
 }
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, total, pagado, estado
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, envio, total, correo, pagado, estado
      from pedidos where fecha >= $1 order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
 
-export async function cambiarPedido(id, { pagado, estado }) {
+export async function cambiarPedido(id, { pagado, estado, envio }) {
   const r = await (await base()).query(
-    "update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado) where id = $1", [id, pagado ?? null, estado ?? null]);
+    `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio),
+       total = subtotal - descuento + coalesce($4, envio, 0) where id = $1`, [id, pagado ?? null, estado ?? null, envio ?? null]);
   return r.rowCount > 0;
 }
 
@@ -160,4 +183,83 @@ export async function excedido(tipo, quien, maximo, minutos) {
   await b.query("insert into intentos (tipo, quien) values ($1,$2)", [tipo, quien]);
   const r = await b.query("select count(*)::int as n from intentos where tipo = $1 and quien = $2 and creado > now() - make_interval(mins => $3)", [tipo, quien, minutos]);
   return r.rows[0].n > maximo;
+}
+
+/* ---- Clientes ---- */
+
+/* `verificado`: entró con el código de su correo. Si no, cualquiera pudo escribir ese correo:
+   se crea la ficha, pero no se cambian los datos de una que ya existe. */
+async function guardarCliente(c, p, verificado) {
+  await c.query(
+    `insert into clientes (correo, nombre, contacto, comuna, direccion, promos, promos_desde)
+     values ($1,$2,$3,$4,$5,$6::boolean, case when $6 then now() end)
+     on conflict (correo) do update set
+       nombre = case when $7::boolean then excluded.nombre else clientes.nombre end,
+       contacto = case when $7 then excluded.contacto else clientes.contacto end,
+       comuna = case when $7 then excluded.comuna else clientes.comuna end,
+       direccion = case when $7 then excluded.direccion else clientes.direccion end,
+       promos = excluded.promos or (clientes.promos and not $7),
+       promos_desde = case when excluded.promos and not clientes.promos then now() else clientes.promos_desde end`,
+    [p.correo, p.nombre, p.contacto, p.comuna, p.direccion, p.promos, verificado]);
+}
+
+export async function leerCliente(correo) {
+  const r = await (await base()).query("select correo, nombre, contacto, comuna, direccion, promos from clientes where correo = $1", [correo]);
+  return r.rows[0] ?? null;
+}
+
+export async function listarClientes() {
+  const r = await (await base()).query(
+    `with v as (select * from pedidos where estado <> 'cancelado' and correo <> ''),
+       s as (select correo, key as sabor, row_number() over (partition by correo order by sum(value::int) desc, key) as lugar
+             from v, jsonb_each_text(items) group by correo, key)
+     select c.correo, c.nombre, c.contacto, c.comuna, c.direccion, c.promos,
+       count(v.id)::int as pedidos, coalesce(sum(v.total), 0)::int as gastado, max(v.fecha)::text as ultimo,
+       (select sabor from s where s.correo = c.correo and lugar = 1) as favorita
+     from clientes c left join v on v.correo = c.correo group by c.correo order by max(v.fecha) desc nulls last, c.nombre`);
+  return r.rows;
+}
+
+/* Borra la ficha y deja sus pedidos antiguos sin datos personales, para no perder tus cuentas */
+export async function borrarCliente(correo) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    if ((await c.query("select 1 from pedidos where correo = $1 and estado = 'activo'", [correo])).rowCount)
+      throw new Aviso("Tiene un pedido pendiente. Entrégalo o cancélalo antes de borrar sus datos.", 409);
+    await c.query("delete from codigos where correo = $1", [correo]);
+    if (!(await c.query("delete from clientes where correo = $1", [correo])).rowCount) throw new Aviso("Ese cliente no existe.", 404);
+    await c.query("update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', correo = '' where correo = $1", [correo]);
+  });
+}
+
+export async function quitarPromos(correo) {
+  await (await base()).query("update clientes set promos = false where correo = $1", [correo]);
+}
+
+/* ---- Código para entrar ---- */
+export async function guardarCodigo(correo, huella) {
+  await (await base()).query(
+    `insert into codigos values ($1, $2, now() + interval '10 minutes')
+     on conflict (correo) do update set huella = excluded.huella, vence = excluded.vence, intentos = 0`, [correo, huella]);
+}
+/* Cada código sirve una vez y admite 5 intentos */
+export async function usarCodigo(correo, huella) {
+  const b = await base();
+  const r = await b.query("update codigos set intentos = intentos + 1 where correo = $1 and vence > now() and intentos < 5 returning huella", [correo]);
+  if (r.rows[0]?.huella !== huella) return false;
+  return (await b.query("delete from codigos where correo = $1 and huella = $2", [correo, huella])).rowCount > 0;
+}
+
+/* ---- Novedades ---- */
+export async function anotarNovedad({ clave, asunto, mensaje }) {
+  const b = await base();
+  const r = await b.query("insert into novedades (clave, asunto, mensaje) values ($1,$2,$3) on conflict do nothing", [clave, asunto, mensaje]);
+  if (!r.rowCount) throw new Aviso("Ese mensaje ya se envió.", 409);
+  return (await b.query("select correo from clientes where promos order by correo")).rows.map(x => x.correo);
+}
+export async function contarNovedad(clave, enviadas) {
+  await (await base()).query(enviadas ? "update novedades set enviadas = $2 where clave = $1" : "delete from novedades where clave = $1 and $2 = 0", [clave, enviadas]);
+}
+export async function ultimaNovedad() {
+  return (await (await base()).query("select asunto, creado, enviadas from novedades order by creado desc limit 1")).rows[0] ?? null;
 }

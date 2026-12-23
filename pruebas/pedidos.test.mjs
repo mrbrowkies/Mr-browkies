@@ -5,7 +5,7 @@ import { after, beforeEach, test } from "node:test";
 import pg from "../web/node_modules/pg/lib/index.js";
 
 if (!/prueba/.test(process.env.DATABASE_URL ?? "")) throw new Error("Usa una base cuyo nombre incluya 'prueba'.");
-process.env.PANEL_CLAVE = "clave-de-prueba-123";
+Object.assign(process.env, { PANEL_CLAVE: "clave-de-prueba-123", GOOGLE_MAPS_KEY: "prueba", RESEND_API_KEY: "prueba", CORREO_DESDE: "Mr. Browkies <hola@example.com>" });
 const { default: TIENDA } = await import("../web/datos.js");
 const { calendario, local, sumarDias } = await import("../web/api/_lib/fechas.mjs");
 const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
@@ -14,16 +14,31 @@ const { GET: disponibilidad } = await import("../web/api/disponibilidad.mjs");
 const { POST: pedir } = await import("../web/api/pedidos.mjs");
 const { POST: entrar } = await import("../web/api/panel/entrar.mjs");
 const panel = await import("../web/api/panel/datos.mjs");
+const { POST: envio } = await import("../web/api/envio.mjs");
+const cuenta = await import("../web/api/cuenta.mjs");
+const baja = await import("../web/api/baja.mjs");
+
+/* Google Maps y Resend de mentira: ninguna prueba sale a internet */
+const google = { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }, correos = [];
+const buzon = async (n = 1) => { for (let i = 0; i < 100 && correos.length < n; i++) await new Promise(ok => setTimeout(ok, 10)); return correos; };
+globalThis.fetch = async (url, o) => {
+  const u = new URL(url), r = x => new Response(JSON.stringify(x));
+  if (u.host === "api.resend.com") { correos.push(...[JSON.parse(o.body)].flat()); return r({}); }
+  if (google.falla) return new Response("", { status: 500 });
+  if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna }], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
+  if (u.host === "routes.googleapis.com") return r({ routes: [{ distanceMeters: google.metros }] });
+  throw new Error("Salida inesperada: " + u.host);
+};
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos, stock"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6] }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
 const pasado = sumarDias(local(new Date()).fecha, 2);
 let k = 0;
-const pedido = (x = {}) => ({ clave: `prueba-${Date.now()}-${k++}`.padEnd(20, "0"), items: { clasica: 4 }, total: 12800, nombre: "Ana", contacto: "9 1234 5678", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", fecha: pasado, ...x });
+const pedido = (x = {}) => ({ clave: `prueba-${Date.now()}-${k++}`.padEnd(20, "0"), items: { clasica: 4 }, total: 12800, nombre: "Ana", correo: "ana@example.com", contacto: "9 1234 5678", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", fecha: pasado, ...x });
 const enviar = async (x, ip = "1.1.1.1") => { const r = await pedir(req(pedido(x), { "x-real-ip": ip })); return { s: r.status, ...(await r.json()) }; };
 const sesion = async () => (await entrar(req({ clave: "clave-de-prueba-123" }))).headers.get("set-cookie").split(";")[0];
 const accion = async (b, cookie) => { const r = await panel.POST(req(b, cookie ? { cookie } : {})); return { s: r.status, ...(await r.json()) }; };
@@ -148,4 +163,122 @@ test("panel: cancelar libera cupo, cerrar un día lo bloquea y se anotan pedidos
   await accion({ accion: "dia", fecha: pasado, cupo: null }, c);
   assert.equal(await libre(), 4);
   assert.equal((await accion({ accion: "constructor" }, c)).s, 400);
+});
+
+/* ---- envío por distancia ---- */
+const cotizar = async (x = {}) => (await envio(req({ direccion: "Calle 1", comuna: "La Serena", ...x }))).json();
+
+test("cada distancia cae en su tramo y el descuento no toca el envío", () => {
+  const precio = km => TIENDA.tramo(km, TIENDA.TRAMOS)?.precio;
+  assert.deepEqual([0, 5, 5.01, 10, 10.1, 15, 15.1, 20, 20.01].map(precio), [2000, 2000, 3000, 3000, 4000, 4000, 5000, 5000, undefined]);
+  const c = TIENDA.calcular({ clasica: 6 }, 3000);
+  assert.deepEqual([c.sub, c.desc, c.total], [19200, 1920, 20280]);
+});
+
+test("calcula el envío sin revelar los km ni el punto de partida", async () => {
+  const r = await cotizar();
+  assert.equal(r.estado, "ok"); assert.equal(r.precio, 3000); assert.equal(r.hasta, 10);
+  const d = await (await disponibilidad(new Request("http://x"))).json();
+  assert.equal(d.tramos.length, 4);
+  assert.doesNotMatch(JSON.stringify([r, d]), /8\.2|8200|secreta/);
+  google.metros = 25000; assert.deepEqual(await cotizar(), { estado: "fuera", maximo: 20 });
+  google.metros = 8200; google.comuna = "Ovalle"; assert.equal((await cotizar()).estado, "no_ubicada");
+  google.comuna = "La Serena"; google.tipos = ["locality", "political"]; assert.equal((await cotizar()).estado, "no_ubicada");
+  google.tipos = null; assert.equal((await cotizar()).estado, "no_ubicada");
+  google.falla = true; assert.equal((await cotizar()).estado, "sin_mapa");
+  await db.guardarAjustes({ partida: "" });
+  assert.equal((await cotizar()).estado, "sin_mapa");
+  assert.equal((await (await disponibilidad(new Request("http://x"))).json()).tramos, null);
+});
+
+test("el total incluye el envío y nadie puede cambiarlo", async () => {
+  const { cotizacion } = await cotizar();
+  const r = await enviar({ cotizacion, total: 15800 });
+  assert.equal(r.s, 201); assert.equal(r.total, 15800); assert.equal(r.envio, 3000);
+  assert.equal((await enviar({ cotizacion, total: 12800 })).s, 409);
+  assert.equal((await enviar({ cotizacion: cotizacion.replace("3000", "0"), total: 12800 })).s, 409);
+  assert.equal((await enviar({ cotizacion, total: 15800, direccion: "Otra calle 9" })).s, 409);
+  assert.equal((await enviar({ cotizacion: "basura", total: 15800 })).s, 409);
+  /* sin valor queda por confirmar, y se suma desde el panel */
+  const p = await enviar(); assert.equal(p.envio, null); assert.equal(p.envioPorConfirmar, true);
+  const c = await sesion(), { pedidos } = await accion({ accion: "ajustes", cambios: {} }, c);
+  const x = await accion({ accion: "pedido", id: pedidos.find(q => q.codigo === p.codigo).id, envio: 4000 }, c);
+  assert.equal(x.pedidos.find(q => q.codigo === p.codigo).total, 16800);
+  assert.equal((await accion({ accion: "pedido", id: 1, envio: -5 }, c)).s, 400);
+});
+
+test("los tramos se cambian en el panel", async () => {
+  const c = await sesion(), con = tramos => accion({ accion: "ajustes", cambios: { tramos } }, c);
+  assert.equal((await con([{ hasta: 30, precio: 6000 }, { hasta: 7.5, precio: 1000 }])).s, 200);
+  assert.equal((await cotizar()).precio, 6000);
+  google.metros = 7500; assert.equal((await cotizar()).precio, 1000);
+  for (const mal of [[], [{ hasta: 0, precio: 1 }], [{ hasta: 5, precio: null }], [{ hasta: 5, precio: 1 }, { hasta: 5, precio: 2 }]]) assert.equal((await con(mal)).s, 400);
+});
+
+/* ---- clientes ---- */
+const conCuenta = async (b, cookie) => { const r = await cuenta.POST(req(b, cookie ? { cookie } : {})); return { s: r.status, cookie: r.headers.get("set-cookie")?.split(";")[0], ...(await r.json()) }; };
+const verCuenta = async cookie => (await (await cuenta.GET(new Request("http://x", { headers: cookie ? { cookie } : {} }))).json()).cuenta;
+const codigoDe = async correo => { correos.length = 0; await conCuenta({ accion: "codigo", correo }); return (await buzon())[0].text.match(/\d{6}/)[0]; };
+
+test("entrar con el código del correo muestra los datos guardados", async () => {
+  await enviar(); assert.match((await buzon())[0].subject, /Recibimos tu pedido MB-/);
+  const codigo = await codigoDe("ana@example.com");
+  assert.equal((await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo: codigo === "000000" ? "000001" : "000000" })).s, 401);
+  const r = await conCuenta({ accion: "entrar", correo: "Ana@Example.com", codigo });
+  assert.equal(r.s, 200); assert.equal(r.cuenta.direccion, "Calle 1");
+  assert.equal((await verCuenta(r.cookie)).nombre, "Ana");
+  assert.equal((await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo })).s, 401, "sirve una sola vez");
+  assert.equal(await verCuenta(), null);
+  assert.equal(await verCuenta(r.cookie.slice(0, -1) + (r.cookie.endsWith("0") ? "1" : "0")), null);
+});
+
+test("no revela quién es cliente y limita los intentos", async () => {
+  await enviar(); await buzon(); correos.length = 0;
+  const a = await conCuenta({ accion: "codigo", correo: "nadie@example.com" }), b = await conCuenta({ accion: "codigo", correo: "ana@example.com" });
+  assert.deepEqual(a, b);
+  await buzon(); assert.deepEqual(correos.map(c => c.to[0]), ["ana@example.com"]);
+  const codigo = correos[0].text.match(/\d{6}/)[0], otro = codigo === "111111" ? "222222" : "111111";
+  for (let i = 0; i < 5; i++) await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo: otro });
+  assert.equal((await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo })).s, 401);
+  await conCuenta({ accion: "codigo", correo: "ana@example.com" }); await conCuenta({ accion: "codigo", correo: "ana@example.com" });
+  assert.equal((await conCuenta({ accion: "codigo", correo: "ana@example.com" })).s, 429);
+});
+
+test("solo quien entró puede cambiar la ficha", async () => {
+  await enviar();
+  await enviar({ nombre: "Impostor", direccion: "Otra 9" });
+  assert.equal((await db.leerCliente("ana@example.com")).nombre, "Ana");
+  const { cookie } = await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo: await codigoDe("ana@example.com") });
+  await pedir(req(pedido({ nombre: "Ana María", direccion: "Nueva 5" }), { cookie }));
+  assert.equal((await db.leerCliente("ana@example.com")).direccion, "Nueva 5");
+  const { clientes } = await accion({ accion: "ajustes", cambios: {} }, await sesion());
+  assert.equal(clientes.length, 1); assert.equal(clientes[0].pedidos, 3); assert.equal(clientes[0].favorita, "clasica");
+});
+
+test("las novedades llegan solo a quien aceptó, y se puede dar de baja", async () => {
+  await enviar({ promos: true }); await enviar({ correo: "beto@example.com" }); await buzon(2);
+  const c = await sesion(), nov = { accion: "novedad", asunto: "Sabor nuevo", mensaje: "Hola <b>", clave: "n".repeat(20) };
+  correos.length = 0;
+  assert.equal((await accion(nov, c)).novedad.enviadas, 1);
+  assert.deepEqual(correos.map(x => x.to[0]), ["ana@example.com"]);
+  assert.doesNotMatch(correos[0].html, /<b>/);
+  assert.equal((await accion(nov, c)).s, 409, "no se envía dos veces");
+  const url = correos[0].headers["List-Unsubscribe"].slice(1, -1);
+  assert.equal((await baja.GET(new Request(url))).status, 200);
+  assert.equal((await db.leerCliente("ana@example.com")).promos, true, "abrir el enlace no basta");
+  assert.equal((await baja.POST(new Request(url.slice(0, -1) + "x", { method: "POST" }))).status, 400);
+  assert.equal((await baja.POST(new Request(url, { method: "POST" }))).status, 200);
+  assert.equal((await db.leerCliente("ana@example.com")).promos, false);
+  assert.equal((await accion({ ...nov, clave: "m".repeat(20) }, c)).s, 400);
+});
+
+test("borrar un cliente quita sus datos y conserva las cuentas", async () => {
+  await enviar(); const c = await sesion(), b = { accion: "borrar_cliente", correo: "ana@example.com" };
+  assert.equal((await accion(b, c)).s, 409);
+  const { pedidos } = await accion({ accion: "ajustes", cambios: {} }, c);
+  await accion({ accion: "pedido", id: pedidos[0].id, estado: "entregado" }, c);
+  const r = await accion(b, c);
+  assert.equal(r.clientes.length, 0); assert.equal(r.pedidos[0].total, 12800);
+  assert.doesNotMatch(JSON.stringify(r.pedidos), /Ana|ana@|Calle 1|1234/);
+  assert.equal((await accion(b, c)).s, 404);
 });

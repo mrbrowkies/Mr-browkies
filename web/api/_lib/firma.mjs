@@ -1,0 +1,45 @@
+import { createHmac } from "node:crypto";
+import { secretoFirma } from "./db.mjs";
+import { igual } from "./http.mjs";
+import { Aviso, validarDireccion } from "./validar.mjs";
+
+export const firmar = async (uso, ...partes) =>
+  createHmac("sha256", await secretoFirma()).update(JSON.stringify([uso, ...partes])).digest("hex");
+
+/* ---- Valor del envío: la página lo devuelve al confirmar y la firma impide cambiarlo ---- */
+const HORAS_ENVIO = 6;
+export async function firmarEnvio({ direccion, comuna }, precio) {
+  const vence = Date.now() + HORAS_ENVIO * 36e5;
+  return `${precio}.${vence}.${await firmar("envio", direccion, comuna, precio, vence)}`;
+}
+/* Sin cotización, el envío queda por confirmar (null) */
+export async function leerEnvio(b) {
+  if (!b?.cotizacion) return null;
+  const { direccion, comuna } = validarDireccion(b);
+  const [precio, vence, f] = String(b.cotizacion).split(".");
+  if (!f || !(Number(vence) > Date.now()) || !igual(f, await firmar("envio", direccion, comuna, Number(precio), Number(vence))))
+    throw new Aviso("Volvimos a calcular tu envío. Revisa el total y confirma de nuevo.", 409);
+  return Number(precio);
+}
+
+/* ---- Sesión del cliente ---- */
+const DIAS = 90, COOKIE = "mrb_cuenta";
+const aTexto = c => Buffer.from(c).toString("base64url"), deTexto = t => Buffer.from(t ?? "", "base64url").toString();
+export async function cookieCuenta(correo) {
+  const vence = Date.now() + DIAS * 864e5;
+  const valor = correo ? `${aTexto(correo)}.${vence}.${await firmar("cuenta", correo, vence)}` : "";
+  return `${COOKIE}=${valor}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${correo ? DIAS * 86400 : 0}`;
+}
+export async function correoSesion(request) {
+  const v = (request.headers.get("cookie") ?? "").split(/;\s*/).find(c => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+  if (!v) return null;
+  const [t, vence, f] = v.split("."), correo = deTexto(t);
+  return f && Number(vence) > Date.now() && igual(f, await firmar("cuenta", correo, Number(vence))) ? correo : null;
+}
+
+/* ---- Enlace para dejar de recibir novedades ---- */
+export const partesBaja = async correo => `c=${aTexto(correo)}&f=${await firmar("baja", correo)}`;
+export async function leerBaja(url) {
+  const q = new URL(url).searchParams, correo = deTexto(q.get("c"));
+  return correo && igual(q.get("f") ?? "", await firmar("baja", correo)) ? correo : null;
+}

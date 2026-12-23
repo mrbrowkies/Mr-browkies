@@ -34,6 +34,7 @@ header img{height:36px;width:auto;display:block}
 .suave{color:var(--muted);font-size:.92rem}
 .dia-cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:30px}
 .dia-cab h2{font-size:1.45rem}
+.dia-cab span{white-space:nowrap}
 .dia-cab h2::first-letter,.cupo h3::first-letter{text-transform:uppercase}
 .hornear{background:var(--claro);border-radius:18px;padding:14px 18px;margin-top:10px}
 .hornear ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-weight:500}
@@ -72,6 +73,13 @@ textarea{min-height:140px;resize:vertical}
 .sabor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
 .sabor input:checked{background:var(--brown)}
 .sabor input:checked::after{transform:translateX(20px)}
+.semana{border:0;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.semana legend{font-weight:600;font-size:.92rem;padding:0;margin-bottom:8px}
+.semana label{position:relative;margin:0}
+.semana input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.semana span{display:grid;place-items:center;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);font:700 1rem/1 var(--head);color:var(--muted)}
+.semana input:checked+span{background:var(--brown);border-color:var(--brown);color:#fff}
+.semana input:focus-visible+span{outline:3px solid var(--brown);outline-offset:2px}
 .sec{margin-top:28px;font-size:1.35rem}
 .sec+.suave{margin-top:4px}
 #aviso{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;font-weight:500;z-index:30}
@@ -229,16 +237,19 @@ $("pedidos").addEventListener("click",e=>{
 
 /* ---- cupos ---- */
 function pintarCupos(){
-  $("cupos").innerHTML=`<h2 class="sec">Galletas por día</h2><p class="suave">Tu cupo normal es de ${D.ajustes.cupo_dia}. Aquí lo cambias para un día puntual; con 0 no recibes pedidos.</p>
-    <div class="tarjeta">${D.dias.map(d=>`<div class="cupo"><div><h3>${larga(d.fecha)}</h3>
+  const visibles=D.dias.filter(d=>d.reparto||d.cupo||d.usadas),otros=D.dias.slice(1).filter(d=>!visibles.includes(d));
+  $("cupos").innerHTML=`<h2 class="sec">Galletas por día</h2><p class="suave">Repartes ${TIENDA.nombrarDias(D.ajustes.dias_reparto)}, con un cupo normal de ${D.ajustes.cupo_dia}. Aquí lo cambias para una fecha puntual.</p>
+    <div class="tarjeta">${visibles.map(d=>`<div class="cupo"><div><h3>${larga(d.fecha)}</h3>
       <p class="suave">${d.cupo===0?"Cerrado"+(d.usadas?` · ${gal(d.usadas)} ya pedidas`:""):`${d.usadas} pedidas · ${d.libre} libres`}</p>
       ${d.cupo?`<div class="barra"><i style="width:${Math.min(100,d.usadas/d.cupo*100)}%"></i></div>`:""}</div>
       <div><input class="n" type="number" inputmode="numeric" min="0" max="1000" value="${d.cupo}" data-f="${d.fecha}" aria-label="Cupo del ${larga(d.fecha)}" style="width:84px;text-align:center;margin:0">
-      <br><button type="button" class="liga" data-f="${d.fecha}" data-v="${d.cupo?0:"null"}">${d.cupo?"Cerrar día":"Abrir día"}</button></div></div>`).join("")}</div>
+      <br><button type="button" class="liga" data-f="${d.fecha}" data-v="${d.reparto&&d.cupo?0:"null"}">${!d.reparto?(d.cupo?"Quitar día":""):d.cupo?"Cerrar día":"Abrir día"}</button></div></div>`).join("")}</div>
+    ${otros.length?`<label for="especial">¿Quieres repartir otro día?</label><select id="especial"><option value="">Elige una fecha para abrirla</option>${otros.map(d=>`<option value="${d.fecha}">${larga(d.fecha)}</option>`).join("")}</select>`:""}
     <h2 class="sec">Sabores</h2><p class="suave">Apaga un sabor si se te acabó un ingrediente.</p>
     <div class="tarjeta">${TIENDA.PRODUCTS.map(p=>`<label class="sabor">${esc(p.name)}<input type="checkbox" role="switch" value="${p.id}"${D.ajustes.pausados.includes(p.id)?"":" checked"}></label>`).join("")}</div>`;
 }
 $("cupos").addEventListener("change",e=>{
+  if(e.target.id==="especial"){if(e.target.value)hacer("dia",{fecha:e.target.value,cupo:D.ajustes.cupo_dia},"Día abierto.");return}
   if(e.target.dataset.f){const v=e.target.value===""?null:Number(e.target.value);hacer("dia",{fecha:e.target.dataset.f,cupo:v},"Cupo guardado.")}
   else hacer("ajustes",{cambios:{pausados:[...$("cupos").querySelectorAll(".sabor input:not(:checked)")].map(i=>i.value)}},"Sabores guardados.");
 });
@@ -251,6 +262,7 @@ function pintarAjustes(){
   const a=D.ajustes,op=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?" selected":""}>${hh(h)}</option>`).join("");
   $("ajustes").innerHTML=`<form class="tarjeta" id="ajForm" style="margin-top:24px">
     <label for="aCupo" style="margin-top:0">¿Cuántas galletas puedes hornear al día?</label><input id="aCupo" type="number" inputmode="numeric" min="0" max="1000" value="${a.cupo_dia}">
+    <fieldset class="semana"><legend>¿Qué días repartes?</legend>${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" value="${d}"${a.dias_reparto.includes(d)?" checked":""}><span>${"do lu ma mi ju vi sá".split(" ")[d]}</span></label>`).join("")}</fieldset>
     <label for="aSalida">¿Desde qué hora sales a repartir?</label><select id="aSalida">${op(a.salida)}</select>
     <label for="aBanco">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
     <p class="suave" style="margin-top:6px">Los ve el cliente solo después de confirmar un pedido con transferencia.</p>
@@ -258,7 +270,7 @@ function pintarAjustes(){
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
-  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),salida:Number($("aSalida").value),transferencia:$("aBanco").value}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
+  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value)),transferencia:$("aBanco").value}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
 let ajSucio=false;
 $("ajustes").addEventListener("input",()=>ajSucio=true);
 $("ajustes").addEventListener("click",async e=>{if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
@@ -276,11 +288,11 @@ function pintarN(){
   $("nuevoItems").innerHTML=TIENDA.PRODUCTS.map(p=>`<div class="linea"><span>${esc(p.name)}</span><span class="paso"><button type="button" id="n-${p.id}-m" data-p="${p.id}" data-d="-1" aria-label="Quitar una ${esc(p.name)}">−</button><output>${N[p.id]||0}</output><button type="button" id="n-${p.id}-s" data-p="${p.id}" data-d="1" aria-label="Agregar una ${esc(p.name)}">+</button></span></div>`).join("");
   const d=D.dias.find(d=>d.fecha===$("nFecha").value);
   $("nuevoTotal").textContent=clp(c.total)+(c.desc?" con 10% dcto.":"");
-  $("nuevoError").textContent=d&&c.n>d.libre?`Ojo: ese día ${d.libre===1?"queda 1 galleta libre":`quedan ${gal(d.libre)} libres`}. Puedes guardarlo igual.`:"";
+  $("nuevoError").textContent=d&&!d.cupo?"Ojo: ese día no repartes. Puedes guardarlo igual.":d&&c.n>d.libre?`Ojo: ese día ${d.libre===1?"queda 1 galleta libre":`quedan ${gal(d.libre)} libres`}. Puedes guardarlo igual.`:"";
 }
 $("anotar").addEventListener("click",()=>{
   N={};claveN=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-  $("nuevoForm").reset();$("nFecha").min=D.hoy;$("nFecha").value=D.dias[1].fecha;
+  $("nuevoForm").reset();$("nFecha").min=D.hoy;$("nFecha").value=(D.dias.find((d,i)=>i&&d.cupo)||D.dias[1]).fecha;
   pintarN();$("nuevo").showModal();
 });
 $("nuevoItems").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.p;N[id]=Math.max(0,(N[id]||0)+Number(b.dataset.d));if(!N[id])delete N[id];pintarN();$(b.id).focus()});

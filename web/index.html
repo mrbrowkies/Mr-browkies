@@ -399,7 +399,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <fieldset class="dias" data-modo="web" hidden>
             <legend>¿Qué día las quieres?</legend>
             <div class="dias-fila" id="dias"></div>
-            <p class="nota">Pide hoy, a cualquier hora, y recibe desde mañana. Repartimos en un solo recorrido, desde las <span class="salida">17:00</span>.</p>
+            <p class="nota">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Puedes pedir cualquier día de la semana, a más tardar el día anterior.</p>
           </fieldset>
           <div class="campos">
             <div><label for="entrega">Entrega</label>
@@ -421,7 +421,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <div class="ancho"><label for="direccion">Dirección</label>
             <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector"></div>
           </div>
-          <p class="nota" id="cuandoNota" data-modo="ig">Repartimos desde las <span class="salida">17:00</span>. Pide como mínimo el día anterior. Tus datos solo van en el mensaje: la página no los guarda.</p>
+          <p class="nota" id="cuandoNota" data-modo="ig">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Pide como mínimo el día anterior. Tus datos solo van en el mensaje: la página no los guarda.</p>
           <p class="nota" data-modo="web" hidden>Guardamos tus datos solo para preparar y entregar tu pedido. Si tienes alguna alergia, escríbenos antes de pedir.</p>
           <details id="msgWrap" class="vermsg" hidden><summary>Ver el mensaje</summary>
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
@@ -440,7 +440,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           </div>
         <div class="ship" id="envios">
             <b>Entregas en Coquimbo y La&nbsp;Serena</b>
-            <p>Salimos a repartir desde las <span class="salida">17:00</span>. El envío lo pagas al recibir y su valor depende de tu dirección.</p>
+            <p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. El envío lo pagas al recibir y su valor depende de tu dirección.</p>
           </div>
         </div>
       </div>
@@ -462,7 +462,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
     <div class="wrap">
       <div class="sec-head"><div><p class="eyebrow">Preguntas frecuentes</p><h2>Antes de pedir</h2></div></div>
       <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</p></details>
-      <details><summary>¿A qué hora llega mi pedido?</summary><p>Hacemos un solo recorrido al día, desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Tú eliges el día.</p></details>
+      <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
       <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo.</p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
@@ -671,6 +671,7 @@ async function cargarDias(){
     const d=await r.json();
     dias=d.dias;
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
+    document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     PRODUCTS.forEach(p=>{
       const no=d.pausados.includes(p.id),c=$("c-"+p.id);
       c.classList.toggle("pausada",no);

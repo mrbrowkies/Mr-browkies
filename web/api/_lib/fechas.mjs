@@ -18,15 +18,17 @@ export const esFecha = f =>
   typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f) &&
   !Number.isNaN(Date.parse(`${f}T12:00:00Z`)) && sumarDias(f, 0) === f;
 
-/* Los próximos días con su cupo. Se pide a cualquier hora, como mínimo el día anterior: hoy no está `abierto`. */
+/* Los próximos días con su cupo. Se pide a cualquier hora, como mínimo el día anterior: hoy no está `abierto`.
+   Los días sin reparto tampoco, salvo que se les ponga un cupo especial en el panel. */
 export function calendario({ ajustes, cupos, ocupadas, ahora }) {
   const hoy = local(ahora).fecha;
   const dias = [];
   for (let i = 0; i <= DIAS_A_LA_VISTA; i++) {
     const fecha = sumarDias(hoy, i);
-    const cupo = cupos[fecha] ?? ajustes.cupo_dia;
+    const reparto = ajustes.dias_reparto.includes(new Date(`${fecha}T12:00:00Z`).getUTCDay());
+    const cupo = cupos[fecha] ?? (reparto ? ajustes.cupo_dia : 0);
     const usadas = ocupadas[fecha] ?? 0;
-    dias.push({ fecha, cupo, usadas, libre: Math.max(0, cupo - usadas), abierto: i > 0 });
+    dias.push({ fecha, reparto, cupo, usadas, libre: Math.max(0, cupo - usadas), abierto: i > 0 && (reparto || cupo > 0) });
   }
   return dias;
 }

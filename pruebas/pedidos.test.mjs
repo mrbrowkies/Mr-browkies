@@ -6,6 +6,7 @@ import pg from "../web/node_modules/pg/lib/index.js";
 
 if (!/prueba/.test(process.env.DATABASE_URL ?? "")) throw new Error("Usa una base cuyo nombre incluya 'prueba'.");
 process.env.PANEL_CLAVE = "clave-de-prueba-123";
+const { default: TIENDA } = await import("../web/datos.js");
 const { calendario, local, sumarDias } = await import("../web/api/_lib/fechas.mjs");
 const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
 const db = await import("../web/api/_lib/db.mjs");
@@ -16,7 +17,7 @@ const panel = await import("../web/api/panel/datos.mjs");
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos"); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos"); await db.guardarAjustes({ dias_reparto: [0, 1, 2, 3, 4, 5, 6] }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -29,12 +30,27 @@ const accion = async (b, cookie) => { const r = await panel.POST(req(b, cookie ?
 const libre = async () => (await (await disponibilidad(new Request("http://x"))).json()).dias.find(d => d.fecha === pasado)?.libre;
 
 test("se pide hasta la medianoche de Chile para el día siguiente", () => {
-  const primero = ahora => calendario({ ajustes: { cupo_dia: 10 }, cupos: {}, ocupadas: {}, ahora: new Date(ahora) }).find(d => d.abierto).fecha;
+  const primero = ahora => calendario({ ajustes: { cupo_dia: 10, dias_reparto: [0, 1, 2, 3, 4, 5, 6] }, cupos: {}, ocupadas: {}, ahora: new Date(ahora) }).find(d => d.abierto).fecha;
   /* verano (UTC-3) e invierno (UTC-4) */
   assert.equal(primero("2026-12-24T02:59:00Z"), "2026-12-24");
   assert.equal(primero("2026-12-24T03:00:00Z"), "2026-12-25");
   assert.equal(primero("2026-07-02T03:59:00Z"), "2026-07-02");
   assert.equal(primero("2026-07-02T04:00:00Z"), "2026-07-03");
+});
+
+test("solo ofrece viernes, sábado y domingo, y los días especiales", async () => {
+  assert.equal(TIENDA.nombrarDias(TIENDA.REPARTO), "viernes, sábado y domingo");
+  assert.equal(TIENDA.nombrarDias([0, 1, 2, 3, 4, 5, 6]), "todos los días");
+  const dias = cupos => calendario({ ajustes: { cupo_dia: 10, dias_reparto: TIENDA.REPARTO }, cupos, ocupadas: {}, ahora: new Date("2026-12-23T15:00:00Z") }).filter(d => d.abierto).map(d => d.fecha.slice(5));
+  assert.deepEqual(dias({}), ["12-25", "12-26", "12-27", "01-01", "01-02", "01-03"]);
+  assert.deepEqual(dias({ "2026-12-31": 8 }), ["12-25", "12-26", "12-27", "12-31", "01-01", "01-02", "01-03"]);
+  const otro = new Date(`${pasado}T12:00:00Z`).getUTCDay();
+  const c = await sesion();
+  await accion({ accion: "ajustes", cambios: { dias_reparto: [(otro + 1) % 7] } }, c);
+  const r = await enviar(); assert.equal(r.s, 409); assert.match(r.error, /no repartimos/);
+  await accion({ accion: "dia", fecha: pasado, cupo: 4 }, c);
+  assert.equal((await enviar()).s, 201);
+  assert.equal((await accion({ accion: "ajustes", cambios: { dias_reparto: [] } }, c)).s, 400);
 });
 
 test("reconoce celulares y usuarios de Instagram", () => {

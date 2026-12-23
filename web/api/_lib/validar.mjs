@@ -55,8 +55,8 @@ export function revisarCupo(p, ajustes, dias) {
   const pausada = TIENDA.PRODUCTS.find(x => p.items[x.id] && ajustes.pausados.includes(x.id));
   if (pausada) throw new Aviso(`La ${pausada.name} no está disponible por ahora. Quítala del pedido para continuar.`, 409);
   const dia = dias.find(d => d.fecha === p.fecha);
-  if (!dia?.abierto)
-    throw new Aviso("Los pedidos se hacen a más tardar el día anterior. Elige otro día.", 409);
+  if (!dia || dia === dias[0]) throw new Aviso("Los pedidos se hacen a más tardar el día anterior. Elige otro día.", 409);
+  if (!dia.abierto) throw new Aviso("Ese día no repartimos. Elige otro día.", 409);
   if (dia.libre < p.galletas)
     throw new Aviso(dia.libre ? `Para ese día ${dia.libre === 1 ? "queda 1 galleta" : `quedan ${dia.libre} galletas`}. Elige otro día o ajusta tu pedido.`
       : "Ese día se acaba de llenar. Elige otro día.", 409);
@@ -70,6 +70,11 @@ export function validarAjustes(b) {
   const r = {};
   if ("cupo_dia" in b) r.cupo_dia = entero(b.cupo_dia, 0, 1000, "el cupo diario");
   if ("salida" in b) r.salida = entero(b.salida, 0, 23, "la hora de salida");
+  if ("dias_reparto" in b) {
+    if (!Array.isArray(b.dias_reparto)) throw new Aviso("Revisa los días de reparto.");
+    r.dias_reparto = [0, 1, 2, 3, 4, 5, 6].filter(d => b.dias_reparto.includes(d));
+    if (!r.dias_reparto.length) throw new Aviso("Elige al menos un día de reparto.");
+  }
   if ("transferencia" in b) r.transferencia = (typeof b.transferencia === "string" ? b.transferencia : "").trim().slice(0, 600);
   if ("pausados" in b) {
     if (!Array.isArray(b.pausados)) throw new Aviso("Revisa los sabores.");

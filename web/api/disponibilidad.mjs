@@ -6,6 +6,7 @@ export const GET = ruta(async () => {
   return json({
     pausados: ajustes.pausados,
     salida: ajustes.salida,
+    reparto: ajustes.dias_reparto,
     dias: dias.filter(d => d.abierto).map(({ fecha, libre }) => ({ fecha, libre })),
   });
 });

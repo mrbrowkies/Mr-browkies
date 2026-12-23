@@ -73,6 +73,19 @@ textarea{min-height:140px;resize:vertical}
 .sabor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
 .sabor input:checked{background:var(--brown)}
 .sabor input:checked::after{transform:translateX(20px)}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.st:first-child{border-top:0;padding-top:0}
+.st:last-child{padding-bottom:0}
+.st h3{font-size:1.12rem}
+.st .n{font:800 1.7rem/1 var(--head);text-align:right;font-variant-numeric:tabular-nums}
+.st .n small{display:block;font:500 .8rem/1.3 var(--body);color:var(--muted)}
+.st .n.falta{color:#A3211B}
+.st.tot h3,.st.tot .n{color:var(--brown)}
+.campos4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 10px}
+.campos4 input{text-align:center}
+@media(max-width:520px){.campos4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+summary{cursor:pointer;font:700 1.12rem/1.2 var(--head)}
+summary+form{margin-top:8px}
 .semana{border:0;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .semana legend{font-weight:600;font-size:.92rem;padding:0;margin-bottom:8px}
 .semana label{position:relative;margin:0}
@@ -110,13 +123,24 @@ dialog h2{font-size:1.5rem}
       <div class="fila"><img src="../img/logo-w.png" alt="Mr Browkies"><button class="btn" id="anotar" type="button">Anotar pedido</button></div>
       <div class="tabs" role="tablist" aria-label="Secciones">
         <button role="tab" id="t-pedidos" aria-controls="pedidos" aria-selected="true">Pedidos</button>
-        <button role="tab" id="t-cupos" aria-controls="cupos" aria-selected="false">Cupos</button>
+        <button role="tab" id="t-stock" aria-controls="stock" aria-selected="false">Stock</button>
+        <button role="tab" id="t-cupos" aria-controls="cupos" aria-selected="false">Días</button>
         <button role="tab" id="t-ajustes" aria-controls="ajustes" aria-selected="false">Ajustes</button>
       </div>
     </div>
   </header>
   <main class="wrap">
     <section id="pedidos" role="tabpanel" aria-labelledby="t-pedidos"></section>
+    <section id="stock" role="tabpanel" aria-labelledby="t-stock" hidden>
+      <h2 class="sec">Tu stock</h2><p class="suave">La página vende solo lo que está a la venta aquí. Cada pedido se descuenta solo.</p>
+      <div class="tarjeta" id="stFilas"></div>
+      <form class="tarjeta" id="stSumar" novalidate><h3>¿Preparaste más?</h3><p class="suave">Escribe cuántas hiciste de cada una y se suman.</p>
+        <div class="campos4"></div><div class="acc"><button class="btn">Sumar al stock</button></div></form>
+      <details class="tarjeta"><summary>Corregir el conteo</summary><form id="stContar" novalidate><p class="suave">Cuenta las que tienes de verdad, incluidas las reservadas. Lo que dejes vacío no cambia.</p>
+        <div class="campos4"></div><div class="acc"><button class="btn claro">Guardar conteo</button></div></form></details>
+      <h2 class="sec">Sabores a la venta</h2><p class="suave">Apaga uno para dejar de venderlo sin tocar el stock.</p>
+      <div class="tarjeta" id="stSabores"></div>
+    </section>
     <section id="cupos" role="tabpanel" aria-labelledby="t-cupos" hidden></section>
     <section id="ajustes" role="tabpanel" aria-labelledby="t-ajustes" hidden></section>
   </main>
@@ -125,7 +149,7 @@ dialog h2{font-size:1.5rem}
 <dialog id="nuevo" aria-labelledby="nuevoTitulo">
   <form id="nuevoForm" novalidate>
     <h2 id="nuevoTitulo">Anotar pedido</h2>
-    <p class="suave">Para los que llegan por Instagram: así también descuentan cupo.</p>
+    <p class="suave">Para los que llegan por Instagram: así también descuentan stock.</p>
     <div id="nuevoItems"></div>
     <p class="linea"><span>Total</span><b id="nuevoTotal"></b></p>
     <div class="dos">
@@ -172,7 +196,7 @@ async function hacer(accion,datos,ok){
   if(ocupado)return false;
   ocupado=true;
   try{D=await api("datos","POST",{accion,...datos});pintar();if(ok)avisar(ok);return true}
-  catch(e){pintar();avisar(e.message);return false}
+  catch(e){pintar();avisar(e.message);cargar();return false}
   finally{ocupado=false}
 }
 $("entrar").addEventListener("submit",async e=>{
@@ -184,7 +208,7 @@ $("entrar").addEventListener("submit",async e=>{
 /* ---- pestañas ---- */
 const tabs=[...document.querySelectorAll('[role="tab"]')];
 function abrirTab(t){tabs.forEach(x=>{const si=x===t;x.setAttribute("aria-selected",si);x.tabIndex=si?0:-1;$(x.getAttribute("aria-controls")).hidden=!si});scrollTo(0,0)}
-tabs.forEach((t,i)=>{t.onclick=()=>abrirTab(t);t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=tabs[(i+d+3)%3];abrirTab(n);n.focus()}}});
+tabs.forEach((t,i)=>{t.onclick=()=>abrirTab(t);t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=tabs[(i+d+tabs.length)%tabs.length];abrirTab(n);n.focus()}}});
 
 /* ---- pedidos ---- */
 function contacto(p){
@@ -232,36 +256,53 @@ $("pedidos").addEventListener("click",e=>{
   const b=e.target.closest("[data-id]");if(!b)return;
   const c=JSON.parse(b.dataset.c);
   if(c.estado==="cancelado"&&!b.dataset.seguro){b.dataset.seguro="1";b.textContent="¿Seguro? Toca otra vez para cancelar";setTimeout(()=>{if(b.isConnected){delete b.dataset.seguro;b.textContent="Cancelar"}},5000);return}
-  hacer("pedido",{id:Number(b.dataset.id),...c},c.estado==="cancelado"?"Pedido cancelado. Cupo liberado.":"Guardado.");
+  hacer("pedido",{id:Number(b.dataset.id),...c},c.estado==="cancelado"?"Pedido cancelado. Sus galletas vuelven a la venta.":"Guardado.");
 });
 
 /* ---- cupos ---- */
 function pintarCupos(){
   const visibles=D.dias.filter(d=>d.reparto||d.cupo||d.usadas),otros=D.dias.slice(1).filter(d=>!visibles.includes(d));
-  $("cupos").innerHTML=`<h2 class="sec">Galletas por día</h2><p class="suave">Repartes ${TIENDA.nombrarDias(D.ajustes.dias_reparto)}, con un cupo normal de ${D.ajustes.cupo_dia}. Aquí lo cambias para una fecha puntual.</p>
+  $("cupos").innerHTML=`<h2 class="sec">Días de reparto</h2><p class="suave">Repartes ${TIENDA.nombrarDias(D.ajustes.dias_reparto)}, con un máximo de ${D.ajustes.cupo_dia} galletas por día. Aquí lo cambias para una fecha puntual.</p>
     <div class="tarjeta">${visibles.map(d=>`<div class="cupo"><div><h3>${larga(d.fecha)}</h3>
       <p class="suave">${d.cupo===0?"Cerrado"+(d.usadas?` · ${gal(d.usadas)} ya pedidas`:""):`${d.usadas} pedidas · ${d.libre} libres`}</p>
       ${d.cupo?`<div class="barra"><i style="width:${Math.min(100,d.usadas/d.cupo*100)}%"></i></div>`:""}</div>
-      <div><input class="n" type="number" inputmode="numeric" min="0" max="1000" value="${d.cupo}" data-f="${d.fecha}" aria-label="Cupo del ${larga(d.fecha)}" style="width:84px;text-align:center;margin:0">
+      <div><input class="n" type="number" inputmode="numeric" min="0" max="1000" value="${d.cupo}" data-f="${d.fecha}" aria-label="Máximo del ${larga(d.fecha)}" style="width:84px;text-align:center;margin:0">
       <br><button type="button" class="liga" data-f="${d.fecha}" data-v="${d.reparto&&d.cupo?0:"null"}">${!d.reparto?(d.cupo?"Quitar día":""):d.cupo?"Cerrar día":"Abrir día"}</button></div></div>`).join("")}</div>
-    ${otros.length?`<label for="especial">¿Quieres repartir otro día?</label><select id="especial"><option value="">Elige una fecha para abrirla</option>${otros.map(d=>`<option value="${d.fecha}">${larga(d.fecha)}</option>`).join("")}</select>`:""}
-    <h2 class="sec">Sabores</h2><p class="suave">Apaga un sabor si se te acabó un ingrediente.</p>
-    <div class="tarjeta">${TIENDA.PRODUCTS.map(p=>`<label class="sabor">${esc(p.name)}<input type="checkbox" role="switch" value="${p.id}"${D.ajustes.pausados.includes(p.id)?"":" checked"}></label>`).join("")}</div>`;
+    ${otros.length?`<label for="especial">¿Quieres repartir otro día?</label><select id="especial"><option value="">Elige una fecha para abrirla</option>${otros.map(d=>`<option value="${d.fecha}">${larga(d.fecha)}</option>`).join("")}</select>`:""}`;
 }
 $("cupos").addEventListener("change",e=>{
   if(e.target.id==="especial"){if(e.target.value)hacer("dia",{fecha:e.target.value,cupo:D.ajustes.cupo_dia},"Día abierto.");return}
-  if(e.target.dataset.f){const v=e.target.value===""?null:Number(e.target.value);hacer("dia",{fecha:e.target.dataset.f,cupo:v},"Cupo guardado.")}
-  else hacer("ajustes",{cambios:{pausados:[...$("cupos").querySelectorAll(".sabor input:not(:checked)")].map(i=>i.value)}},"Sabores guardados.");
+  {const v=e.target.value===""?null:Number(e.target.value);hacer("dia",{fecha:e.target.dataset.f,cupo:v},"Máximo guardado.")}
 });
 $("cupos").addEventListener("click",e=>{
   const b=e.target.closest("button[data-v]");if(b)hacer("dia",{fecha:b.dataset.f,cupo:JSON.parse(b.dataset.v)},b.dataset.v==="0"?"Día cerrado.":"Día abierto.");
 });
 
+/* ---- stock ---- */
+for(const f of ["stSumar","stContar"]){
+  $(f).querySelector(".campos4").innerHTML=TIENDA.PRODUCTS.map(p=>`<div><label for="${f}-${p.id}">${esc(p.name)}</label><input id="${f}-${p.id}" data-s="${p.id}" type="number" inputmode="numeric" min="0" max="5000"${f==="stSumar"?' placeholder="0"':""}></div>`).join("");
+  $(f).addEventListener("submit",async e=>{
+    e.preventDefault();
+    const cantidades=Object.fromEntries([...$(f).querySelectorAll("input")].filter(i=>i.value!=="").map(i=>[i.dataset.s,Number(i.value)]));
+    if(await hacer("stock",{modo:f==="stSumar"?"sumar":"contar",cantidades},"Stock actualizado. La página ya lo muestra."))$(f).reset();
+  });
+}
+function pintarStock(){
+  const s=D.stock,tot=k=>TIENDA.PRODUCTS.reduce((a,p)=>a+s[p.id][k],0);
+  const fila=(nombre,x,c="")=>`<div class="st ${c}"><div><h3>${nombre}</h3><p class="suave">${x.listas} ${x.listas===1?"preparada":"preparadas"} · ${x.reservadas} ${x.reservadas===1?"reservada":"reservadas"}</p></div>
+    <p class="n${x.disponible<0?" falta":""}">${Math.abs(x.disponible)}<small>${x.disponible<0?"por preparar":x.pausa?"en pausa":"a la venta"}</small></p></div>`;
+  $("stFilas").innerHTML=TIENDA.PRODUCTS.map(p=>fila(esc(p.name),{...s[p.id],pausa:D.ajustes.pausados.includes(p.id)})).join("")
+    +fila("Total",{listas:tot("listas"),reservadas:tot("reservadas"),disponible:Object.values(D.venta).reduce((a,b)=>a+b,0)},"tot");
+  TIENDA.PRODUCTS.forEach(p=>$("stContar-"+p.id).placeholder=s[p.id].listas);
+  $("stSabores").innerHTML=TIENDA.PRODUCTS.map(p=>`<label class="sabor">${esc(p.name)}<input type="checkbox" role="switch" value="${p.id}"${D.ajustes.pausados.includes(p.id)?"":" checked"}></label>`).join("");
+}
+$("stSabores").addEventListener("change",()=>hacer("ajustes",{cambios:{pausados:[...$("stSabores").querySelectorAll("input:not(:checked)")].map(i=>i.value)}},"Sabores guardados."));
+
 /* ---- ajustes ---- */
 function pintarAjustes(){
   const a=D.ajustes,op=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?" selected":""}>${hh(h)}</option>`).join("");
   $("ajustes").innerHTML=`<form class="tarjeta" id="ajForm" style="margin-top:24px">
-    <label for="aCupo" style="margin-top:0">¿Cuántas galletas puedes hornear al día?</label><input id="aCupo" type="number" inputmode="numeric" min="0" max="1000" value="${a.cupo_dia}">
+    <label for="aCupo" style="margin-top:0">Máximo de galletas por día de reparto</label><input id="aCupo" type="number" inputmode="numeric" min="0" max="1000" value="${a.cupo_dia}">
     <fieldset class="semana"><legend>¿Qué días repartes?</legend>${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" value="${d}"${a.dias_reparto.includes(d)?" checked":""}><span>${"do lu ma mi ju vi sá".split(" ")[d]}</span></label>`).join("")}</fieldset>
     <label for="aSalida">¿Desde qué hora sales a repartir?</label><select id="aSalida">${op(a.salida)}</select>
     <label for="aBanco">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
@@ -276,7 +317,7 @@ $("ajustes").addEventListener("input",()=>ajSucio=true);
 $("ajustes").addEventListener("click",async e=>{if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
 
 function pintar(){
-  pintarPedidos();
+  pintarPedidos();pintarStock();
   if(!$("cupos").contains(document.activeElement)||ocupado)pintarCupos();
   if(!ajSucio)pintarAjustes();
 }
@@ -288,7 +329,8 @@ function pintarN(){
   $("nuevoItems").innerHTML=TIENDA.PRODUCTS.map(p=>`<div class="linea"><span>${esc(p.name)}</span><span class="paso"><button type="button" id="n-${p.id}-m" data-p="${p.id}" data-d="-1" aria-label="Quitar una ${esc(p.name)}">−</button><output>${N[p.id]||0}</output><button type="button" id="n-${p.id}-s" data-p="${p.id}" data-d="1" aria-label="Agregar una ${esc(p.name)}">+</button></span></div>`).join("");
   const d=D.dias.find(d=>d.fecha===$("nFecha").value);
   $("nuevoTotal").textContent=clp(c.total)+(c.desc?" con 10% dcto.":"");
-  $("nuevoError").textContent=d&&!d.cupo?"Ojo: ese día no repartes. Puedes guardarlo igual.":d&&c.n>d.libre?`Ojo: ese día ${d.libre===1?"queda 1 galleta libre":`quedan ${gal(d.libre)} libres`}. Puedes guardarlo igual.`:"";
+  const corta=TIENDA.PRODUCTS.find(p=>(N[p.id]||0)>Math.max(0,D.stock[p.id].disponible));
+  $("nuevoError").textContent=corta?`Ojo: de ${corta.name} hay ${Math.max(0,D.stock[corta.id].disponible)} a la venta. Puedes guardarlo igual y preparar las que falten.`:d&&!d.cupo?"Ojo: ese día no repartes. Puedes guardarlo igual.":d&&c.n>d.libre?`Ojo: ese día ${d.libre===1?"queda 1 galleta libre":`quedan ${gal(d.libre)} libres`}. Puedes guardarlo igual.`:"";
 }
 $("anotar").addEventListener("click",()=>{
   N={};claveN=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");

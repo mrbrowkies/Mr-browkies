@@ -28,8 +28,9 @@ Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Ins
 - **Anticipación:** se pide como mínimo el día anterior, a cualquier hora (hasta las 23:59), y se hornea la mañana de la entrega.
 - **Pago:** transferencia o efectivo.
 - **Entregas:** en Coquimbo y La Serena, los viernes, sábados y domingos, en un solo recorrido desde las 17:00. Se puede pedir cualquier día de la semana y el cliente elige qué día recibe, no la hora. El envío es por pagar: se paga al recibir y el valor depende de la dirección.
-- **Cómo se pide:** en la página, eligiendo un día con cupo y confirmando ahí mismo. Se guardan nombre, contacto, dirección y día, solo para preparar y entregar el pedido. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
-- **Cupo diario:** cuántas galletas se pueden hornear por día. Se cambia en el panel (`/panel`), igual que los días de reparto, los días cerrados o especiales, los sabores pausados, la hora de salida y los datos para transferir. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten cupo.
+- **Cómo se pide:** en la página, eligiendo el día y confirmando ahí mismo. Se guardan nombre, contacto, dirección y día, solo para preparar y entregar el pedido. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
+- **Producción y stock:** se preparan unas 120 galletas al día durante la semana y se hornean el día de la entrega (18 a 24 cada 30 minutos). El límite es el stock preparado de cada sabor: se actualiza a mano en el panel (`/panel`), cada pedido lo descuenta y la página vende solo lo que hay.
+- **Panel:** además del stock, ahí se cambian los días de reparto, los días cerrados o especiales, el máximo de galletas por día de reparto (120), los sabores pausados, la hora de salida y los datos para transferir. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten stock.
 - **Más adelante:** pago en línea con Flow, que ofrece Apple Pay y Google Pay.
 
 ## Datos para clientes
@@ -64,7 +65,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 ## Proyecto
 - `web/index.html`: landing con carta, carrito, pedido en la página o por interno en Instagram, envíos, historia y preguntas frecuentes.
 - `web/datos.js`: precios, mínimo, descuento e Instagram. Lo usan la página, el panel y el servidor.
-- `web/panel/index.html`: panel privado de pedidos, cupos y ajustes. Se entra con la clave `PANEL_CLAVE`.
+- `web/panel/index.html`: panel privado de pedidos, stock, días y ajustes. Se entra con la clave `PANEL_CLAVE`.
 - `web/api/`: funciones de Vercel (`disponibilidad`, `pedidos`, `panel/entrar`, `panel/datos`); lo compartido está en `web/api/_lib/`. Usan Postgres y las tablas se crean solas.
 - `pruebas/`: `pedidos.test.mjs` (necesita una base Postgres cuyo nombre incluya "prueba", porque la vacía) y `servidor.mjs` para ver todo en local.
 - `web/img/`: `portada.webp`, fotos en plato para la carta (`*-plato.webp` entera y `*-cut-plato.webp` partida), galletas recortadas sin fondo (las enteras se usan en la caja del pedido), logo, isotipo y `og.jpg` (imagen que aparece al compartir el enlace).

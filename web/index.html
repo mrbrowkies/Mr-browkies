@@ -233,7 +233,9 @@ p{text-wrap:pretty}
 .enlace{background:none;border:0;padding:12px 8px;font:600 .93rem/1 var(--f-body);color:var(--brown);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cookie.pausada .slides{opacity:.55}
 .cookie.pausada .qty{display:none}
-.noHay{font-weight:600;font-size:.92rem;color:var(--muted)}
+.noHay{font-weight:600;font-size:.92rem;color:var(--brown)}
+.cookie.pausada .noHay{color:var(--muted)}
+.qty button:disabled{opacity:.35;cursor:not-allowed}
 .listo{max-width:640px;margin:0 auto}
 .listo .codigo{display:inline-block;margin-top:14px;font:800 1.5rem/1 var(--f-head);letter-spacing:.04em;background:var(--beige);padding:.5em .8em .4em;border-radius:12px}
 .listo dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:20px 0 0}
@@ -554,7 +556,9 @@ menu.addEventListener("click",e=>{
   const b=e.target.closest("button[data-id]");if(b)cambiar(b);
 });
 function cambiar(b){
-  const id=b.dataset.id;cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
+  const id=b.dataset.id;
+  if(b.dataset.d>0&&(cart[id]||0)>=tope(id))return;
+  cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
   if(!cart[id])delete cart[id];render();
 }
 document.getElementById("lines").addEventListener("click",e=>{
@@ -563,13 +567,16 @@ document.getElementById("lines").addEventListener("click",e=>{
   (document.getElementById(b.id)||document.getElementById("tuPedido")).focus({preventScroll:true});
 });
 document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>{
-  PRODUCTS.forEach(p=>cart[p.id]=(cart[p.id]||0)+1);render();
+  PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id))cart[p.id]=(cart[p.id]||0)+1});render();
   const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
 }));
 const entrega=document.getElementById("entrega");
 entrega.addEventListener("change",render);
 const pago=document.getElementById("pago");
 pago.addEventListener("change",render);
+/* stock de cada sabor; sin servidor no hay tope */
+let stock=null;
+const tope=id=>stock?stock[id]??0:Infinity;
 let modo="ig",dias=[],diasFirma="",fecha="",enviando=false,eligioIg=false;
 const datosCliente=["nombre","direccion","cuando"].map(id=>document.getElementById(id));
 datosCliente.forEach(el=>el.addEventListener("input",render));
@@ -602,11 +609,11 @@ function pintarCaja(n){
 function render(){
   try{localStorage.setItem("mrb-cart",JSON.stringify(cart))}catch(e){}
   const {lines,n,sub,desc,total}=calc();
-  PRODUCTS.forEach(p=>{document.getElementById("q-"+p.id).textContent=cart[p.id]||0});
+  PRODUCTS.forEach(p=>{document.getElementById("q-"+p.id).textContent=cart[p.id]||0;document.getElementById("plus-"+p.id).disabled=(cart[p.id]||0)>=tope(p.id)});
   document.getElementById("empty").hidden=n>0;
   document.getElementById("datos").hidden=!n;
   document.getElementById("msgWrap").hidden=n<MINIMO||modo==="web";
-  document.getElementById("lines").innerHTML=lines.map(({p,q})=>`<li><span>${p.name}</span><span class="qty"><button type="button" id="lm-${p.id}" data-id="${p.id}" data-d="-1" aria-label="Quitar una ${p.name}">−</button><output>${q}</output><button type="button" class="plus" id="lp-${p.id}" data-id="${p.id}" data-d="1" aria-label="Añadir una ${p.name}">+</button></span><span>${clp(q*p.price)}</span></li>`).join("");
+  document.getElementById("lines").innerHTML=lines.map(({p,q})=>`<li><span>${p.name}</span><span class="qty"><button type="button" id="lm-${p.id}" data-id="${p.id}" data-d="-1" aria-label="Quitar una ${p.name}">−</button><output>${q}</output><button type="button" class="plus"${q>=tope(p.id)?" disabled":""} id="lp-${p.id}" data-id="${p.id}" data-d="1" aria-label="Añadir una ${p.name}">+</button></span><span>${clp(q*p.price)}</span></li>`).join("");
   const nd=document.getElementById("nudge");
   nd.hidden=!n; nd.classList.toggle("ok",n>=DESC_DESDE);
   document.getElementById("nudgeText").textContent=nudgeText(n);
@@ -672,14 +679,18 @@ async function cargarDias(){
     dias=d.dias;
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
+    stock=d.stock;
+    const menos=[];
     PRODUCTS.forEach(p=>{
-      const no=d.pausados.includes(p.id),c=$("c-"+p.id);
-      c.classList.toggle("pausada",no);
+      const q=tope(p.id),c=$("c-"+p.id);
+      c.classList.toggle("pausada",!q);
       c.querySelector(".noHay")?.remove();
-      if(no){delete cart[p.id];c.querySelector(".buy").insertAdjacentHTML("beforeend",'<span class="noHay">No disponible por ahora</span>')}
+      if(q<=12)c.querySelector(".buy").insertAdjacentHTML(q?"beforebegin":"beforeend",`<span class="noHay">${!q?"Agotada por ahora":q===1?"¡Queda 1!":`¡Quedan ${q}!`}</span>`);
+      if((cart[p.id]||0)>q){menos.push(p.name);if(q)cart[p.id]=q;else delete cart[p.id]}
     });
-    document.querySelectorAll(".add-mix").forEach(b=>b.disabled=d.pausados.length>0);
+    document.querySelectorAll(".add-mix").forEach(b=>b.disabled=PRODUCTS.some(p=>!tope(p.id)));
     if(dias.length&&modo==="ig"&&!eligioIg)ponerModo("web");else render();
+    if(menos.length)toast.textContent=`Ajustamos tu pedido, porque quedan menos de: ${menos.join(", ")}.`;
   }catch(e){}
 }
 document.querySelectorAll("[data-cambiar]").forEach(b=>b.addEventListener("click",()=>{eligioIg=b.dataset.cambiar==="ig";ponerModo(b.dataset.cambiar)}));

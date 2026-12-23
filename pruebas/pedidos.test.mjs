@@ -17,7 +17,7 @@ const panel = await import("../web/api/panel/datos.mjs");
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos"); await db.guardarAjustes({ dias_reparto: [0, 1, 2, 3, 4, 5, 6] }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos, stock"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6] }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -27,6 +27,7 @@ const pedido = (x = {}) => ({ clave: `prueba-${Date.now()}-${k++}`.padEnd(20, "0
 const enviar = async (x, ip = "1.1.1.1") => { const r = await pedir(req(pedido(x), { "x-real-ip": ip })); return { s: r.status, ...(await r.json()) }; };
 const sesion = async () => (await entrar(req({ clave: "clave-de-prueba-123" }))).headers.get("set-cookie").split(";")[0];
 const accion = async (b, cookie) => { const r = await panel.POST(req(b, cookie ? { cookie } : {})); return { s: r.status, ...(await r.json()) }; };
+const venta = async () => (await (await disponibilidad(new Request("http://x"))).json()).stock;
 const libre = async () => (await (await disponibilidad(new Request("http://x"))).json()).dias.find(d => d.fecha === pasado)?.libre;
 
 test("se pide hasta la medianoche de Chile para el día siguiente", () => {
@@ -72,6 +73,32 @@ test("30 personas a la vez no pasan el cupo", async () => {
   assert.equal(rs.filter(r => r.s === 201).length, 6);
   assert.equal(rs.filter(r => r.s === 409).length, 24);
   assert.equal(await libre(), 0);
+});
+
+test("nunca se vende más stock del que hay, aunque pidan 30 a la vez", async () => {
+  await db.guardarAjustes({ cupo_dia: 1000 });
+  await db.cambiarStock("contar", { clasica: 10 });
+  const rs = await Promise.all(Array.from({ length: 30 }, (_, i) => enviar({}, "3.3.3." + i)));
+  assert.equal(rs.filter(r => r.s === 201).length, 2);
+  assert.equal((await venta()).clasica, 2);
+  assert.match(rs.find(r => r.s === 409).error, /De Clásica quedan 2/);
+});
+
+test("stock: sumar, contar, entregar y cancelar", async () => {
+  const c = await sesion(), st = async b => (await accion(b, c)).stock.clasica;
+  assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 20 } }), { listas: 20, reservadas: 0, disponible: 20 });
+  await enviar(); await enviar();
+  const { pedidos } = await accion({ accion: "stock", modo: "sumar", cantidades: { clasica: 6 } }, c);
+  assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "entregado" }), { listas: 22, reservadas: 4, disponible: 18 });
+  assert.deepEqual(await st({ accion: "pedido", id: pedidos[1].id, estado: "cancelado" }), { listas: 22, reservadas: 0, disponible: 22 });
+  assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "activo" }), { listas: 26, reservadas: 4, disponible: 22 });
+  /* contar a mano corrige lo que hay, sin perder las reservas */
+  assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 15 } }), { listas: 15, reservadas: 4, disponible: 11 });
+  assert.equal((await venta()).clasica, 11);
+  /* un pedido anotado a mano puede pasar el stock: muestra cuántas faltan */
+  assert.equal((await st({ accion: "crear", pedido: pedido({ items: { clasica: 14 } }) })).disponible, -3);
+  assert.equal((await venta()).clasica, 0);
+  for (const mal of [{}, { clasica: -1 }, { clasica: 1.5 }, { otra: 3 }]) assert.equal((await accion({ accion: "stock", modo: "sumar", cantidades: mal }, c)).s, 400);
 });
 
 test("reintentar el mismo pedido no lo duplica", async () => {

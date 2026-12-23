@@ -1,7 +1,7 @@
-import { cambiarDia, cambiarPedido, crearPedido, estado, guardarAjustes, listarPedidos } from "../_lib/db.mjs";
+import { cambiarDia, cambiarPedido, cambiarStock, crearPedido, estado, guardarAjustes, listarPedidos } from "../_lib/db.mjs";
 import { esFecha } from "../_lib/fechas.mjs";
 import { exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
-import { Aviso, validarAjustes, validarPedido } from "../_lib/validar.mjs";
+import { Aviso, validarAjustes, validarPedido, validarStock } from "../_lib/validar.mjs";
 
 const todo = async () => ({ ...(await estado()), pedidos: await listarPedidos() });
 
@@ -13,8 +13,12 @@ const ACCIONES = {
     if (!await cambiarPedido(id, { pagado, estado })) throw new Aviso("Ese pedido no existe.", 404);
   },
   async dia({ fecha, cupo }) {
-    if (!esFecha(fecha) || !(cupo === null || (Number.isInteger(cupo) && cupo >= 0 && cupo <= 1000))) throw new Aviso("Revisa el cupo.");
+    if (!esFecha(fecha) || !(cupo === null || (Number.isInteger(cupo) && cupo >= 0 && cupo <= 1000))) throw new Aviso("Revisa el máximo de ese día.");
     await cambiarDia(fecha, cupo);
+  },
+  async stock({ modo, cantidades }) {
+    if (!["sumar", "contar"].includes(modo)) throw new Aviso("Acción no válida.");
+    await cambiarStock(modo, validarStock(cantidades));
   },
   async ajustes({ cambios }) { await guardarAjustes(validarAjustes(cambios ?? {})); },
 };

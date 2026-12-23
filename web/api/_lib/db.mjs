@@ -3,17 +3,19 @@ import pg from "pg";
 import { attachDatabasePool } from "@vercel/functions";
 import TIENDA from "../../datos.js";
 import { calendario, local, sumarDias } from "./fechas.mjs";
+import { aLaVenta, resumirStock } from "./stock.mjs";
 import { revisarCupo } from "./validar.mjs";
 
 const url = () => process.env.DATABASE_URL || process.env.POSTGRES_URL;
 export const hayBase = () => Boolean(url());
 
 /* Valores iniciales; después mandan los que guardes en el panel */
-const AJUSTES = { cupo_dia: 24, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "" };
+const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "" };
 
 const TABLAS = `
   create table if not exists ajustes (clave text primary key, valor jsonb not null);
   create table if not exists dias (fecha date primary key, cupo int not null);
+  create table if not exists stock (sabor text primary key, producido int not null);
   create table if not exists intentos (tipo text not null, quien text not null, creado timestamptz not null default now());
   create index if not exists intentos_idx on intentos (tipo, quien, creado);
   create table if not exists pedidos (
@@ -74,13 +76,18 @@ async function leerEstado(c, ahora) {
   const aj = await c.query("select clave, valor from ajustes");
   const cu = await c.query("select fecha::text, cupo from dias where fecha >= $1", [hoy]);
   const oc = await c.query("select fecha::text, sum(galletas)::int as n from pedidos where fecha >= $1 and estado <> 'cancelado' group by fecha", [hoy]);
+  const pr = await c.query("select sabor, producido from stock");
+  const pe = await c.query(`select key as sabor, estado, sum(value::int)::int as n from pedidos, jsonb_each_text(items)
+    where estado <> 'cancelado' group by key, estado`);
+  const suma = e => Object.fromEntries(pe.rows.filter(r => r.estado === e).map(r => [r.sabor, r.n]));
+  const stock = resumirStock(Object.fromEntries(pr.rows.map(r => [r.sabor, r.producido])), suma("activo"), suma("entregado"));
   const ajustes = { ...AJUSTES, ...Object.fromEntries(aj.rows.map(r => [r.clave, r.valor])) };
   const dias = calendario({
     ajustes, ahora,
     cupos: Object.fromEntries(cu.rows.map(r => [r.fecha, r.cupo])),
     ocupadas: Object.fromEntries(oc.rows.map(r => [r.fecha, r.n])),
   });
-  return { hoy, ajustes, dias };
+  return { hoy, ajustes, dias, stock, venta: aLaVenta(stock, ajustes.pausados) };
 }
 
 export async function estado(ahora = new Date()) { return leerEstado(await base(), ahora); }
@@ -88,14 +95,14 @@ export async function estado(ahora = new Date()) { return leerEstado(await base(
 const LETRAS = "ACDEFGHJKLMNPQRTUVWXY34679";
 const codigoNuevo = () => "MB-" + Array.from({ length: 5 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
 
-/* El candado hace que los pedidos entren de a uno: dos personas no pueden tomar el mismo cupo */
+/* El candado hace que los pedidos entren de a uno: dos personas no pueden tomar la misma galleta */
 export async function crearPedido(p, { manual = false, ahora = new Date() } = {}) {
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
-    const { ajustes, dias } = await leerEstado(c, ahora);
+    const { ajustes, dias, venta } = await leerEstado(c, ahora);
     const previo = await c.query("select *, fecha::text as fecha from pedidos where clave = $1", [p.clave]);
     if (previo.rows[0]) return { pedido: previo.rows[0], ajustes, nuevo: false };
-    if (!manual) revisarCupo(p, ajustes, dias);
+    if (!manual) revisarCupo(p, venta, dias);
     let codigo;
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
@@ -121,7 +128,19 @@ export async function cambiarPedido(id, { pagado, estado }) {
   return r.rowCount > 0;
 }
 
-/* cupo null = volver al cupo normal */
+/* "sumar": lo que acabas de preparar. "contar": lo que hay realmente, contado a mano. */
+export async function cambiarStock(modo, cantidades) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    const { stock } = await leerEstado(c, new Date());
+    for (const [id, q] of Object.entries(cantidades)) {
+      const suma = modo === "sumar" ? q : q - stock[id].listas;
+      await c.query("insert into stock values ($1,$2) on conflict (sabor) do update set producido = stock.producido + excluded.producido", [id, suma]);
+    }
+  });
+}
+
+/* cupo null = volver al máximo normal */
 export async function cambiarDia(fecha, cupo) {
   const b = await base();
   if (cupo === null) await b.query("delete from dias where fecha = $1", [fecha]);

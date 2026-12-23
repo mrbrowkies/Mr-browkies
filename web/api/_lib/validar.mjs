@@ -50,10 +50,11 @@ export function validarPedido(b, manual = false) {
   };
 }
 
-/* Solo para pedidos de la página: sabor disponible, día abierto y cupo suficiente */
-export function revisarCupo(p, ajustes, dias) {
-  const pausada = TIENDA.PRODUCTS.find(x => p.items[x.id] && ajustes.pausados.includes(x.id));
-  if (pausada) throw new Aviso(`La ${pausada.name} no está disponible por ahora. Quítala del pedido para continuar.`, 409);
+/* Solo para pedidos de la página: stock de cada sabor, día abierto y espacio en ese día */
+export function revisarCupo(p, venta, dias) {
+  const falta = TIENDA.PRODUCTS.find(x => (p.items[x.id] ?? 0) > venta[x.id]);
+  if (falta) throw new Aviso(venta[falta.id] ? `De ${falta.name} ${venta[falta.id] === 1 ? "queda 1" : `quedan ${venta[falta.id]}`}. Revisa tu pedido y confirma de nuevo.`
+    : `La ${falta.name} se acaba de agotar. Revisa tu pedido y confirma de nuevo.`, 409);
   const dia = dias.find(d => d.fecha === p.fecha);
   if (!dia || dia === dias[0]) throw new Aviso("Los pedidos se hacen a más tardar el día anterior. Elige otro día.", 409);
   if (!dia.abierto) throw new Aviso("Ese día no repartimos. Elige otro día.", 409);
@@ -62,13 +63,26 @@ export function revisarCupo(p, ajustes, dias) {
       : "Ese día se acaba de llenar. Elige otro día.", 409);
 }
 
+/* Cantidades por sabor que escribes en el panel */
+export function validarStock(b) {
+  const r = {};
+  for (const { id } of TIENDA.PRODUCTS) {
+    const q = b?.[id];
+    if (q === undefined) continue;
+    if (!Number.isInteger(q) || q < 0 || q > 5000) throw new Aviso("Revisa las cantidades.");
+    r[id] = q;
+  }
+  if (!Object.keys(r).length) throw new Aviso("Escribe al menos una cantidad.");
+  return r;
+}
+
 export function validarAjustes(b) {
   const entero = (v, min, max, que) => {
     if (!Number.isInteger(v) || v < min || v > max) throw new Aviso(`Revisa ${que}.`);
     return v;
   };
   const r = {};
-  if ("cupo_dia" in b) r.cupo_dia = entero(b.cupo_dia, 0, 1000, "el cupo diario");
+  if ("cupo_dia" in b) r.cupo_dia = entero(b.cupo_dia, 0, 1000, "el máximo por día");
   if ("salida" in b) r.salida = entero(b.salida, 0, 23, "la hora de salida");
   if ("dias_reparto" in b) {
     if (!Array.isArray(b.dias_reparto)) throw new Aviso("Revisa los días de reparto.");

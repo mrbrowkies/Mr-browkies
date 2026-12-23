@@ -1,0 +1,25 @@
+/* ====== Datos del negocio: cambia aquí ======
+   Los usan la página, el panel y el servidor, para que el precio sea siempre el mismo. */
+const TIENDA = {
+  IG: "mr_browkies",
+  MINIMO: 4,          // pedido mínimo de galletas
+  DESC_DESDE: 6,      // desde cuántas galletas hay descuento
+  DESC: 0.10,         // 10% de descuento
+  ANTICIPACION: 24,   // horas de anticipación
+  PRODUCTS: [
+    {id:"clasica",name:"Clásica",fill:"Rellena de ganache de chocolate",desc:"Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate.",price:3200,img:"img/clasica.webp"},
+    {id:"oreo",name:"Oreo",fill:"Rellena de cheesecake",desc:"Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema.",price:3200,img:"img/oreo.webp"},
+    {id:"red-velvet",name:"Red Velvet",fill:"Rellena de cheesecake",desc:"Masa de cacao con chips de chocolate blanco belga. Tan roja como cremosa.",price:3500,img:"img/red-velvet.webp"},
+    {id:"bon-o-bon",name:"Bon o Bon",fill:"Rellena de Bon o Bon",desc:"Masa de vainilla con chips de chocolate de leche belga. El Bon o Bon de toda la vida, hecho galleta.",price:3200,img:"img/bon-o-bon.webp"}
+  ]
+};
+/* ============================================ */
+
+TIENDA.calcular = function (cart) {
+  const lines = TIENDA.PRODUCTS.filter(p => cart[p.id]).map(p => ({p, q: cart[p.id]}));
+  const n = lines.reduce((a, l) => a + l.q, 0);
+  const sub = lines.reduce((a, l) => a + l.q * l.p.price, 0);
+  const desc = n >= TIENDA.DESC_DESDE ? Math.round(sub * TIENDA.DESC) : 0;
+  return {lines, n, sub, desc, total: sub - desc};
+};
+if (typeof module !== "undefined") module.exports = TIENDA;

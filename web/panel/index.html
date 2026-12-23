@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel · Mr Browkies</title>
+<link rel="icon" type="image/png" sizes="64x64" href="../img/isotipo-64.png">
+<link rel="apple-touch-icon" href="../img/isotipo-180.png">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@600;700;800&family=Poppins:wght@400;500;600&display=swap">
+<style>
+:root{--soft:#FBF7F2;--ink:#291612;--muted:#6E5A52;--brown:#5A231C;--beige:#F1E1B8;--claro:#F4E9D8;--line:#EFE5DA;--head:"Jost","Futura","Avenir Next",sans-serif;--body:"Poppins",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--soft);color:var(--ink);font:400 1rem/1.5 var(--body);padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:var(--head);line-height:1.15;margin:0}
+p{margin:0}
+:focus-visible{outline:3px solid var(--brown);outline-offset:2px;border-radius:8px}
+.wrap{max-width:760px;margin:0 auto;padding-inline:16px}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top,0px)}
+header .fila{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
+header img{height:36px;width:auto;display:block}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:12px 4px 10px;font:700 1.05rem/1 var(--head);color:var(--muted);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--brown);border-color:var(--brown)}
+.btn{font:700 1rem/1 var(--head);padding:.85em 1.2em .75em;border-radius:999px;border:2px solid var(--brown);background:var(--brown);color:#fff;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.btn.claro{background:#fff;color:var(--brown)}
+.btn:disabled{opacity:.5;cursor:default}
+.liga{background:none;border:0;padding:10px 4px;font:600 .92rem/1.2 var(--body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tarjeta{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:12px}
+.suave{color:var(--muted);font-size:.92rem}
+.dia-cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:30px}
+.dia-cab h2{font-size:1.45rem}
+.dia-cab h2::first-letter,.cupo h3::first-letter{text-transform:uppercase}
+.hornear{background:var(--claro);border-radius:18px;padding:14px 18px;margin-top:10px}
+.hornear ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-weight:500}
+.hornear b{font:800 1.2rem/1 var(--head)}
+.ped .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ped h3{font-size:1.25rem}
+.ped .monto{text-align:right;font:800 1.25rem/1.15 var(--head);font-variant-numeric:tabular-nums}
+.estado{display:inline-block;font:600 .8rem/1 var(--body);padding:.45em .7em;border-radius:99px;background:var(--beige);margin-top:6px;white-space:nowrap}
+.estado.ok{background:var(--claro);color:var(--muted)}
+.ped .items{margin-top:10px;font-weight:500}
+.ped .datos{margin-top:6px;color:var(--muted);font-size:.94rem;overflow-wrap:anywhere}
+.acc{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
+.acc .btn{font-size:.95rem}
+.ped.pasado{opacity:.72}
+label{display:block;font-weight:600;font-size:.92rem;margin-top:14px}
+input,select,textarea{width:100%;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 16px/1.4 var(--body);padding:11px 12px}
+textarea{min-height:140px;resize:vertical}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:0 12px}
+.cupo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.cupo:first-child{border-top:0}
+.cupo h3{font-size:1.12rem}
+.barra{height:6px;border-radius:9px;background:var(--claro);margin-top:8px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--brown)}
+.paso{display:flex;align-items:center;gap:6px}
+.paso button{width:42px;height:42px;border-radius:50%;border:2px solid var(--brown);background:#fff;color:var(--brown);font:700 1.2rem/1 var(--body);cursor:pointer}
+.paso button:disabled{opacity:.35;cursor:default}
+.paso output{min-width:2.2em;text-align:center;font:800 1.2rem/1 var(--head);font-variant-numeric:tabular-nums}
+.paso input{width:72px;text-align:center;margin:0}
+.sabor{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:13px 0;border-top:1px solid var(--line);font:600 1rem/1.3 var(--body);cursor:pointer}
+.sabor:first-of-type{border-top:0}
+.sabor input{appearance:none;flex:none;width:50px;height:30px;margin:0;padding:0;border-radius:99px;background:#CFC1B6;border:0;position:relative;cursor:pointer;transition:background .15s}
+.sabor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.sabor input:checked{background:var(--brown)}
+.sabor input:checked::after{transform:translateX(20px)}
+.sec{margin-top:28px;font-size:1.35rem}
+.sec+.suave{margin-top:4px}
+#aviso{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;font-weight:500;z-index:30}
+#entrar{max-width:380px;margin:12vh auto 0;padding:0 16px}
+#entrar img{height:56px;width:auto;margin-bottom:22px}
+#entrar .btn{width:100%;margin-top:14px}
+.error{color:#A3211B;font-weight:600;font-size:.93rem;margin-top:10px;min-height:1.4em}
+dialog{border:0;border-radius:22px;padding:22px;width:min(520px,calc(100vw - 24px));max-height:92dvh;color:var(--ink)}
+dialog::backdrop{background:rgba(41,22,18,.5)}
+dialog h2{font-size:1.5rem}
+.linea{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-weight:500}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<form id="entrar" hidden>
+  <img src="../img/logo-w.png" alt="Mr Browkies">
+  <h1>Panel de pedidos</h1>
+  <label for="clave">Clave</label>
+  <input id="clave" type="password" autocomplete="current-password" required>
+  <button class="btn">Entrar</button>
+  <p class="error" id="entrarError" role="alert"></p>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <div class="wrap">
+      <div class="fila"><img src="../img/logo-w.png" alt="Mr Browkies"><button class="btn" id="anotar" type="button">Anotar pedido</button></div>
+      <div class="tabs" role="tablist" aria-label="Secciones">
+        <button role="tab" id="t-pedidos" aria-controls="pedidos" aria-selected="true">Pedidos</button>
+        <button role="tab" id="t-cupos" aria-controls="cupos" aria-selected="false">Cupos</button>
+        <button role="tab" id="t-ajustes" aria-controls="ajustes" aria-selected="false">Ajustes</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="pedidos" role="tabpanel" aria-labelledby="t-pedidos"></section>
+    <section id="cupos" role="tabpanel" aria-labelledby="t-cupos" hidden></section>
+    <section id="ajustes" role="tabpanel" aria-labelledby="t-ajustes" hidden></section>
+  </main>
+</div>
+
+<dialog id="nuevo" aria-labelledby="nuevoTitulo">
+  <form id="nuevoForm" novalidate>
+    <h2 id="nuevoTitulo">Anotar pedido</h2>
+    <p class="suave">Para los que llegan por Instagram: así también descuentan cupo.</p>
+    <div id="nuevoItems"></div>
+    <p class="linea"><span>Total</span><b id="nuevoTotal"></b></p>
+    <div class="dos">
+      <div><label for="nFecha">Día</label><input id="nFecha" type="date"></div>
+      <div><label for="nHora">Hora</label><select id="nHora"></select></div>
+      <div><label for="nNombre">Nombre</label><input id="nNombre" maxlength="60" autocomplete="off"></div>
+      <div><label for="nContacto">Instagram o celular</label><input id="nContacto" maxlength="60" autocomplete="off" autocapitalize="none"></div>
+      <div><label for="nComuna">Comuna</label><select id="nComuna"><option>La Serena</option><option>Coquimbo</option></select></div>
+      <div><label for="nPago">Pago</label><select id="nPago"><option>Transferencia</option><option>Efectivo</option></select></div>
+    </div>
+    <label for="nDireccion">Dirección</label><input id="nDireccion" maxlength="120" autocomplete="off">
+    <p class="error" id="nuevoError" role="alert"></p>
+    <div class="acc"><button class="btn">Guardar pedido</button><button class="liga" type="button" id="nuevoCerrar">Cerrar</button></div>
+  </form>
+</dialog>
+<p id="aviso" role="status" hidden></p>
+
+<script src="../datos.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const clp=n=>"$"+n.toLocaleString("es-CL");
+const gal=n=>n+(n===1?" galleta":" galletas");
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const larga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
+const hh=h=>String(h).padStart(2,"0")+":00";
+let D=null,verPasados=false,ocupado=false;
+
+let tAviso;
+function avisar(t){$("aviso").textContent=t;$("aviso").hidden=false;clearTimeout(tAviso);tAviso=setTimeout(()=>$("aviso").hidden=true,4000)}
+
+async function api(ruta,metodo="GET",cuerpo){
+  let r,d;
+  try{r=await fetch("../api/panel/"+ruta,{method:metodo,cache:"no-store",headers:cuerpo?{"content-type":"application/json"}:{},body:cuerpo?JSON.stringify(cuerpo):undefined});d=await r.json()}
+  catch(e){throw new Error("Sin conexión. Inténtalo de nuevo.")}
+  if(r.status===401&&ruta==="datos"){mostrarEntrar();throw new Error("Entra con tu clave.")}
+  if(!r.ok)throw new Error(d.error);
+  return d;
+}
+function mostrarEntrar(){$("app").hidden=true;$("entrar").hidden=false;if($("nuevo").open)$("nuevo").close();$("clave").focus()}
+async function cargar(){
+  try{D=await api("datos");$("entrar").hidden=true;$("app").hidden=false;pintar()}
+  catch(e){if(D)avisar(e.message);else{mostrarEntrar();if(e.message!=="Entra con tu clave.")$("entrarError").textContent=e.message}}
+}
+async function hacer(accion,datos,ok){
+  if(ocupado)return false;
+  ocupado=true;
+  try{D=await api("datos","POST",{accion,...datos});pintar();if(ok)avisar(ok);return true}
+  catch(e){pintar();avisar(e.message);return false}
+  finally{ocupado=false}
+}
+$("entrar").addEventListener("submit",async e=>{
+  e.preventDefault();$("entrarError").textContent="";
+  try{await api("entrar","POST",{clave:$("clave").value});$("clave").value="";await cargar()}
+  catch(e){$("entrarError").textContent=e.message}
+});
+
+/* ---- pestañas ---- */
+const tabs=[...document.querySelectorAll('[role="tab"]')];
+function abrirTab(t){tabs.forEach(x=>{const si=x===t;x.setAttribute("aria-selected",si);x.tabIndex=si?0:-1;$(x.getAttribute("aria-controls")).hidden=!si});scrollTo(0,0)}
+tabs.forEach((t,i)=>{t.onclick=()=>abrirTab(t);t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=tabs[(i+d+3)%3];abrirTab(n);n.focus()}}});
+
+/* ---- pedidos ---- */
+function contacto(p){
+  if(!p.contacto)return "";
+  if(p.contacto[0]==="+"){
+    const t=`¡Hola ${p.nombre}! Te escribimos de Mr. Browkies por tu pedido ${p.codigo}.`;
+    return `<a class="btn claro" target="_blank" rel="noopener" href="https://wa.me/${p.contacto.slice(1)}?text=${encodeURIComponent(t)}">WhatsApp</a>`;
+  }
+  return `<a class="btn claro" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(p.contacto.slice(1))}">Instagram</a>`;
+}
+function tarjeta(p){
+  const est=p.estado!=="activo"?`<span class="estado ok">${p.estado==="cancelado"?"Cancelado":"Entregado"+(p.pagado?"":" · sin pagar")}</span>`
+    :p.pagado?'<span class="estado ok">Pagado</span>':`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":"Falta transferencia"}</span>`;
+  const items=TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ");
+  const b=(t,x,c="liga")=>`<button type="button" class="${c}" data-id="${p.id}" data-c='${JSON.stringify(x)}'>${t}</button>`;
+  return `<article class="tarjeta ped${p.estado==="activo"?"":" pasado"}">
+    <div class="cab"><div><h3>${esc(p.hora)} · ${esc(p.nombre)}</h3><p class="suave">${esc(p.codigo)}${p.origen==="panel"?" · anotado por ti":""}</p></div>
+    <div class="monto">${clp(p.total)}<br>${est}</div></div>
+    <p class="items">${items}</p>
+    <p class="datos">${esc([p.direccion,p.comuna].filter(Boolean).join(", "))}${p.contacto?"<br>"+esc(p.contacto):""}</p>
+    <div class="acc">${p.estado==="activo"
+      ?(p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
+        +contacto(p)+(p.pagado?b("Quitar pago",{pagado:false}):"")+b("Cancelar",{estado:"cancelado"})
+      :b(p.estado==="cancelado"?"Reactivar":"Volver a pendiente",{estado:"activo"})}</div>
+  </article>`;
+}
+function pintarPedidos(){
+  const activos=D.pedidos.filter(p=>p.estado==="activo"),otros=D.pedidos.filter(p=>p.estado!=="activo").reverse();
+  const porDia=Map.groupBy?Map.groupBy(activos,p=>p.fecha):activos.reduce((m,p)=>m.set(p.fecha,[...(m.get(p.fecha)||[]),p]),new Map());
+  let h="";
+  for(const [f,ps] of porDia){
+    const dia=D.dias.find(d=>d.fecha===f),suma={};
+    ps.forEach(p=>Object.entries(p.items).forEach(([id,q])=>suma[id]=(suma[id]||0)+q));
+    h+=`<div class="dia-cab"><h2>${f===D.hoy?"Hoy, ":""}${larga(f)}</h2><span class="suave">${dia?(dia.cupo?`${dia.usadas} de ${dia.cupo}`:`${dia.usadas} · día cerrado`):"Atrasado"}</span></div>
+      <div class="hornear"><span class="suave">Por hornear y entregar</span><ul>${TIENDA.PRODUCTS.filter(p=>suma[p.id]).map(p=>`<li><b>${suma[p.id]}</b> ${esc(p.name)}</li>`).join("")}</ul></div>${ps.map(tarjeta).join("")}`;
+  }
+  if(!activos.length)h=`<div class="tarjeta" style="margin-top:24px"><h2>No hay pedidos pendientes</h2><p class="suave" style="margin-top:6px">Los nuevos aparecen aquí solos. Si te llega uno por Instagram, usa “Anotar pedido”.</p></div>`;
+  if(otros.length)h+=`<button type="button" class="liga" id="pasados" style="margin-top:24px" aria-expanded="${verPasados}">${verPasados?"Ocultar":"Ver"} entregados y cancelados (${otros.length})</button>${verPasados?otros.map(p=>`<p class="suave" style="margin-top:16px">${larga(p.fecha)}</p>${tarjeta(p)}`).join(""):""}`;
+  $("pedidos").innerHTML=h;
+}
+$("pedidos").addEventListener("click",e=>{
+  if(e.target.id==="pasados"){verPasados=!verPasados;pintarPedidos();$("pasados").focus();return}
+  const b=e.target.closest("[data-id]");if(!b)return;
+  const c=JSON.parse(b.dataset.c);
+  if(c.estado==="cancelado"&&!b.dataset.seguro){b.dataset.seguro="1";b.textContent="¿Seguro? Toca otra vez para cancelar";setTimeout(()=>{if(b.isConnected){delete b.dataset.seguro;b.textContent="Cancelar"}},5000);return}
+  hacer("pedido",{id:Number(b.dataset.id),...c},c.estado==="cancelado"?"Pedido cancelado. Cupo liberado.":"Guardado.");
+});
+
+/* ---- cupos ---- */
+function pintarCupos(){
+  $("cupos").innerHTML=`<h2 class="sec">Galletas por día</h2><p class="suave">Tu cupo normal es de ${D.ajustes.cupo_dia}. Aquí lo cambias para un día puntual; con 0 no recibes pedidos.</p>
+    <div class="tarjeta">${D.dias.map(d=>`<div class="cupo"><div><h3>${larga(d.fecha)}</h3>
+      <p class="suave">${d.cupo===0?"Cerrado"+(d.usadas?` · ${gal(d.usadas)} ya pedidas`:""):`${d.usadas} pedidas · ${d.libre} libres`}</p>
+      ${d.cupo?`<div class="barra"><i style="width:${Math.min(100,d.usadas/d.cupo*100)}%"></i></div>`:""}</div>
+      <div><input class="n" type="number" inputmode="numeric" min="0" max="1000" value="${d.cupo}" data-f="${d.fecha}" aria-label="Cupo del ${larga(d.fecha)}" style="width:84px;text-align:center;margin:0">
+      <br><button type="button" class="liga" data-f="${d.fecha}" data-v="${d.cupo?0:"null"}">${d.cupo?"Cerrar día":"Abrir día"}</button></div></div>`).join("")}</div>
+    <h2 class="sec">Sabores</h2><p class="suave">Apaga un sabor si se te acabó un ingrediente.</p>
+    <div class="tarjeta">${TIENDA.PRODUCTS.map(p=>`<label class="sabor">${esc(p.name)}<input type="checkbox" role="switch" value="${p.id}"${D.ajustes.pausados.includes(p.id)?"":" checked"}></label>`).join("")}</div>`;
+}
+$("cupos").addEventListener("change",e=>{
+  if(e.target.dataset.f){const v=e.target.value===""?null:Number(e.target.value);hacer("dia",{fecha:e.target.dataset.f,cupo:v},"Cupo guardado.")}
+  else hacer("ajustes",{cambios:{pausados:[...$("cupos").querySelectorAll(".sabor input:not(:checked)")].map(i=>i.value)}},"Sabores guardados.");
+});
+$("cupos").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-v]");if(b)hacer("dia",{fecha:b.dataset.f,cupo:JSON.parse(b.dataset.v)},b.dataset.v==="0"?"Día cerrado.":"Día abierto.");
+});
+
+/* ---- ajustes ---- */
+function pintarAjustes(){
+  const a=D.ajustes,op=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?" selected":""}>${hh(h)}</option>`).join("");
+  $("ajustes").innerHTML=`<form class="tarjeta" id="ajForm" style="margin-top:24px">
+    <label for="aCupo" style="margin-top:0">¿Cuántas galletas puedes hornear al día?</label><input id="aCupo" type="number" inputmode="numeric" min="0" max="1000" value="${a.cupo_dia}">
+    <div class="dos"><div><label for="aDesde">Entregas desde</label><select id="aDesde">${op(a.hora_desde)}</select></div><div><label for="aHasta">Hasta</label><select id="aHasta">${op(a.hora_hasta)}</select></div></div>
+    <label for="aBanco">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
+    <p class="suave" style="margin-top:6px">Los ve el cliente solo después de confirmar un pedido con transferencia.</p>
+    <div class="acc"><button class="btn">Guardar ajustes</button></div></form>
+    <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
+}
+$("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
+  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),hora_desde:Number($("aDesde").value),hora_hasta:Number($("aHasta").value),transferencia:$("aBanco").value}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
+let ajSucio=false;
+$("ajustes").addEventListener("input",()=>ajSucio=true);
+$("ajustes").addEventListener("click",async e=>{if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
+
+function pintar(){
+  pintarPedidos();
+  if(!$("cupos").contains(document.activeElement)||ocupado)pintarCupos();
+  if(!ajSucio)pintarAjustes();
+}
+
+/* ---- anotar un pedido de Instagram ---- */
+let N={},claveN="";
+function pintarN(){
+  const c=TIENDA.calcular(N);
+  $("nuevoItems").innerHTML=TIENDA.PRODUCTS.map(p=>`<div class="linea"><span>${esc(p.name)}</span><span class="paso"><button type="button" id="n-${p.id}-m" data-p="${p.id}" data-d="-1" aria-label="Quitar una ${esc(p.name)}">−</button><output>${N[p.id]||0}</output><button type="button" id="n-${p.id}-s" data-p="${p.id}" data-d="1" aria-label="Agregar una ${esc(p.name)}">+</button></span></div>`).join("");
+  const d=D.dias.find(d=>d.fecha===$("nFecha").value);
+  $("nuevoTotal").textContent=clp(c.total)+(c.desc?" con 10% dcto.":"");
+  $("nuevoError").textContent=d&&c.n>d.libre?`Ojo: ese día ${d.libre===1?"queda 1 galleta libre":`quedan ${gal(d.libre)} libres`}. Puedes guardarlo igual.`:"";
+}
+$("anotar").addEventListener("click",()=>{
+  N={};claveN=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+  $("nuevoForm").reset();$("nFecha").min=D.hoy;$("nFecha").value=D.dias[1].fecha;
+  $("nHora").innerHTML=Array.from({length:24},(_,h)=>`<option${h===D.ajustes.hora_desde?" selected":""}>${hh(h)}</option>`).join("");
+  pintarN();$("nuevo").showModal();
+});
+$("nuevoItems").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.p;N[id]=Math.max(0,(N[id]||0)+Number(b.dataset.d));if(!N[id])delete N[id];pintarN();$(b.id).focus()});
+$("nFecha").addEventListener("change",pintarN);
+$("nuevoCerrar").onclick=()=>$("nuevo").close();
+$("nuevoForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    D=await api("datos","POST",{accion:"crear",pedido:{clave:claveN,items:N,fecha:$("nFecha").value,hora:$("nHora").value,nombre:$("nNombre").value,contacto:$("nContacto").value,comuna:$("nComuna").value,pago:$("nPago").value,direccion:$("nDireccion").value}});
+    $("nuevo").close();pintar();avisar("Pedido anotado.");
+  }catch(e){$("nuevoError").textContent=e.message}
+});
+
+cargar();
+/* Se actualiza sola cada minuto mientras la tienes abierta */
+const refrescar=()=>{if(D&&!document.hidden&&!ocupado&&!$("nuevo").open)cargar()};
+setInterval(refrescar,60000);
+document.addEventListener("visibilitychange",refrescar);
+</script>
+</body></html>

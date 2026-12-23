@@ -28,7 +28,9 @@ Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Ins
 - **Anticipación:** los pedidos se hacen con 24 horas de anticipación y se hornean la mañana siguiente.
 - **Pago:** transferencia o efectivo.
 - **Entregas:** en Coquimbo y La Serena. El envío es por pagar: se paga al recibir y el valor depende de la dirección.
-- **Cómo se pide:** por interno en Instagram. La página arma el mensaje del pedido para copiarlo y enviarlo, con nombre, dirección y día y hora si el cliente los escribe. Esos datos no se guardan.
+- **Cómo se pide:** en la página, eligiendo un día con cupo y confirmando ahí mismo. Se guardan nombre, contacto, dirección, día y hora, solo para preparar y entregar el pedido. También se puede pedir por interno en Instagram: la página arma el mensaje para copiarlo y ahí no guarda nada.
+- **Cupo diario:** cuántas galletas se pueden hornear por día. Se cambia en el panel (`/panel`), igual que los días cerrados, los sabores pausados, el horario de entrega y los datos para transferir. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten cupo.
+- **Más adelante:** pago en línea con Flow, que ofrece Apple Pay y Google Pay.
 
 ## Datos para clientes
 - **Conservación:** en el refrigerador apenas se reciben, en un envase bien sellado. También se pueden congelar y descongelar en el refrigerador. No prometer una cantidad de días: todavía no se sabe con certeza cuánto dura cada una.
@@ -60,10 +62,16 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - **Tono:** cercano y directo, tuteando, antojable. Hablar de "galletas" o "cookies" y de pedir "por interno".
 
 ## Proyecto
-- `web/index.html`: landing en un solo archivo, con carta, carrito, pedido por interno en Instagram, envíos, historia y preguntas frecuentes.
+- `web/index.html`: landing con carta, carrito, pedido en la página o por interno en Instagram, envíos, historia y preguntas frecuentes.
+- `web/datos.js`: precios, mínimo, descuento e Instagram. Lo usan la página, el panel y el servidor.
+- `web/panel/index.html`: panel privado de pedidos, cupos y ajustes. Se entra con la clave `PANEL_CLAVE`.
+- `web/api/`: funciones de Vercel (`disponibilidad`, `pedidos`, `panel/entrar`, `panel/datos`); lo compartido está en `web/api/_lib/`. Usan Postgres y las tablas se crean solas.
+- `pruebas/`: `pedidos.test.mjs` (necesita una base Postgres cuyo nombre incluya "prueba", porque la vacía) y `servidor.mjs` para ver todo en local.
 - `web/img/`: `portada.webp`, fotos en plato para la carta (`*-plato.webp` entera y `*-cut-plato.webp` partida), galletas recortadas sin fondo (las enteras se usan en la caja del pedido), logo, isotipo y `og.jpg` (imagen que aparece al compartir el enlace).
 - `web/robots.txt` y `web/sitemap.xml`: para Google.
 - Dominio: https://www.mrbrowkies.com (comprado en HostGator; `mrbrowkies.com` redirige a `www`). Publicada en Vercel, proyecto `mrbrowkiesweb`, también en https://mrbrowkiesweb.vercel.app (se actualiza sola al subir cambios a `main`; carpeta raíz del proyecto: `web`). Si cambia la dirección, actualizar `canonical`, `og:url`, `og:image` y el JSON-LD en `web/index.html`, además de `robots.txt` y `sitemap.xml`.
 - `.claude/skills/ig-*`: skills de Instagram, tomadas de github.com/Jakeschincariol/instagram-agent-skill. La licencia está incluida.
 
-En `web/index.html`, los precios, el mínimo, el descuento y el usuario de Instagram se configuran al inicio del `<script>`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC` e `IG`. Si cambian, actualizar también este archivo.
+Los precios, el mínimo, el descuento, la anticipación y el usuario de Instagram se configuran en `web/datos.js`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC`, `ANTICIPACION` e `IG`. Si cambian, actualizar también este archivo y los textos de `web/index.html` que los mencionan.
+
+Variables en Vercel: `DATABASE_URL` (la crea la base Neon al conectarla al proyecto), `PANEL_CLAVE` (10 caracteres o más) y, opcionales para avisos al celular, `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`. Si falta la base o falla, la página vuelve sola al pedido por Instagram.

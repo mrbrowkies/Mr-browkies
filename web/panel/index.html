@@ -301,7 +301,7 @@ let claveNov=claveNueva();
 function pintarClientes(){
   const n=D.clientes.filter(c=>c.promos).length,b=$("novBoton"),u=D.novedad;
   $("novResumen").textContent=(n?`${n===1?"Acepta recibirlas 1 persona":`Aceptan recibirlas ${n} personas`} de ${D.clientes.length}. A los demás no les llega.`:"Todavía nadie acepta recibirlas. La casilla aparece al hacer un pedido.")
-    +(D.conexiones.correo?"":" Falta conectar el correo en Vercel.")+(u?` Última: “${u.asunto}”, a ${u.enviadas} ${u.enviadas===1?"persona":"personas"}.`:"");
+    +(D.conexiones.correo?"":" Falta conectar el correo.")+(u?` Última: “${u.asunto}”, a ${u.enviadas} ${u.enviadas===1?"persona":"personas"}.`:"");
   b.disabled=!n||!D.conexiones.correo;
   if(!b.dataset.seguro)b.textContent=n?`Enviar a ${n} ${n===1?"persona":"personas"}`:"Enviar";
   const limpio=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=limpio($("cliBuscar").value.trim());
@@ -382,7 +382,7 @@ function pintarAjustes(){
     <label for="aSalida">¿Desde qué hora sales a repartir?</label><select id="aSalida">${op(a.salida)}</select>
     <fieldset class="grupo"><h3>Envío según distancia</h3>
     <label for="aPartida">¿Desde dónde sales?</label><input id="aPartida" maxlength="160" autocomplete="off" value="${esc(a.partida)}" placeholder="Calle, número y comuna">
-    <p class="suave" style="margin-top:6px">Solo la ves tú. ${D.conexiones.mapa?(a.partida?"":"Mientras esté vacía, el envío se cobra aparte."):"Falta conectar Google Maps en Vercel: por ahora el envío se cobra aparte."}</p>
+    <p class="suave" style="margin-top:6px">Solo la ves tú. ${D.conexiones.mapa?(a.partida?"":"Mientras esté vacía, el envío se cobra aparte."):"Falta conectar Google Maps: por ahora el envío se cobra aparte."}</p>
     <div class="tramo suave" aria-hidden="true" style="margin-top:14px"><span>Hasta (km)</span><span>Precio ($)</span></div>
     <div id="aTramos">${a.tramos.map(filaTramo).join("")}</div>
     <button type="button" class="liga" id="masTramo">Agregar tramo</button></fieldset>

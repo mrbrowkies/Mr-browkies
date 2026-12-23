@@ -1,0 +1,18 @@
+# Publicación en Netlify. La página sale de web/, sin el código del servidor;
+# las funciones de web/api/ entran por netlify/functions/api.mjs.
+[build]
+  command = "node netlify/armar.mjs"
+  publish = "publica"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+
+[[headers]]
+  for = "/panel/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    X-Frame-Options = "DENY"
+    Cache-Control = "no-store"

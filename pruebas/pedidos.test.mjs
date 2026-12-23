@@ -282,3 +282,22 @@ test("borrar un cliente quita sus datos y conserva las cuentas", async () => {
   assert.doesNotMatch(JSON.stringify(r.pedidos), /Ana|ana@|Calle 1|1234/);
   assert.equal((await accion(b, c)).s, 404);
 });
+
+test("la entrada de Netlify usa las mismas funciones", async () => {
+  const { default: netlify, config } = await import("../netlify/functions/api.mjs");
+  assert.equal(config.path, "/api/*");
+  const tareas = [], ctx = ip => ({ ip, waitUntil: p => tareas.push(p) });
+  const ir = (ruta, o, ip = "2.2.2.2") => netlify(new Request("http://x/api/" + ruta, o), ctx(ip));
+  assert.equal((await ir("disponibilidad")).status, 200);
+  assert.equal((await ir("panel/datos")).status, 401);
+  assert.equal((await ir("nada")).status, 404);
+  assert.equal((await ir("constructor")).status, 404);
+  assert.equal((await ir("pedidos")).status, 405);
+  const mandar = (b, falsa) => ({ method: "POST", headers: { "content-type": "application/json", "x-real-ip": falsa, "x-forwarded-for": falsa }, body: JSON.stringify(b) });
+  assert.equal((await ir("pedidos", mandar(pedido(), "9.9.9.9"))).status, 201);
+  assert.equal(tareas.length, 1, "la confirmación sigue después de responder");
+  await Promise.all(tareas); assert.equal((await buzon())[0].to[0], "ana@example.com");
+  const e = []; for (let i = 0; i < 11; i++) e.push((await ir("panel/entrar", mandar({ clave: "mala" }, "9.9.9." + i))).status);
+  assert.equal(e.at(-1), 429, "cambiar los encabezados no evita el límite");
+  assert.equal((await ir("panel/entrar", mandar({ clave: "clave-de-prueba-123" }, "x"), "3.3.3.3")).status, 200);
+});

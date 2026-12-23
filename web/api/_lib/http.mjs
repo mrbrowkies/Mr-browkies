@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { waitUntil } from "@vercel/functions";
 import { hayBase } from "./db.mjs";
 import { Aviso } from "./validar.mjs";
 
@@ -14,15 +15,19 @@ export async function leer(request) {
 }
 
 /* Envuelve cada ruta: los avisos llegan al cliente y los errores internos solo quedan en el registro */
-export const ruta = fn => async request => {
+export const ruta = fn => async (request, contexto) => {
   if (!hayBase()) return json({ error: "Los pedidos por la página aún no están activos." }, 503);
-  try { return await fn(request); }
+  try { return await fn(request, contexto); }
   catch (e) {
     if (e instanceof Aviso) return json({ error: e.message }, e.estado);
     console.error(e);
     return json({ error: "Algo falló de nuestro lado. Inténtalo de nuevo o escríbenos por Instagram." }, 500);
   }
 };
+
+/* Sigue trabajando después de responder. Netlify lo ofrece en el contexto; Vercel, en su paquete */
+export const despues = (contexto, promesa) =>
+  typeof contexto?.waitUntil === "function" ? contexto.waitUntil(promesa) : waitUntil(promesa);
 
 /* No se guarda la IP, solo una huella para limitar abusos */
 export const huella = request => {
@@ -40,7 +45,7 @@ const firma = vence => createHmac("sha256", "mrb-panel:" + process.env.PANEL_CLA
 
 export function exigirClave() {
   if ((process.env.PANEL_CLAVE ?? "").length < 10)
-    throw new Aviso("Falta configurar PANEL_CLAVE en Vercel, con al menos 10 caracteres.", 503);
+    throw new Aviso("Falta configurar PANEL_CLAVE en el hosting, con al menos 10 caracteres.", 503);
 }
 export const claveCorrecta = c => typeof c === "string" && igual(c, process.env.PANEL_CLAVE);
 export function cookieSesion(abrir) {

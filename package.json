@@ -1,0 +1,10 @@
+{
+  "name": "mr-browkies-netlify",
+  "description": "Solo para Netlify, que busca las dependencias en la raíz. Mantener iguales a las de web/package.json.",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "@vercel/functions": "^3.0.0",
+    "pg": "^8.13.0"
+  }
+}

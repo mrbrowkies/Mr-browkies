@@ -1,9 +1,8 @@
 import { randomInt } from "node:crypto";
-import { waitUntil } from "@vercel/functions";
 import { enviarCodigo, hayCorreo } from "./_lib/correo.mjs";
 import { excedido, guardarCodigo, leerCliente, usarCodigo } from "./_lib/db.mjs";
 import { cookieCuenta, correoSesion, firmar } from "./_lib/firma.mjs";
-import { huella, json, leer, ruta } from "./_lib/http.mjs";
+import { despues, huella, json, leer, ruta } from "./_lib/http.mjs";
 import { Aviso, correoLimpio } from "./_lib/validar.mjs";
 
 /* Entrar sin contraseña: llega un código al correo. Los datos solo se muestran después de escribirlo. */
@@ -12,7 +11,7 @@ export const GET = ruta(async request => {
   return json({ cuenta: correo && await leerCliente(correo) });
 });
 
-export const POST = ruta(async request => {
+export const POST = ruta(async (request, contexto) => {
   const b = await leer(request), correo = correoLimpio(b?.correo);
   if (!correo) throw new Aviso("Revisa tu correo.");
   const quien = await firmar("quien", correo);
@@ -21,7 +20,7 @@ export const POST = ruta(async request => {
     if (await excedido("codigo", huella(request), 10, 60) || await excedido("codigo_correo", quien, 3, 15))
       throw new Aviso("Pediste varios códigos seguidos. Espera 15 minutos.", 429);
     /* La respuesta es igual exista o no la cuenta, para no revelar quién es cliente */
-    waitUntil((async () => {
+    despues(contexto, (async () => {
       if (!await leerCliente(correo)) return;
       const codigo = String(randomInt(1e6)).padStart(6, "0");
       await guardarCodigo(correo, await firmar("codigo", correo, codigo));

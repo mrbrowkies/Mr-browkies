@@ -593,7 +593,7 @@ function cambiar(b){
   const id=b.dataset.id;
   if(b.dataset.d>0&&(cart[id]||0)>=tope(id))return;
   cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
-  if(!cart[id])delete cart[id];render();
+  if(!cart[id])delete cart[id];otroPedido();render();
 }
 document.getElementById("lines").addEventListener("click",e=>{
   const b=e.target.closest("button[data-id]");if(!b)return;
@@ -601,7 +601,7 @@ document.getElementById("lines").addEventListener("click",e=>{
   (document.getElementById(b.id)||document.getElementById("tuPedido")).focus({preventScroll:true});
 });
 document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>{
-  PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id))cart[p.id]=(cart[p.id]||0)+1});render();
+  PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id))cart[p.id]=(cart[p.id]||0)+1});otroPedido();render();
   const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
 }));
 const entrega=document.getElementById("entrega");
@@ -844,7 +844,7 @@ confirmar.addEventListener("click",async()=>{
   try{
     const r=await fetch("api/pedidos",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...datos,clave:intento.clave})});
     const d=await r.json();
-    if(r.ok){error="";try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
+    if(r.ok){error="";intento={};try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
       for(const k in cart)delete cart[k];mostrarListo(d,true)}
     else{error=d.error||error;if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
   }catch(e){}
@@ -867,15 +867,21 @@ function mostrarListo(d,enfocar){
   $("listo").hidden=false;$("armar").hidden=true;
   if(enfocar){$("listoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView()}
 }
+/* Agregar galletas después de confirmar empieza un pedido nuevo */
+function otroPedido(){
+  if($("listo").hidden)return;
+  $("listo").hidden=true;$("armar").hidden=false;$("listoToast").textContent="";fecha="";cargarDias();
+}
 $("otro").addEventListener("click",()=>{
   try{localStorage.removeItem("mrb-pedido")}catch(e){}
-  $("listo").hidden=true;$("armar").hidden=false;$("listoToast").textContent="";fecha="";cargarDias();$("tuPedido").focus();
+  otroPedido();$("tuPedido").focus();
 });
 render();
 cargarDias();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!enviando)cargarDias()});
+/* La última confirmación se vuelve a mostrar solo si no hay un pedido nuevo en el carrito */
 try{const d=JSON.parse(localStorage.getItem("mrb-pedido"));
-  if(d&&d.fecha>=new Date(Date.now()-864e5).toISOString().slice(0,10))mostrarListo(d);}catch(e){}
+  if(d&&!calc().n&&d.fecha>=new Date(Date.now()-864e5).toISOString().slice(0,10))mostrarListo(d);}catch(e){}
 
 document.getElementById("copy").addEventListener("click",()=>{
   const ta=document.getElementById("msg");

@@ -118,6 +118,10 @@ export function validarAjustes(b) {
     if (!r.dias_reparto.length) throw new Aviso("Elige al menos un día de reparto.");
   }
   if ("transferencia" in b) r.transferencia = (typeof b.transferencia === "string" ? b.transferencia : "").trim().slice(0, 600);
+  if ("respuestas" in b) {
+    r.respuestas = texto(b.respuestas, 120) && correoLimpio(b.respuestas);
+    if (r.respuestas === null) throw new Aviso("Revisa el correo para las respuestas.");
+  }
   if ("partida" in b) r.partida = texto(b.partida, 160);
   if ("tramos" in b) {
     if (!Array.isArray(b.tramos) || !b.tramos.length || b.tramos.length > 10) throw new Aviso("Escribe entre 1 y 10 tramos de envío.");

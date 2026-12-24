@@ -272,6 +272,20 @@ test("las novedades llegan solo a quien aceptó, y se puede dar de baja", async 
   assert.equal((await accion({ ...nov, clave: "m".repeat(20) }, c)).s, 400);
 });
 
+test("las respuestas de los clientes llegan al correo elegido en el panel", async () => {
+  const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { respuestas: v } }, c);
+  correos.length = 0; await enviar({ promos: true });
+  assert.ok(!("reply_to" in (await buzon())[0]), "sin elegir, no cambia nada");
+  assert.equal((await poner("no es un correo")).s, 400);
+  assert.equal((await poner(" Dulce@Example.com ")).ajustes.respuestas, "dulce@example.com");
+  correos.length = 0; await enviar();
+  assert.equal((await buzon())[0].reply_to, "dulce@example.com");
+  await codigoDe("ana@example.com"); assert.equal(correos[0].reply_to, "dulce@example.com");
+  correos.length = 0; await accion({ accion: "novedad", asunto: "Hola", mensaje: "Hola", clave: "r".repeat(20) }, c);
+  assert.equal(correos[0].reply_to, "dulce@example.com"); assert.match(correos[0].html, /Dejar de recibirlas/);
+  assert.equal((await poner("")).ajustes.respuestas, "");
+});
+
 test("borrar un cliente quita sus datos y conserva las cuentas", async () => {
   await enviar(); const c = await sesion(), b = { accion: "borrar_cliente", correo: "ana@example.com" };
   assert.equal((await accion(b, c)).s, 409);

@@ -18,16 +18,17 @@ async function enviar(ruta, cuerpo, unico) {
   });
   if (!r.ok) throw new Error(`Resend respondió ${r.status}`);
 }
-const armar = (para, subject, text, pie = "") => ({
-  from: process.env.CORREO_DESDE, to: [para], subject, text,
+/* `respuestas` es el correo del panel donde llega lo que contesta el cliente */
+const armar = (para, subject, text, respuestas, pie = "") => ({
+  from: process.env.CORREO_DESDE, to: [para], subject, text, ...(respuestas && { reply_to: respuestas }),
   html: `<div style="max-width:520px;margin:0 auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#291612"><img src="${SITIO}/img/logo-w.png" alt="Mr. Browkies" height="44"><p style="white-space:pre-line">${esc(text)}</p>${pie}</div>`,
 });
 
 /* Los correos de un pedido no deben hacerlo fallar */
 const sinFallar = async p => { try { await p; } catch (e) { console.error("No se pudo enviar el correo:", e.message); } };
 
-export const enviarCodigo = (correo, codigo) => sinFallar(enviar("emails", armar(correo, `${codigo} es tu código de Mr. Browkies`,
-  `Tu código para entrar es ${codigo}.\n\nDura 10 minutos y sirve una sola vez. Si no lo pediste, ignora este correo.`)));
+export const enviarCodigo = (correo, codigo, respuestas) => sinFallar(enviar("emails", armar(correo, `${codigo} es tu código de Mr. Browkies`,
+  `Tu código para entrar es ${codigo}.\n\nDura 10 minutos y sirve una sola vez. Si no lo pediste, ignora este correo.`, respuestas)));
 
 export function enviarConfirmacion(p, ajustes) {
   if (!hayCorreo() || !p.correo) return;
@@ -35,18 +36,18 @@ export function enviarConfirmacion(p, ajustes) {
   const pago = p.pago === "Efectivo" ? "Pagas en efectivo al recibir."
     : ajustes.transferencia ? `Paga por transferencia y escribe ${p.codigo} en el mensaje:\n${ajustes.transferencia}` : "Te escribiremos con los datos para transferir.";
   return sinFallar(enviar("emails", armar(p.correo, `Recibimos tu pedido ${p.codigo}`,
-    `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`), "pedido-" + p.codigo));
+    `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, ajustes.respuestas), "pedido-" + p.codigo));
 }
 
 /* Devuelve a cuántas personas se envió; si una tanda falla, se detiene ahí */
-export async function enviarNovedad({ clave, asunto, mensaje }, correos) {
+export async function enviarNovedad({ clave, asunto, mensaje }, correos, respuestas) {
   let enviadas = 0;
   for (let i = 0; i < correos.length; i += POR_TANDA) {
     const tanda = await Promise.all(correos.slice(i, i + POR_TANDA).map(async correo => {
       const baja = `${SITIO}/api/baja?${await partesBaja(correo)}`;
       return {
-        ...armar(correo, asunto, `${mensaje}\n\nMr. Browkies · ${SITIO}\nRecibes esto porque pediste novedades. Para dejar de recibirlas: ${baja}`),
-        html: armar(correo, asunto, mensaje, `<p style="font-size:13px;color:#6E5A52">Mr. Browkies · <a href="${SITIO}">mrbrowkies.com</a><br>Recibes esto porque pediste novedades. <a href="${esc(baja)}">Dejar de recibirlas</a></p>`).html,
+        ...armar(correo, asunto, `${mensaje}\n\nMr. Browkies · ${SITIO}\nRecibes esto porque pediste novedades. Para dejar de recibirlas: ${baja}`, respuestas),
+        html: armar(correo, asunto, mensaje, respuestas, `<p style="font-size:13px;color:#6E5A52">Mr. Browkies · <a href="${SITIO}">mrbrowkies.com</a><br>Recibes esto porque pediste novedades. <a href="${esc(baja)}">Dejar de recibirlas</a></p>`).html,
         headers: { "List-Unsubscribe": `<${baja}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       };
     }));

@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { enviarCodigo, hayCorreo } from "./_lib/correo.mjs";
-import { excedido, guardarCodigo, leerCliente, usarCodigo } from "./_lib/db.mjs";
+import { estado, excedido, guardarCodigo, leerCliente, usarCodigo } from "./_lib/db.mjs";
 import { cookieCuenta, correoSesion, firmar } from "./_lib/firma.mjs";
 import { despues, huella, json, leer, ruta } from "./_lib/http.mjs";
 import { Aviso, correoLimpio } from "./_lib/validar.mjs";
@@ -24,7 +24,7 @@ export const POST = ruta(async (request, contexto) => {
       if (!await leerCliente(correo)) return;
       const codigo = String(randomInt(1e6)).padStart(6, "0");
       await guardarCodigo(correo, await firmar("codigo", correo, codigo));
-      await enviarCodigo(correo, codigo);
+      await enviarCodigo(correo, codigo, (await estado()).ajustes.respuestas);
     })().catch(e => console.error("Código:", e.message)));
     return json({ ok: true });
   }

@@ -389,12 +389,15 @@ function pintarAjustes(){
     <fieldset class="grupo"><h3>Pagos</h3>
     <label for="aBanco">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
     <p class="suave" style="margin-top:6px">Los ve el cliente solo después de confirmar un pedido con transferencia.</p></fieldset>
+    <fieldset class="grupo"><h3>Correo</h3>
+    <label for="aRespuestas">¿Dónde quieres recibir las respuestas?</label><input id="aRespuestas" type="email" maxlength="120" autocomplete="off" value="${esc(a.respuestas)}" placeholder="nombre@correo.cl">
+    <p class="suave" style="margin-top:6px">Si un cliente responde un correo de la página, llega aquí. Quien responda verá esta dirección.</p></fieldset>
     <div class="acc"><button class="btn">Guardar ajustes</button></div></form>
     <div class="tarjeta"><h3>Conexiones</h3><p class="con"><span>Google Maps, para el envío</span><b>${D.conexiones.mapa?"Lista":"Falta"}</b></p><p class="con"><span>Correo, para códigos y novedades</span><b>${D.conexiones.correo?"Lista":"Falta"}</b></p></div>
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
-  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value)),transferencia:$("aBanco").value,partida:$("aPartida").value,
+  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value)),transferencia:$("aBanco").value,respuestas:$("aRespuestas").value,partida:$("aPartida").value,
     tramos:[...document.querySelectorAll("#aTramos .tramo")].map(f=>[...f.querySelectorAll("input")].map(i=>i.value)).filter(([k,p])=>k||p).map(([k,p])=>({hasta:Number(k),precio:p===""?null:Number(p)}))}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
 let ajSucio=false;
 $("ajustes").addEventListener("input",()=>ajSucio=true);

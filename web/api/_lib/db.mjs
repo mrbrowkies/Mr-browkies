@@ -10,7 +10,7 @@ const url = () => process.env.DATABASE_URL || process.env.POSTGRES_URL;
 export const hayBase = () => Boolean(url());
 
 /* Valores iniciales; después mandan los que guardes en el panel */
-const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "", partida: "", tramos: TIENDA.TRAMOS };
+const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "", respuestas: "", partida: "", tramos: TIENDA.TRAMOS };
 
 const TABLAS = `
   create table if not exists ajustes (clave text primary key, valor jsonb not null);

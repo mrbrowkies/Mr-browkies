@@ -33,7 +33,7 @@ const ACCIONES = {
   async novedad(b) {
     const n = validarNovedad(b);
     if (!hayCorreo()) throw new Aviso("Falta conectar el correo en el hosting (RESEND_API_KEY y CORREO_DESDE).", 503);
-    const correos = await anotarNovedad(n), enviadas = correos.length ? await enviarNovedad(n, correos) : 0;
+    const correos = await anotarNovedad(n), enviadas = correos.length ? await enviarNovedad(n, correos, (await estado()).ajustes.respuestas) : 0;
     await contarNovedad(n.clave, enviadas);
     if (!correos.length) throw new Aviso("Todavía nadie aceptó recibir novedades.");
     if (enviadas < correos.length) throw new Aviso(`Se envió a ${enviadas} de ${correos.length} personas. Revisa tu cuenta de Resend: puede que hayas llegado al límite del día.`, 502);

@@ -8,7 +8,7 @@ const TIENDA = {
   SALIDA: 17,         // hora en que parte el recorrido de entregas (se puede cambiar en el panel)
   REPARTO: [5, 6, 0], // días de reparto: 0 domingo, 1 lunes… 6 sábado (se puede cambiar en el panel)
   /* Envío según los km por calle desde la cocina (se puede cambiar en el panel) */
-  TRAMOS: [{hasta: 5, precio: 2000}, {hasta: 10, precio: 3000}, {hasta: 15, precio: 4000}, {hasta: 20, precio: 5000}],
+  TRAMOS: [{hasta: 5, precio: 1500}, {hasta: 8, precio: 2000}, {hasta: 10, precio: 2500}, {hasta: 13, precio: 3000}, {hasta: 16, precio: 3500}, {hasta: 20, precio: 4500}],
   PRODUCTS: [
     {id:"clasica",name:"Clásica",fill:"Rellena de ganache de chocolate",desc:"Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate.",price:3200,img:"img/clasica.webp"},
     {id:"oreo",name:"Oreo",fill:"Rellena de cheesecake",desc:"Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema.",price:3200,img:"img/oreo.webp"},

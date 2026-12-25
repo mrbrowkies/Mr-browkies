@@ -170,16 +170,16 @@ const cotizar = async (x = {}) => (await envio(req({ direccion: "Calle 1", comun
 
 test("cada distancia cae en su tramo y el descuento no toca el envío", () => {
   const precio = km => TIENDA.tramo(km, TIENDA.TRAMOS)?.precio;
-  assert.deepEqual([0, 5, 5.01, 10, 10.1, 15, 15.1, 20, 20.01].map(precio), [2000, 2000, 3000, 3000, 4000, 4000, 5000, 5000, undefined]);
+  assert.deepEqual([0, 5, 5.01, 8, 10, 10.1, 13, 16, 16.1, 20, 20.01].map(precio), [1500, 1500, 2000, 2000, 2500, 3000, 3000, 3500, 4500, 4500, undefined]);
   const c = TIENDA.calcular({ clasica: 6 }, 3000);
   assert.deepEqual([c.sub, c.desc, c.total], [19200, 1920, 20280]);
 });
 
 test("calcula el envío sin revelar los km ni el punto de partida", async () => {
   const r = await cotizar();
-  assert.equal(r.estado, "ok"); assert.equal(r.precio, 3000); assert.equal(r.hasta, 10);
+  assert.equal(r.estado, "ok"); assert.equal(r.precio, 2500); assert.equal(r.hasta, 10);
   const d = await (await disponibilidad(new Request("http://x"))).json();
-  assert.equal(d.tramos.length, 4);
+  assert.equal(d.tramos.length, 6);
   assert.doesNotMatch(JSON.stringify([r, d]), /8\.2|8200|secreta/);
   google.metros = 25000; assert.deepEqual(await cotizar(), { estado: "fuera", maximo: 20 });
   google.metros = 8200; google.comuna = "Ovalle"; assert.equal((await cotizar()).estado, "no_ubicada");
@@ -193,12 +193,12 @@ test("calcula el envío sin revelar los km ni el punto de partida", async () => 
 
 test("el total incluye el envío y nadie puede cambiarlo", async () => {
   const { cotizacion } = await cotizar();
-  const r = await enviar({ cotizacion, total: 15800 });
-  assert.equal(r.s, 201); assert.equal(r.total, 15800); assert.equal(r.envio, 3000);
+  const r = await enviar({ cotizacion, total: 15300 });
+  assert.equal(r.s, 201); assert.equal(r.total, 15300); assert.equal(r.envio, 2500);
   assert.equal((await enviar({ cotizacion, total: 12800 })).s, 409);
-  assert.equal((await enviar({ cotizacion: cotizacion.replace("3000", "0"), total: 12800 })).s, 409);
-  assert.equal((await enviar({ cotizacion, total: 15800, direccion: "Otra calle 9" })).s, 409);
-  assert.equal((await enviar({ cotizacion: "basura", total: 15800 })).s, 409);
+  assert.equal((await enviar({ cotizacion: cotizacion.replace("2500", "0"), total: 12800 })).s, 409);
+  assert.equal((await enviar({ cotizacion, total: 15300, direccion: "Otra calle 9" })).s, 409);
+  assert.equal((await enviar({ cotizacion: "basura", total: 15300 })).s, 409);
   /* sin valor queda por confirmar, y se suma desde el panel */
   const p = await enviar(); assert.equal(p.envio, null); assert.equal(p.envioPorConfirmar, true);
   const c = await sesion(), { pedidos } = await accion({ accion: "ajustes", cambios: {} }, c);

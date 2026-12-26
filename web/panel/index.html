@@ -104,8 +104,7 @@ textarea{min-height:140px;resize:vertical}
 .st.tot h3,.st.tot .n{color:var(--brown)}
 .campos4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 10px}
 .campos4 input{text-align:center}
-@media(max-width:520px){.tabs{gap:0;justify-content:space-between}.tabs button{flex:0 0 auto;font-size:.88rem}}
-@media(max-width:370px){.tabs button{font-size:.75rem;padding-inline:0}}
+@media(max-width:520px){.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0 6px}.tabs button{font-size:1rem;padding-block:11px 9px}}
 .elige{display:flex;gap:8px;margin-top:12px}
 .elige button{flex:1;font:600 .95rem/1 var(--body);padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--muted);cursor:pointer}
 .elige button[aria-pressed=true]{border-color:var(--brown);color:var(--brown);box-shadow:inset 0 0 0 1px var(--brown)}
@@ -186,7 +185,7 @@ dialog h2{font-size:1.5rem}
       <div id="stAviso"></div>
       <form class="tarjeta" id="stSumar" novalidate><h3>¿Preparaste más?</h3><p class="suave">Escribe cuántas hiciste de cada una y se suman.</p>
         <div class="campos4"></div><div class="acc"><button class="btn">Sumar al stock</button></div></form>
-      <details class="tarjeta"><summary>Corregir el conteo</summary><form id="stContar" novalidate><p class="suave">Cuenta las que tienes de verdad, incluidas las reservadas y las apartadas. Lo que dejes vacío no cambia.</p>
+      <details class="tarjeta"><summary>Corregir el conteo</summary><form id="stContar" novalidate><p class="suave">Cuenta las que tienes de verdad, incluidas las reservadas. Si andas con apartadas, primero ciérralas en Apartar. Lo que dejes vacío no cambia.</p>
         <div class="campos4"></div><div class="acc"><button class="btn claro">Guardar conteo</button></div></form></details>
       <h2 class="sec">Sabores a la venta</h2><p class="suave">Apaga uno para dejar de venderlo sin tocar el stock.</p>
       <div class="tarjeta" id="stSabores"></div>
@@ -294,6 +293,10 @@ function contacto(p){
   }
   return `<a class="btn claro" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(p.contacto.slice(1))}">Instagram</a>`;
 }
+const hace=t=>{const h=Math.floor((Date.now()-new Date(t))/36e5),d=Math.floor(h/24);return h<1?"recién pedido":h<24?`hace ${h} h`:d===1?"hace 1 día":`hace ${d} días`};
+const sinPagar=p=>!p.pagado&&p.pago!=="Efectivo";
+/* Sabores que ya no alcanzan para volver a tomar un pedido cancelado */
+const noAlcanza=p=>TIENDA.PRODUCTS.filter(x=>(p.items[x.id]||0)>D.stock[x.id].disponible);
 function tarjeta(p){
   const debe=p.pagado&&p.recibido!==null?Math.max(0,p.total-p.recibido):0;
   const pagando=p.estado==="activo"&&p.vence&&!p.pagado;
@@ -303,14 +306,14 @@ function tarjeta(p){
   const b=(t,x,c="liga")=>`<button type="button" class="${c}" data-id="${p.id}" data-c='${JSON.stringify(x)}'>${t}</button>`;
   const mapa=p.direccion?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Ver mapa</a>`:"";
   return `<article class="tarjeta ped${p.estado==="activo"?"":" pasado"}">
-    <div class="cab"><div><h3>${esc(p.nombre)}</h3><p class="suave">${esc(p.codigo)}${p.origen==="panel"?" · anotado por ti":""}</p></div>
+    <div class="cab"><div><h3>${esc(p.nombre)}</h3><p class="suave">${esc(p.codigo)}${p.origen==="panel"?" · anotado por ti":""} · ${hace(p.creado)}</p></div>
     <div class="monto">${clp(p.total)}<br>${est}</div></div>
     <p class="items">${items}</p>
     <p class="suave">${p.envio===null?(envioActivo()?"Falta el valor del envío":"Envío por pagar al recibir"):`Envío incluido: ${clp(p.envio)}`}</p>
     <p class="datos">${esc([p.direccion,p.comuna].filter(Boolean).join(", "))}${mapa}${p.contacto?"<br>"+esc(p.contacto):""}</p>
     ${debe&&p.estado!=="cancelado"?`<p class="error">Ya recibiste ${clp(p.recibido)}. Falta que te paguen ${clp(debe)} del envío.</p>`:""}
     ${p.estado==="activo"&&!pagando&&p.envio===null&&envioActivo()?`<form class="poner" data-envio="${p.id}" novalidate><label>Valor del envío ($)<input type="number" inputmode="numeric" min="0" max="50000" step="100"></label><button class="btn claro">Sumar</button></form>`:""}
-    ${p.estado==="cancelado"&&p.pagado&&p.pago==="Tarjeta"?'<p class="error">Devuelve la plata desde SumUp: cancelar aquí no la devuelve.</p>':""}
+    ${p.estado==="cancelado"&&p.pagado&&p.pago==="Tarjeta"?'<p class="error">Devuelve la plata desde SumUp: cancelar aquí no la devuelve.</p>':p.estado==="cancelado"&&p.pagado?`<p class="error">Ya te habían pagado ${clp(p.recibido??p.total)}. Acuérdate de devolverlos.</p>`:""}
     <div class="acc">${pagando?b("Cancelar",{estado:"cancelado"}):p.estado==="activo"
       ?(debe?b(`Recibí los ${clp(debe)}`,{pagado:true},"btn"):p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
         +contacto(p)+(p.pagado&&p.pago!=="Tarjeta"?b("Quitar pago",{pagado:false}):"")+b("Cancelar",{estado:"cancelado"})
@@ -324,12 +327,13 @@ function pintarPedidos(){
   for(const [f,ps] of porDia){
     const dia=D.dias.find(d=>d.fecha===f),suma={};
     ps.forEach(p=>Object.entries(p.items).forEach(([id,q])=>suma[id]=(suma[id]||0)+q));
-    h+=`<div class="dia-cab"><h2>${f===D.hoy?"Hoy, ":""}${larga(f)}</h2><span class="suave">${dia?(dia.cupo?`${dia.usadas} de ${dia.cupo}`:`${dia.usadas} · día cerrado`):"Atrasado"}</span></div>
-      <div class="hornear"><span class="suave">Por hornear y entregar · recorrido desde las ${hh(D.ajustes.salida)}</span><ul>${TIENDA.PRODUCTS.filter(p=>suma[p.id]).map(p=>`<li><b>${suma[p.id]}</b> ${esc(p.name)}</li>`).join("")}</ul></div>`
+    h+=`<div class="dia-cab"><h2>${f===D.hoy?"Hoy, ":""}${larga(f)}</h2><span class="suave">${dia?(dia.cupo?`${dia.usadas} de ${dia.cupo}`:`${dia.usadas} · día cerrado`):f<D.hoy?"Atrasado":gal(ps.reduce((a,p)=>a+p.galletas,0))}</span></div>
+      <div class="hornear"><span class="suave">Por hornear y entregar · recorrido desde las ${hh(D.ajustes.salida)}</span><ul>${TIENDA.PRODUCTS.filter(p=>suma[p.id]).map(p=>`<li><b>${suma[p.id]}</b> ${esc(p.name)}</li>`).join("")}</ul>${ps.some(sinPagar)?`<p class="suave" style="margin-top:8px">De estas, ${gal(ps.filter(sinPagar).reduce((a,p)=>a+p.galletas,0))} sin pagar.</p>`:""}</div>`
       +["La Serena","Coquimbo"].map(c=>[c,ps.filter(p=>p.comuna===c)]).filter(([,x])=>x.length).map(([c,x])=>`<h3 class="comuna">${c} <span class="suave">${x.length===1?"1 entrega":x.length+" entregas"}</span></h3>${x.map(tarjeta).join("")}`).join("");
   }
   if(!activos.length)h=`<div class="tarjeta" style="margin-top:24px"><h2>No hay pedidos pendientes</h2><p class="suave" style="margin-top:6px">Los nuevos aparecen aquí solos. Si te llega uno por Instagram, usa “Anotar pedido”.</p></div>`;
   if(otros.length)h+=`<button type="button" class="liga" id="pasados" style="margin-top:24px" aria-expanded="${verPasados}">${verPasados?"Ocultar":"Ver"} entregados y cancelados (${otros.length})</button>${verPasados?otros.map(p=>`<p class="suave" style="margin-top:16px">${larga(p.fecha)}</p>${tarjeta(p)}`).join(""):""}`;
+  if(D.envioAgotado)h=`<p class="error" style="margin-top:20px">Hoy se acabaron los cálculos de envío: los pedidos nuevos quedan con el envío por confirmar. Vuelve solo en unas horas.</p>`+h;
   $("pedidos").innerHTML=h;
 }
 $("pedidos").addEventListener("click",e=>{
@@ -337,6 +341,13 @@ $("pedidos").addEventListener("click",e=>{
   const b=e.target.closest("[data-id]");if(!b)return;
   const c=JSON.parse(b.dataset.c);
   if(c.estado==="cancelado"&&!b.dataset.seguro){b.dataset.seguro="1";b.textContent="¿Seguro? Toca otra vez para cancelar";setTimeout(()=>{if(b.isConnected){delete b.dataset.seguro;b.textContent="Cancelar"}},5000);return}
+  /* Reactivar sin galletas suficientes: avisa primero y pide otro toque */
+  const p=D.pedidos.find(x=>x.id===Number(b.dataset.id));
+  if(c.estado==="activo"&&p?.estado==="cancelado"){
+    const f=noAlcanza(p);
+    if(f.length&&!b.dataset.seguro){b.dataset.seguro="1";b.textContent=`No alcanzan: ${f.map(x=>x.name).join(", ")}. Toca otra vez para reactivar igual`;setTimeout(()=>{if(b.isConnected){delete b.dataset.seguro;b.textContent="Reactivar"}},6000);return}
+    c.igual=Boolean(b.dataset.seguro);
+  }
   hacer("pedido",{id:Number(b.dataset.id),...c},c.estado==="cancelado"?"Pedido cancelado. Sus galletas vuelven a la venta.":"Guardado.");
 });
 

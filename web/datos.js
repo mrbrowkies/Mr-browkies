@@ -3,6 +3,7 @@
 const TIENDA = {
   IG: "mr_browkies",
   MINIMO: 4,          // pedido mínimo de galletas
+  MAXIMO: 24,         // máximo por pedido en la página; los más grandes se ven por Instagram
   DESC_DESDE: 6,      // desde cuántas galletas hay descuento
   DESC: 0.10,         // 10% de descuento
   SALIDA: 17,         // hora en que parte el recorrido de entregas (se puede cambiar en el panel)

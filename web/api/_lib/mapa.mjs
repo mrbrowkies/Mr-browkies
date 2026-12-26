@@ -3,6 +3,9 @@ export const hayMapa = () => Boolean(process.env.GOOGLE_MAPS_KEY);
 /* Hace falta también el punto de partida, que se escribe en el panel. Si no, el envío se cobra aparte. */
 export const envioActivo = ajustes => hayMapa() && Boolean(ajustes.partida);
 
+/* Tope de consultas al día, para no pasar lo gratis de Google Maps (10.000 al mes) */
+export const MAXIMO_DIARIO = 300;
+
 /* La región también se llama Coquimbo: solo cuenta el nombre de la ciudad o de la comuna */
 const DE_COMUNA = ["locality", "administrative_area_level_3"];
 /* Una comuna o un sector completo no sirve para medir: tiene que ser una calle o un lugar */

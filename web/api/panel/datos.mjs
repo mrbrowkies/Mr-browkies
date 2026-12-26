@@ -1,8 +1,8 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, estado, guardarAjustes, inicioVentas, listarApartados, listarClientes, listarPedidos, listarVentas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes } from "../_lib/db.mjs";
+import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, estado, guardarAjustes, inicioVentas, listarApartados, listarClientes, listarPedidos, listarVentas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
-import { hayMapa } from "../_lib/mapa.mjs";
+import { hayMapa, MAXIMO_DIARIO } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
 import { hayVentas, revisarVentas } from "../_lib/ventas.mjs";
 import { Aviso, validarAjustes, validarApartado, validarClave, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
@@ -10,6 +10,7 @@ import { Aviso, validarAjustes, validarApartado, validarClave, validarEnvio, val
 const todo = async () => ({
   ...(await estado()), pedidos: await listarPedidos(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
   ventas: await listarVentas(), revision: hayVentas() ? await ultimaRevision("sumup") : null,
+  envioAgotado: hayMapa() && await cuantosIntentos("envio_dia") > MAXIMO_DIARIO,
   conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago(), ventas: hayVentas() },
 });
 
@@ -18,7 +19,7 @@ const ACCIONES = {
     const envio = b.pedido?.envio ?? null;
     await crearPedido(validarPedido(b.pedido, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), { manual: true });
   },
-  async pedido({ id, pagado, estado, envio }) {
+  async pedido({ id, pagado, estado, envio, igual }) {
     if (!Number.isInteger(id) || (pagado !== undefined && typeof pagado !== "boolean") ||
         (estado !== undefined && !["activo", "entregado", "cancelado"].includes(estado))) throw new Aviso("Cambio no válido.");
     if (envio !== undefined) {
@@ -30,7 +31,7 @@ const ACCIONES = {
       const p = await buscarPedido("id", id);
       if (p?.vence && await anularPago(p) === "pagado") throw new Aviso("Ese pedido se acaba de pagar. Si lo cancelas, devuelve la plata en SumUp.", 409);
     }
-    if (!await cambiarPedido(id, { pagado, estado, envio })) throw new Aviso("Ese pedido no existe.", 404);
+    if (!await cambiarPedido(id, { pagado, estado, envio, igual: igual === true })) throw new Aviso("Ese pedido no existe.", 404);
   },
   async dia({ fecha, cupo }) {
     if (!esFecha(fecha) || !(cupo === null || (Number.isInteger(cupo) && cupo >= 0 && cupo <= 1000))) throw new Aviso("Revisa el máximo de ese día.");

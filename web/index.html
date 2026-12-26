@@ -6,7 +6,7 @@
 <title>Mr Browkies · Cookies New York en La Serena y Coquimbo</title>
 <link rel="icon" type="image/png" sizes="64x64" href="img/isotipo-64.png">
 <link rel="apple-touch-icon" href="img/isotipo-180.png">
-<meta name="description" content="Cookies estilo New York rellenas, hechas a mano en Coquimbo con chocolate belga: Red Velvet, Oreo, Clásica y Bombón. Envíos a La Serena y Coquimbo. Pide por interno en Instagram.">
+<meta name="description" content="Cookies estilo New York rellenas, hechas a mano en Coquimbo con chocolate belga: Red Velvet, Oreo, Clásica y Bombón. Envíos a La Serena y Coquimbo. Pide en la página o por interno en Instagram.">
 <link rel="canonical" href="https://www.mrbrowkies.com/">
 <meta name="theme-color" content="#FFFFFF">
 <meta property="og:type" content="website">
@@ -32,7 +32,7 @@
   "servesCuisine": "Cookies estilo New York",
   "priceRange": "$3.200 - $3.500",
   "currenciesAccepted": "CLP",
-  "paymentAccepted": "Transferencia, Efectivo",
+  "paymentAccepted": "Transferencia, Tarjeta",
   "address": { "@type": "PostalAddress", "addressLocality": "Coquimbo", "addressRegion": "Coquimbo", "addressCountry": "CL" },
   "areaServed": [
     { "@type": "City", "name": "La Serena" },
@@ -212,6 +212,8 @@ p{text-wrap:pretty}
 .vaciar{background:none;border:0;padding:12px 8px;font:600 .93rem/1 var(--f-body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar{margin:0 auto}}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.falta{color:#A3211B;font-weight:600;font-size:.92rem;margin-top:6px}
+.box [aria-invalid=true]{border-color:#A3211B}
 .toast{font-size:.92rem;color:var(--brown);font-weight:600;min-height:1.4em;margin-top:10px}
 @media (max-width:860px){.order{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){section{padding-block:56px}.sec-head{margin-bottom:24px}}
@@ -285,9 +287,11 @@ p{text-wrap:pretty}
 /* barra de pedido */
 .cartbar{position:fixed;z-index:20;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--brown);color:var(--white);text-decoration:none;border-radius:999px;padding:12px 14px 12px 24px;box-shadow:0 14px 30px -10px rgba(41,22,18,.55)}
 .cartbar[hidden]{display:none}
-.cartbar b{display:block;font:700 1.05rem/1.1 var(--f-head)}
+.cartbar b{display:block;font:700 1.05rem/1.1 var(--f-head);white-space:nowrap}
 .cartbar small{font-size:.8rem;opacity:.85;font-variant-numeric:tabular-nums}
 .cartbar .go{background:var(--beige);color:var(--ink);font:700 .95rem/1 var(--f-head);padding:.8em 1.1em .7em;border-radius:999px;white-space:nowrap}
+@media (max-width:380px){.cartbar{padding:10px 10px 10px 18px;gap:8px}.cartbar b{font-size:.98rem}.cartbar .go{font-size:.88rem;padding-inline:.9em}}
+@media (max-width:420px){.cartbar .ancha{display:none}}
 .total[hidden]{display:none}
 
 /* faq */
@@ -450,7 +454,6 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <div><label for="pago">Medio de pago</label>
             <select id="pago">
               <option value="Transferencia">Transferencia</option>
-              <option value="Efectivo">Efectivo</option>
             </select></div>
             <div class="ancho"><label for="direccion">Dirección</label>
             <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector" aria-describedby="envioNota">
@@ -509,7 +512,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en el pedido y lo ves antes de confirmar. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
-      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo<span id="faqTarjeta" hidden>, y también con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p></details>
+      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
       <details><summary>¿Cómo las caliento?</summary><p>Sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
@@ -520,7 +523,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
 
 <a class="cartbar" id="cartbar" href="#pedir" hidden>
   <span><b id="cbCount">0 cookies</b><small id="cbTotal">$0 + envío</small></span>
-  <span class="go">Ver mi pedido <span aria-hidden="true">→</span></span>
+  <span class="go">Ver <span class="ancha">mi </span>pedido<span class="ancha" aria-hidden="true"> →</span></span>
 </a>
 
 <footer>
@@ -602,7 +605,7 @@ menu.addEventListener("click",e=>{
 function cambiar(b){
   if(pagoAbierto())return;
   const id=b.dataset.id;
-  if(b.dataset.d>0&&(cart[id]||0)>=tope(id))return;
+  if(b.dataset.d>0&&((cart[id]||0)>=tope(id)||lleno()))return;
   cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
   if(!cart[id])delete cart[id];otroPedido();render();
 }
@@ -613,7 +616,7 @@ document.getElementById("lines").addEventListener("click",e=>{
 });
 document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>{
   if(pagoAbierto())return;
-  PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id))cart[p.id]=(cart[p.id]||0)+1});otroPedido();render();
+  PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id)&&!lleno())cart[p.id]=(cart[p.id]||0)+1});otroPedido();render();
   const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
 }));
 const entrega=document.getElementById("entrega");
@@ -623,6 +626,8 @@ pago.addEventListener("change",render);
 /* stock de cada sabor; sin servidor no hay tope */
 let stock=null;
 const tope=id=>stock?stock[id]??0:Infinity;
+/* Por Instagram no hay máximo */
+const lleno=()=>modo==="web"&&calc().n>=TIENDA.MAXIMO;
 let modo="ig",dias=[],diasFirma="",fecha="",enviando=false,eligioIg=false;
 /* envío: `tramos` es null si se cobra aparte. `cot` es la respuesta para la dirección escrita */
 let tramos=null,cot=null;
@@ -637,6 +642,7 @@ function nudgeText(n){
   if(!n) return "";
   if(n<MINIMO) return `El pedido mínimo es de ${MINIMO} galletas. Agrega ${gal(MINIMO-n)} más.`;
   if(n<DESC_DESDE) return `Agrega ${gal(DESC_DESDE-n)} más y obtienes un 10% de descuento.`;
+  if(modo==="web"&&n>=TIENDA.MAXIMO) return `Llegaste al máximo de ${TIENDA.MAXIMO} por pedido. Si quieres más, escríbenos por Instagram.`;
   return "¡Listo! Tienes un 10% de descuento en tus galletas.";
 }
 /* la caja: un espacio por galleta, con el mínimo y el descuento marcados */
@@ -658,11 +664,11 @@ function pintarCaja(n){
 function render(){
   try{localStorage.setItem("mrb-cart",JSON.stringify(cart))}catch(e){}
   const {lines,n,sub,desc,total}=calc();
-  PRODUCTS.forEach(p=>{document.getElementById("q-"+p.id).textContent=cart[p.id]||0;document.getElementById("plus-"+p.id).disabled=(cart[p.id]||0)>=tope(p.id)});
+  PRODUCTS.forEach(p=>{document.getElementById("q-"+p.id).textContent=cart[p.id]||0;document.getElementById("plus-"+p.id).disabled=(cart[p.id]||0)>=tope(p.id)||lleno()});
   document.getElementById("empty").hidden=n>0;
   document.getElementById("datos").hidden=!n;
   document.getElementById("msgWrap").hidden=n<MINIMO||modo==="web";
-  document.getElementById("lines").innerHTML=lines.map(({p,q})=>`<li><span>${p.name}</span><span class="qty"><button type="button" id="lm-${p.id}" data-id="${p.id}" data-d="-1" aria-label="Quitar una ${p.name}">−</button><output>${q}</output><button type="button" class="plus"${q>=tope(p.id)?" disabled":""} id="lp-${p.id}" data-id="${p.id}" data-d="1" aria-label="Añadir una ${p.name}">+</button></span><span>${clp(q*p.price)}</span></li>`).join("");
+  document.getElementById("lines").innerHTML=lines.map(({p,q})=>`<li><span>${p.name}</span><span class="qty"><button type="button" id="lm-${p.id}" data-id="${p.id}" data-d="-1" aria-label="Quitar una ${p.name}">−</button><output>${q}</output><button type="button" class="plus"${q>=tope(p.id)||lleno()?" disabled":""} id="lp-${p.id}" data-id="${p.id}" data-d="1" aria-label="Añadir una ${p.name}">+</button></span><span>${clp(q*p.price)}</span></li>`).join("");
   const nd=document.getElementById("nudge");
   nd.hidden=!n; nd.classList.toggle("ok",n>=DESC_DESDE);
   document.getElementById("nudgeText").textContent=nudgeText(n);
@@ -695,7 +701,7 @@ try{new IntersectionObserver(es=>{pedirVisible=es[0].isIntersecting;updateBar()}
 function updateBar(){
   const {n,total}=calc();
   document.getElementById("cbCount").textContent=gal(n)+" · "+clp(total);
-  document.getElementById("cbTotal").textContent=n<MINIMO?`Mínimo ${MINIMO} · te faltan ${MINIMO-n}`:n<DESC_DESDE?`Agrega ${DESC_DESDE-n} más y obtén 10% dcto.`:"10% de descuento aplicado";
+  document.getElementById("cbTotal").textContent=n<MINIMO?MINIMO-n===1?"Te falta 1":`Te faltan ${MINIMO-n}`:n<DESC_DESDE?`${DESC_DESDE-n} más: 10% dcto.`:"Con 10% dcto.";
   document.getElementById("cartbar").hidden=!n||pedirVisible;
 }
 
@@ -843,27 +849,40 @@ async function cargarDias(){
 }
 document.querySelectorAll("[data-cambiar]").forEach(b=>b.addEventListener("click",()=>{eligioIg=b.dataset.cambiar==="ig";ponerModo(b.dataset.cambiar)}));
 
+/* El aviso va junto a lo que falta: al final quedaría fuera de la pantalla */
+const CAMPOS={nombre,correo,contacto,direccion,dia:$("dias"),pedido:$("tuPedido")};
+function limpiarFalta(){document.querySelector(".falta")?.remove();document.querySelectorAll("[aria-invalid]").forEach(e=>{e.removeAttribute("aria-invalid");e.removeAttribute("aria-errormessage")})}
+function avisarEn(donde,texto){
+  limpiarFalta();toast.textContent="";
+  const e=CAMPOS[donde],foco=donde==="dia"?e.querySelector("input:not(:disabled)"):e;
+  e.insertAdjacentHTML("afterend",'<p class="falta" id="falta" role="alert"></p>');$("falta").textContent=texto;
+  if(e.matches("input")){e.setAttribute("aria-invalid","true");e.setAttribute("aria-errormessage","falta")}
+  foco?.focus({preventScroll:true});$("falta").scrollIntoView({block:"center"});
+}
+["input","change"].forEach(t=>$("pedir").addEventListener(t,limpiarFalta));
+
 let intento={};
 confirmar.addEventListener("click",async()=>{
   if(enviando)return;
   const {n}=calc();
-  const falta=[[n>=MINIMO,`El pedido mínimo es de ${MINIMO} galletas.`,$("tuPedido")],[fecha,"Elige el día de entrega.",document.querySelector('[name="dia"]:not(:disabled)')],
-    [direccion.value.trim(),"Falta tu dirección.",direccion],[nombre.value.trim(),"Falta tu nombre.",nombre],[correo.value.trim()&&correo.validity.valid,"Revisa tu correo.",correo],[contacto.value.trim(),"Falta tu Instagram o celular.",contacto]].find(x=>!x[0]);
-  if(falta){toast.textContent=falta[1];falta[2]?.focus();return}
+  const falta=[[n>=MINIMO,`El pedido mínimo es de ${MINIMO} galletas.`,"pedido"],[n<=TIENDA.MAXIMO,`En la página se piden hasta ${TIENDA.MAXIMO} galletas. Para más, escríbenos por Instagram.`,"pedido"],[fecha,"Elige el día de entrega.","dia"],
+    [direccion.value.trim(),"Falta tu dirección.","direccion"],[nombre.value.trim(),"Falta tu nombre.","nombre"],[correo.value.trim()&&correo.validity.valid,"Revisa tu correo.","correo"],[contacto.value.trim(),"Falta tu Instagram o celular.","contacto"]].find(x=>!x[0]);
+  if(falta){avisarEn(falta[2],falta[1]);return}
+  limpiarFalta();
   if(tramos&&!cot){
     /* nadie confirma sin haber visto el total con su envío */
     toast.textContent="Calculando tu envío…";await cotizar();
     if(cot?.estado==="ok"){toast.textContent=`Sumamos el envío: tu total es ${clp(calc().total)}. Toca “${textoConfirmar()}” para seguir.`;return}
     if(cot?.estado!=="fuera"){toast.textContent="No pudimos calcular tu envío. Revisa la dirección, o confirma igual y te escribiremos con el valor.";return}
   }
-  if(cot?.estado==="fuera"){toast.textContent=`Por ahora repartimos hasta ${cot.maximo} km. Escríbenos por Instagram y vemos si podemos llegar.`;direccion.focus();return}
+  if(cot?.estado==="fuera"){avisarEn("direccion",`Por ahora repartimos hasta ${cot.maximo} km. Escríbenos por Instagram y vemos si podemos llegar.`);return}
   const {total}=calc();
   const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),cotizacion:cot?.cotizacion,pago:pago.value};
   /* misma clave al reintentar el mismo pedido: así no se duplica */
   const firma=JSON.stringify(datos);
   if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
   enviando=true;confirmar.textContent="Enviando…";toast.textContent="";render();
-  let error="No pudimos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo.";
+  let campo,error="No pudimos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo.";
   try{
     const r=await fetch("api/pedidos",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...datos,clave:intento.clave})});
     const d=await r.json();
@@ -873,12 +892,13 @@ confirmar.addEventListener("click",async()=>{
     }
     if(r.ok){error="";intento={};try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
       for(const k in cart)delete cart[k];mostrarListo(d,true)}
-    else{error=d.error||error;
+    else{error=d.error||error;campo=d.campo;
       /* el servidor soltó ese pedido: el próximo intento es uno nuevo */
       if(r.status===409||r.status===502)intento={};
       if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
   }catch(e){}
-  enviando=false;render();toast.textContent=error;
+  enviando=false;render();
+  if(CAMPOS[campo])avisarEn(campo,error);else toast.textContent=error;
 });
 function mostrarListo(d,enfocar){
   const conTarjeta=d.pago==="Tarjeta",transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";

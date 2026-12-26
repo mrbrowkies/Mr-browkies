@@ -19,7 +19,7 @@ export const ruta = fn => async (request, contexto) => {
   if (!hayBase()) return json({ error: "Los pedidos por la página aún no están activos." }, 503);
   try { return await fn(request, contexto); }
   catch (e) {
-    if (e instanceof Aviso) return json({ error: e.message }, e.estado);
+    if (e instanceof Aviso) return json({ error: e.message, campo: e.campo }, e.estado);
     console.error(e);
     return json({ error: "Algo falló de nuestro lado. Inténtalo de nuevo o escríbenos por Instagram." }, 500);
   }

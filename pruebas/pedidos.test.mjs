@@ -191,7 +191,8 @@ test("calcula el envío sin revelar los km ni el punto de partida", async () => 
   assert.equal(r.estado, "ok"); assert.equal(r.precio, 2500); assert.equal(r.hasta, 10);
   const d = await (await disponibilidad(new Request("http://x"))).json();
   assert.equal(d.tramos.length, 6);
-  assert.doesNotMatch(JSON.stringify([r, d]), /8\.2|8200|secreta/);
+  /* La firma es al azar y puede traer "8.2" por casualidad */
+  assert.doesNotMatch(JSON.stringify([{ ...r, cotizacion: r.cotizacion.split(".")[0] }, d]), /8\.2|8200|secreta/);
   google.metros = 25000; assert.deepEqual(await cotizar(), { estado: "fuera", maximo: 20 });
   google.metros = 8200; google.comuna = "Ovalle"; assert.equal((await cotizar()).estado, "no_ubicada");
   google.comuna = "La Serena"; google.tipos = ["locality", "political"]; assert.equal((await cotizar()).estado, "no_ubicada");
@@ -658,3 +659,62 @@ test("las ventas de antes de conectar SumUp van al resumen una vez y no tocan el
   assert.equal((await accion({ accion: "ventas" }, c)).stock["bon-o-bon"].disponible, 499);
   assert.equal((await accion({ accion: "venta", id: sumup.ventas.at(-1).id, ignorada: true }, c)).s, 404);
 }));
+
+/* ---- revisión independiente ---- */
+test("en la página se piden hasta 24 y sin efectivo; en el panel no hay ese límite", async () => {
+  assert.equal((await enviar({ items: { clasica: 25 }, total: 72000 })).s, 400);
+  assert.equal((await enviar({ items: { clasica: 24 }, total: 69120 })).s, 201);
+  assert.match((await enviar({ pago: "Efectivo" })).error, /medio de pago/);
+  const c = await sesion();
+  assert.equal((await accion({ accion: "crear", pedido: pedido({ items: { oreo: 40 }, pago: "Efectivo" }) }, c)).s, 200);
+  assert.equal((await enviar({ contacto: "x" })).campo, "contacto"); assert.equal((await enviar({ fecha: "2020-01-01" })).campo, "dia");
+});
+
+test("no se cuenta el stock si falta aclarar ventas o cerrar una salida", () => conVentas(async c => {
+  await accion({ accion: "ventas" }, c);
+  const contar = cantidades => accion({ accion: "stock", modo: "contar", cantidades }, c);
+  const id = vender([["Monto personalizado", 1, "CUSTOM"]]);
+  let d = await contar({ clasica: 498 }); assert.equal(d.s, 409); assert.match(d.error, /sin sabor/);
+  await accion({ accion: "venta", id, items: { clasica: 2 }, ignorada: false }, c);
+  assert.equal((await contar({ clasica: 498 })).stock.clasica.listas, 498);
+  d = await accion({ accion: "apartar", clave: "apartar-contar-001", lugar: "Playa", cantidades: { oreo: 10 } }, c);
+  assert.match((await contar({ oreo: 499 })).error, /Playa/); assert.equal((await contar({ clasica: 400 })).s, 200, "los demás sabores sí");
+  await accion({ accion: "volver", id: d.apartados[0].id, sobraron: { oreo: 9 } }, c);
+  assert.equal((await contar({ oreo: 499 })).stock.oreo.listas, 499);
+}));
+
+test("reactivar avisa si ya no quedan galletas y lo viejo pendiente no desaparece", async () => {
+  const c = await sesion(); await db.cambiarStock("contar", { clasica: 6 });
+  await enviar(); const id = (await sql.query("select id from pedidos")).rows[0].id, cambiar = x => accion({ accion: "pedido", id, ...x }, c);
+  await cambiar({ estado: "cancelado" }); assert.equal((await cambiar({ estado: "activo" })).s, 200);
+  await cambiar({ estado: "cancelado" }); await enviar();
+  const d = await cambiar({ estado: "activo" }); assert.equal(d.s, 409); assert.match(d.error, /Clásica/);
+  assert.equal((await cambiar({ estado: "activo", igual: true })).stock.clasica.disponible, -2);
+  await sql.query("update pedidos set fecha = '2025-01-01'");
+  assert.equal((await db.listarPedidos()).length, 2); await sql.query("update pedidos set estado = 'entregado'"); assert.equal((await db.listarPedidos()).length, 0);
+});
+
+test("sumarse a las novedades en otro pedido, salvo tras darse de baja", async () => {
+  const promos = async () => (await db.leerCliente("ana@example.com")).promos;
+  await enviar(); assert.equal(await promos(), false);
+  await enviar({ promos: true }); assert.equal(await promos(), true);
+  await enviar(); assert.equal(await promos(), true, "otro pedido sin la casilla no da de baja");
+  await db.quitarPromos("ana@example.com"); await enviar({ promos: true }); assert.equal(await promos(), false);
+});
+
+test("sin el valor del envío, el correo pide esperar antes de transferir", async () => {
+  await db.guardarAjustes({ transferencia: "Banco X 123" });
+  await enviar(); await buzon();
+  assert.match(correos[0].text, /Espera nuestro mensaje con el valor del envío/); assert.match(correos[0].text, /Banco X 123/);
+});
+
+test("un visitante no agota los envíos del día, y las tablas no se ajustan en cada arranque", async () => {
+  const pedirEnvio = ip => envio(req({ direccion: "Calle 123", comuna: "La Serena" }, { "x-real-ip": ip }));
+  let ok = 0; for (let i = 0; i < 20; i++) ok += (await pedirEnvio("9.9.9.9")).status === 200;
+  assert.equal(ok, 15);
+  await sql.query("insert into intentos (tipo, quien) select 'envio_dia', 'todos' from generate_series(1, 300)");
+  assert.equal((await (await pedirEnvio("8.8.8.8")).json()).estado, "sin_mapa");
+  assert.equal((await accion({ accion: "ajustes", cambios: {} }, await sesion())).envioAgotado, true);
+  await db.cerrar(); await sql.query("begin"); await sql.query("lock table clientes in access share mode");
+  await Promise.race([db.estado(), new Promise((_, no) => setTimeout(() => no(new Error("arrancar esperó por una tabla ocupada")), 3000))]).finally(() => sql.query("rollback"));
+});

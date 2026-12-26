@@ -170,6 +170,7 @@ dialog h2{font-size:1.5rem}
     <section id="stock" role="tabpanel" aria-labelledby="t-stock" hidden>
       <h2 class="sec">Tu stock</h2><p class="suave">La página vende solo lo que está a la venta aquí. Cada pedido se descuenta solo.</p>
       <div class="tarjeta" id="stFilas"></div>
+      <div id="enPersona"></div>
       <form class="tarjeta" id="stSumar" novalidate><h3>¿Preparaste más?</h3><p class="suave">Escribe cuántas hiciste de cada una y se suman.</p>
         <div class="campos4"></div><div class="acc"><button class="btn">Sumar al stock</button></div></form>
       <details class="tarjeta"><summary>Corregir el conteo</summary><form id="stContar" novalidate><p class="suave">Cuenta las que tienes de verdad, incluidas las reservadas y las apartadas. Lo que dejes vacío no cambia.</p>
@@ -449,6 +450,36 @@ function pintarStock(){
   TIENDA.PRODUCTS.forEach(p=>$("stContar-"+p.id).placeholder=s[p.id].listas);
   $("stSabores").innerHTML=TIENDA.PRODUCTS.map(p=>`<label class="sabor">${esc(p.name)}<input type="checkbox" role="switch" value="${p.id}"${D.ajustes.pausados.includes(p.id)?"":" checked"}></label>`).join("");
 }
+/* ---- ventas en persona ---- */
+const horaCorta=t=>new Intl.DateTimeFormat("es-CL",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"America/Santiago"}).format(new Date(t));
+const diaDe=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t));
+const listaSabores=o=>TIENDA.PRODUCTS.filter(p=>o[p.id]).map(p=>`${o[p.id]} ${esc(p.name)}`).join(" · ");
+let verVentas=false;
+function pintarVentas(){
+  const E=$("enPersona");if(!D.conexiones.ventas){E.innerHTML="";return}
+  const foco=E.contains(document.activeElement)?document.activeElement.id:"",escrito=[...E.querySelectorAll("input")].map(i=>[i.id,i.value]);
+  const sin=D.ventas.filter(v=>v.falta&&!v.ignorada),resto=D.ventas.filter(v=>!sin.includes(v)),hoy=D.ventas.filter(v=>diaDe(v.vendida)===D.hoy);
+  const suma={};hoy.filter(v=>!v.ignorada).forEach(v=>Object.entries(v.items).forEach(([k,n])=>suma[k]=(suma[k]||0)+n));
+  E.innerHTML=`<h2 class="sec">Ventas en persona</h2><p class="suave">Lo que cobras en SumUp tocando la galleta del catálogo se descuenta solo.</p>
+    <div class="tarjeta"><h3>Hoy: ${clp(hoy.reduce((a,v)=>a+v.monto,0))}</h3><p style="margin-top:6px">${listaSabores(suma)||'<span class="suave">Todavía no hay galletas vendidas.</span>'}</p>
+    <p class="${D.revision?.atrasada?"error":"suave"}" style="margin-top:6px">${D.revision?.listo?`Última revisión: ${horaCorta(D.revision.listo)}`:"Todavía no se revisa."}${D.revision?.atrasada?". SumUp no está respondiendo: tu stock puede estar atrasado.":""}</p>
+    <div class="acc"><button type="button" class="btn claro" data-revisar>Revisar ahora</button></div></div>`
+    +(sin.length?`<h3 class="comuna">¿Qué galletas eran? <span class="suave">${sin.length===1?"1 venta sin sabor":sin.length+" ventas sin sabor"}</span></h3>`:"")
+    +sin.map((v,i)=>`<form class="tarjeta" data-venta="${esc(v.id)}" novalidate><h3>${clp(v.monto)}</h3><p class="suave">${horaCorta(v.vendida)} · ${esc(v.medio)} · se cobró sin elegir la galleta</p>
+      <div class="campos4">${campos(`v${esc(v.id)}-`,TIENDA.PRODUCTS,p=>v.items[p.id]?`value="${v.items[p.id]}"`:'placeholder="0"')}</div>
+      <div class="acc"><button class="btn">Guardar</button><button type="button" class="liga" data-ignorar="1">No descontar</button></div></form>`).join("")
+    +(resto.length?`<button type="button" class="liga" id="verVentas" aria-expanded="${verVentas}">${verVentas?"Ocultar":"Ver"} las ventas de esta semana (${resto.length})</button>`:"")
+    +(verVentas?resto.map(v=>`<div class="tarjeta" data-venta="${esc(v.id)}"><h3>${clp(v.monto)}</h3><p class="suave">${horaCorta(v.vendida)} · ${esc(v.medio)}${v.ignorada?" · no descuenta stock":v.apartado?" · de tus apartadas":""}</p>
+      <p style="margin-top:6px">${listaSabores(v.items)}</p>${v.monto>0?`<button type="button" class="liga" data-ignorar="${v.ignorada?"":"1"}">${v.ignorada?"Volver a descontar":"No descontar"}</button>`:""}</div>`).join(""):"");
+  escrito.forEach(([id,v])=>{if($(id)&&v)$(id).value=v});if(foco)$(foco)?.focus();
+}
+$("enPersona").addEventListener("submit",e=>{e.preventDefault();
+  hacer("venta",{id:e.target.dataset.venta,items:leerCampos(e.target),ignorada:false},"Descontadas del stock.")});
+$("enPersona").addEventListener("click",e=>{
+  if(e.target.id==="verVentas"){verVentas=!verVentas;pintarVentas();$("verVentas").focus();return}
+  if(e.target.matches("[data-revisar]")){hacer("ventas",{},"Ventas al día.");return}
+  if(e.target.matches("[data-ignorar]"))hacer("venta",{id:e.target.closest("[data-venta]").dataset.venta,ignorada:Boolean(e.target.dataset.ignorar)},e.target.dataset.ignorar?"Esa venta no descuenta stock.":"Descontada del stock.");
+});
 $("stSabores").addEventListener("change",()=>hacer("ajustes",{cambios:{pausados:[...$("stSabores").querySelectorAll("input:not(:checked)")].map(i=>i.value)}},"Sabores guardados."));
 
 /* ---- apartar ---- */
@@ -474,8 +505,9 @@ function pintarApartados(){
   L.innerHTML=(abiertos.length?`<h2 class="sec">Andas con estas</h2>`:"")+abiertos.map(a=>`<form class="tarjeta" data-ap="${a.id}" novalidate>
       <h3>${esc(a.lugar)}</h3><p class="suave">${fechaCorta(a.creado)} · llevas ${gal(cuantas(a.items))}</p>
       <p style="margin-top:8px;font-weight:500">${de(a).map(p=>`${a.items[p.id]} ${esc(p.name)}`).join(" · ")}</p>
+      ${cuantas(a.sumup)?`<p class="suave" style="margin-top:8px">Cobradas en SumUp: ${listaSabores(a.sumup)}. En gris va cuántas deberían sobrar.</p>`:""}
       <p style="margin-top:16px;font-weight:600">Al volver, ¿cuántas sobraron?</p>
-      <div class="campos4">${campos(`ap${a.id}-`,de(a),p=>`max="${a.items[p.id]}"`)}</div>
+      <div class="campos4">${campos(`ap${a.id}-`,de(a),p=>`max="${a.items[p.id]}"${cuantas(a.sumup)?` placeholder="${a.items[p.id]-(a.sumup[p.id]||0)}"`:""}`)}</div>
       <div class="acc"><button class="btn">Ya volví</button><button type="button" class="liga" data-todas>No vendí ninguna</button></div></form>`).join("")
     +(cerrados.length?`<h2 class="sec">Salidas anteriores</h2>`:"")+cerrados.map(a=>{const v=cuantas(a.items)-cuantas(a.sobraron);
       return `<div class="tarjeta"><h3>${esc(a.lugar)}</h3><p class="suave">${fechaCorta(a.creado)} · llevaste ${cuantas(a.items)}, sobraron ${cuantas(a.sobraron)}</p>
@@ -515,7 +547,7 @@ function pintarAjustes(){
     <label for="aRespuestas">¿Dónde quieres recibir las respuestas?</label><input id="aRespuestas" type="email" maxlength="120" autocomplete="off" value="${esc(a.respuestas)}" placeholder="nombre@correo.cl">
     <p class="suave" style="margin-top:6px">Si un cliente responde un correo de la página, llega aquí. Quien responda verá esta dirección.</p></fieldset>
     <div class="acc"><button class="btn">Guardar ajustes</button></div></form>
-    <div class="tarjeta"><h3>Conexiones</h3><p class="con"><span>Google Maps, para el envío</span><b>${D.conexiones.mapa?"Lista":"Falta"}</b></p><p class="con"><span>Correo, para códigos y novedades</span><b>${D.conexiones.correo?"Lista":"Falta"}</b></p><p class="con"><span>SumUp, para pagar con tarjeta</span><b>${D.conexiones.tarjeta?"Lista":"Falta"}</b></p></div>
+    <div class="tarjeta"><h3>Conexiones</h3><p class="con"><span>Google Maps, para el envío</span><b>${D.conexiones.mapa?"Lista":"Falta"}</b></p><p class="con"><span>Correo, para códigos y novedades</span><b>${D.conexiones.correo?"Lista":"Falta"}</b></p><p class="con"><span>SumUp, para pagar con tarjeta</span><b>${D.conexiones.tarjeta?"Lista":"Falta"}</b></p><p class="con"><span>SumUp, para tus ventas en persona</span><b>${D.conexiones.ventas?"Lista":"Falta"}</b></p></div>
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
@@ -530,7 +562,7 @@ $("ajustes").addEventListener("click",async e=>{
   if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
 
 function pintar(){
-  pintarPedidos();pintarStock();pintarApartados();pintarClientes();
+  pintarPedidos();pintarStock();pintarVentas();pintarApartados();pintarClientes();
   if(!$("cupos").contains(document.activeElement)||ocupado)pintarCupos();
   if(!ajSucio)pintarAjustes();
 }

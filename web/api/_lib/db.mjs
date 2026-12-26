@@ -28,6 +28,21 @@ const TABLAS = `
   );
   /* Cada suma de stock se anota una vez: reintentarla no la repite */
   create table if not exists stock_sumas (clave text primary key, creado timestamptz not null default now());
+  /* Ventas en persona que se leen de SumUp. "falta": líneas sin sabor reconocido. "fuera": las que salieron del apartado "apartado" */
+  create table if not exists ventas (
+    id text primary key,
+    vendida timestamptz not null,
+    monto int not null,
+    medio text not null,
+    items jsonb not null,
+    falta int not null default 0,
+    ignorada boolean not null default false,
+    apartado int,
+    fuera jsonb not null default '{}'
+  );
+  create index if not exists ventas_vendida_idx on ventas (vendida);
+  /* Cuándo se revisó por última vez algo que está afuera. "desde": lo anterior a conectarlo no se cuenta */
+  create table if not exists revisiones (clave text primary key, desde timestamptz not null default now(), intento timestamptz, listo timestamptz);
   create table if not exists intentos (tipo text not null, quien text not null, creado timestamptz not null default now());
   create index if not exists intentos_idx on intentos (tipo, quien, creado);
   create table if not exists pedidos (
@@ -126,9 +141,13 @@ async function leerEstado(c, ahora) {
   const ap = await c.query(`select key as sabor, coalesce(sum(value::int) filter (where sobraron is null), 0)::int as fuera,
       coalesce(sum(value::int - coalesce((sobraron->>key)::int, 0)) filter (where sobraron is not null), 0)::int as vendidas
     from apartados, jsonb_each_text(items) group by key`);
+  /* Lo vendido de un apartado ya se descuenta con el apartado: aquí solo va lo que salió del stock */
+  const ve = await c.query(`select key as sabor, sum(value::int - coalesce((fuera->>key)::int, 0))::int as n from ventas, jsonb_each_text(items) where not ignorada group by key`);
+  const enPersona = Object.fromEntries(ve.rows.map(r => [r.sabor, r.n]));
+  const vendidas = Object.fromEntries(TIENDA.PRODUCTS.map(({ id }) => [id, (ap.rows.find(r => r.sabor === id)?.vendidas ?? 0) + (enPersona[id] ?? 0)]));
   const suma = e => Object.fromEntries(pe.rows.filter(r => r.estado === e).map(r => [r.sabor, r.n]));
   const stock = resumirStock(Object.fromEntries(pr.rows.map(r => [r.sabor, r.producido])), suma("activo"), suma("entregado"),
-    Object.fromEntries(ap.rows.map(r => [r.sabor, r.fuera])), Object.fromEntries(ap.rows.map(r => [r.sabor, r.vendidas])));
+    Object.fromEntries(ap.rows.map(r => [r.sabor, r.fuera])), vendidas);
   const ajustes = { ...AJUSTES, ...Object.fromEntries(aj.rows.map(r => [r.clave, r.valor])) };
   /* `cupos` y `ocupadas` traen todas las fechas que vienen, para el calendario del panel; `dias`, solo los que ve el cliente */
   const cupos = Object.fromEntries(cu.rows.map(r => [r.fecha, r.cupo]));
@@ -248,10 +267,75 @@ export async function cerrarApartado(id, sobraron) {
     if (mal) throw new Aviso(sobraron[mal.id] === undefined ? `Escribe cuántas sobraron de ${mal.name}. Si no sobró ninguna, pon 0.` : `De ${mal.name} llevaste ${a.items[mal.id]}: no pueden sobrar más.`);
     const guardar = sobraron && Object.fromEntries(Object.keys(a.items).map(k => [k, sobraron[k]]));
     await c.query("update apartados set sobraron = $2::jsonb, cerrado = case when $2::jsonb is not null then now() end where id = $1", [id, guardar && JSON.stringify(guardar)]);
+    await repartirApartado(c, id);
   });
 }
 export async function listarApartados() {
-  return (await (await base()).query("select id, creado, cerrado, lugar, items, sobraron from apartados where cerrado is null or cerrado > now() - interval '60 days' order by creado desc")).rows;
+  return (await (await base()).query("select id, creado, cerrado, lugar, items, sobraron, (select coalesce(jsonb_object_agg(sabor, n), '{}') from (select key as sabor, sum(value::int)::int as n from ventas, jsonb_each_text(fuera) where apartado = apartados.id and not ignorada group by key) v) as sumup from apartados where cerrado is null or cerrado > now() - interval '60 days' order by creado desc")).rows;
+}
+
+/* ---- Ventas en persona (SumUp) ---- */
+
+/* Desde cuándo contar, o null si otra visita lo revisó hace menos de un minuto */
+export async function tomarTurno(clave, ahora) {
+  const b = await base();
+  await b.query("insert into revisiones (clave) values ($1) on conflict do nothing", [clave]);
+  return (await b.query("update revisiones set intento = now() where clave = $1 and ($2 or intento is null or intento < now() - interval '1 minute') returning desde", [clave, ahora])).rows[0]?.desde ?? null;
+}
+export async function turnoListo(clave) { await (await base()).query("update revisiones set listo = now() where clave = $1", [clave]); }
+export async function ultimaRevision(clave) {
+  return (await (await base()).query("select listo, intento > coalesce(listo, desde) + interval '3 minutes' as atrasada from revisiones where clave = $1", [clave])).rows[0] ?? null;
+}
+export async function ventasConocidas(ids) {
+  return new Set((await (await base()).query("select id from ventas where id = any($1)", [ids])).rows.map(r => r.id));
+}
+
+/* Reparte lo vendido de un apartado: no puede ser más de lo que se llevó menos lo que sobró. El resto salió del stock */
+async function repartirApartado(c, id) {
+  const a = (await c.query("select items, sobraron from apartados where id = $1", [id])).rows[0];
+  if (!a) return;
+  const queda = Object.fromEntries(Object.entries(a.items).map(([k, n]) => [k, n - (a.sobraron?.[k] ?? 0)]));
+  for (const v of (await c.query("select id, items from ventas where apartado = $1 and not ignorada order by vendida, id", [id])).rows) {
+    const fuera = {};
+    for (const [k, n] of Object.entries(v.items)) {
+      const x = Math.min(n, queda[k] ?? 0);
+      if (x > 0) { fuera[k] = x; queda[k] -= x; }
+    }
+    await c.query("update ventas set fuera = $2 where id = $1", [v.id, JSON.stringify(fuera)]);
+  }
+}
+/* Si andabas con galletas apartadas de ese sabor, la venta se toma de ahí: así no se descuenta dos veces */
+async function ubicarVenta(c, id) {
+  const antes = (await c.query("select apartado from ventas where id = $1", [id])).rows[0]?.apartado;
+  const { apartado } = (await c.query(`update ventas v set fuera = '{}', apartado = case when ignorada then null else
+      (select a.id from apartados a where a.creado <= v.vendida and (a.cerrado is null or a.cerrado >= v.vendida)
+         and exists (select 1 from jsonb_object_keys(v.items) k where a.items ? k) order by a.creado desc limit 1) end
+    where id = $1 returning apartado`, [id])).rows[0];
+  for (const a of new Set([antes, apartado])) if (a) await repartirApartado(c, a);
+}
+export async function guardarVentas(ventas) {
+  if (!ventas.length) return;
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    for (const v of ventas) {
+      const r = await c.query("insert into ventas (id, vendida, monto, medio, items, falta, ignorada) values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing",
+        [v.id, v.vendida, v.monto, v.medio, JSON.stringify(v.items), v.falta, v.ignorada]);
+      if (r.rowCount) await ubicarVenta(c, v.id);
+    }
+  });
+}
+/* Lo que dices tú en el panel: qué sabores eran, o que esa venta no descuente */
+export async function corregirVenta(id, { items, ignorada }) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    const r = await c.query("update ventas set items = coalesce($2::jsonb, items), falta = case when $2::jsonb is null then falta else 0 end, ignorada = $3 where id = $1", [id, items ? JSON.stringify(items) : null, ignorada]);
+    if (!r.rowCount) throw new Aviso("No encontramos esa venta.", 404);
+    await ubicarVenta(c, id);
+  });
+}
+/* Todas las que esperan sabor y las de la última semana */
+export async function listarVentas() {
+  return (await (await base()).query("select id, vendida, monto, medio, items, falta, ignorada, apartado from ventas where medio <> 'Página' and ((falta > 0 and not ignorada) or vendida > now() - interval '7 days') order by vendida desc, id limit 300")).rows;
 }
 
 /* cupo null = volver al máximo normal */

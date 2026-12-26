@@ -3,9 +3,10 @@ import { estado } from "./_lib/db.mjs";
 import { despues, json, ruta } from "./_lib/http.mjs";
 import { envioActivo } from "./_lib/mapa.mjs";
 import { hayPago, revisarVencidos } from "./_lib/pago.mjs";
+import { revisarVentas } from "./_lib/ventas.mjs";
 
 export const GET = ruta(async (request, contexto) => {
-  despues(contexto, revisarVencidos());
+  despues(contexto, Promise.all([revisarVencidos(), revisarVentas()]));
   const { ajustes, dias, venta } = await estado();
   return json({
     stock: venta,

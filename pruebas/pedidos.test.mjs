@@ -20,7 +20,7 @@ const baja = await import("../web/api/baja.mjs");
 const pago = await import("../web/api/pago.mjs");
 
 /* Google Maps y Resend de mentira: ninguna prueba sale a internet */
-const sumup = { cobros: {}, falla: false }, resend = { tope: Infinity };
+const sumup = { cobros: {}, ventas: [], falla: false }, resend = { tope: Infinity };
 const google = { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }, correos = [];
 const buzon = async (n = 1) => { for (let i = 0; i < 100 && correos.length < n; i++) await new Promise(ok => setTimeout(ok, 10)); return correos; };
 globalThis.fetch = async (url, o) => {
@@ -28,6 +28,7 @@ globalThis.fetch = async (url, o) => {
   if (u.host === "api.resend.com") { if (correos.length >= resend.tope) return new Response("", { status: 429 }); correos.push(...[JSON.parse(o.body)].flat()); return r({}); }
   if (u.host === "api.sumup.com") {
     if (sumup.falla) return new Response("", { status: 500 });
+    if (u.pathname.endsWith("/sales")) { const i = Number(u.searchParams.get("pagination_token") ?? 0), n = Number(u.searchParams.get("pagination_limit")); sumup.pedidas = (sumup.pedidas ?? 0) + 1; return r({ items: sumup.ventas.slice(i, i + n), ...(i + n < sumup.ventas.length && { pagination_token: String(i + n) }) }); }
     const id = u.pathname.split("/")[3];
     if (o.method === "GET" && !id) return r(Object.values(sumup.cobros).filter(c => c.checkout_reference === u.searchParams.get("checkout_reference")));
     if (o.method === "POST") { const b = JSON.parse(o.body); if (sumup.cobros[`cobro-${b.checkout_reference}`]) return new Response("", { status: 409 }); const c = { ...b, id: `cobro-${b.checkout_reference}`, status: "PENDING", hosted_checkout_url: "https://checkout.sumup.com/pay/x" }; sumup.cobros[c.id] = c; return r(c); }
@@ -42,7 +43,7 @@ globalThis.fetch = async (url, o) => {
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, falla: false }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -547,3 +548,60 @@ test("un pedido sin verificar no vuelve a suscribir a quien se dio de baja", asy
   await enviar({ promos: true });
   assert.equal((await db.leerCliente("ana@example.com")).promos, false);
 });
+
+/* ---- ventas en persona ---- */
+let nv = 0;
+const vender = (items, x = {}) => { const v = { id: `venta-${nv++}`, name: null, currency: { code: "CLP", scale: 0 }, price: { gross_amount: 3000 }, closed_at: new Date().toISOString(), source: { channel: "POS" },
+  payments: [{ method: "cash", type: "purchase", status: "SUCCESSFUL" }], items: items.map(([name, quantity, type = "CATALOG"]) => ({ name, quantity, type })), ...x }; sumup.ventas.unshift(v); return v.id; };
+const conVentas = async fn => { Object.assign(process.env, { SUMUP_VENTAS_KEY: "x", SUMUP_VENTAS_COMERCIO: "MREAL" }); try { await fn(await sesion()); } finally { delete process.env.SUMUP_VENTAS_KEY; delete process.env.SUMUP_VENTAS_COMERCIO; } };
+
+test("las ventas de SumUp descuentan stock una sola vez y solo desde que se conecta", () => conVentas(async c => {
+  vender([["OREO", 50]], { closed_at: new Date(Date.now() - 36e5).toISOString() });
+  const ver = async () => { const d = await accion({ accion: "ventas" }, c); return TIENDA.PRODUCTS.map(p => d.stock[p.id].disponible); };
+  assert.deepEqual(await ver(), [500, 500, 500, 500], "lo anterior no cuenta");
+  vender([["BON O BON", 1], ["CLÁSICA", 2]]); vender([["RED VELVET", 1]]);
+  vender([["Pedido MB-ACDEF · 4 galletas", 1, "CUSTOM"]]); vender([["OREO", 3]], { source: { channel: "ONLINE_PAYMENTS" } });
+  vender([["OREO", 1]], { price: { gross_amount: -3000 } });
+  assert.deepEqual(await ver(), [498, 500, 499, 499]);
+  assert.deepEqual(await ver(), [498, 500, 499, 499]);
+  /* más ventas que una página, y una falla a medio camino no deja huecos */
+  for (let i = 0; i < 60; i++) vender([["OREO", 1]]);
+  sumup.falla = true; assert.equal((await accion({ accion: "ventas" }, c)).s, 502);
+  assert.equal((await accion({ accion: "stock", modo: "contar", cantidades: { oreo: 9 } }, c)).s, 503);
+  sumup.falla = false;
+  assert.deepEqual(await ver(), [498, 440, 499, 499]);
+  const p = sumup.pedidas; await venta(); await venta(); await new Promise(ok => setTimeout(ok, 100));
+  assert.equal(sumup.pedidas, p, "no se pregunta en cada visita");
+  vender([["OREO", 2]]);
+  assert.equal((await accion({ accion: "stock", modo: "contar", cantidades: { oreo: 100 } }, c)).stock.oreo.listas, 100);
+  assert.equal((await ver())[1], 100, "lo vendido antes de contar no se descuenta después");
+}));
+
+test("una venta sin sabor espera a que lo digas, y se puede no descontar", () => conVentas(async c => {
+  await accion({ accion: "ventas" }, c);
+  const id = vender([["Monto personalizado", 1, "CUSTOM"], ["OREO", 1]]);
+  let d = await accion({ accion: "ventas" }, c);
+  assert.equal(d.ventas[0].falta, 1); assert.equal(d.stock.oreo.disponible, 499);
+  assert.equal((await accion({ accion: "venta", id, items: { clasica: 0 }, ignorada: false }, c)).s, 400);
+  d = await accion({ accion: "venta", id, items: { clasica: 2, oreo: 1 }, ignorada: false }, c);
+  assert.deepEqual([d.ventas[0].falta, d.stock.clasica.disponible, d.stock.oreo.disponible], [0, 498, 499]);
+  d = await accion({ accion: "venta", id, ignorada: true }, c); assert.equal(d.stock.clasica.disponible, 500);
+  d = await accion({ accion: "venta", id, ignorada: false }, c); assert.equal(d.stock.clasica.disponible, 498);
+  assert.equal((await accion({ accion: "venta", id: "nada", ignorada: true }, c)).s, 404);
+  assert.equal((await accion({ accion: "venta", id, ignorada: true })).s, 401);
+}));
+
+test("lo vendido de un apartado no se descuenta dos veces", () => conVentas(async c => {
+  await accion({ accion: "ventas" }, c);
+  let d = await accion({ accion: "apartar", clave: "apartar-sumup-0001", lugar: "Playa", cantidades: { clasica: 10 } }, c);
+  const id = d.apartados[0].id; await new Promise(ok => setTimeout(ok, 5));
+  vender([["CLÁSICA", 4]]); vender([["OREO", 1]]); vender([["CLÁSICA", 8]]);
+  d = await accion({ accion: "ventas" }, c);
+  assert.deepEqual(d.apartados[0].sumup, { clasica: 10 });
+  assert.deepEqual([d.stock.clasica.disponible, d.stock.oreo.disponible], [488, 499], "las 2 que no alcanzan salen del stock");
+  /* sobraron 7: solo 3 salieron del apartado y las otras 9 del stock */
+  d = await accion({ accion: "volver", id, sobraron: { clasica: 7 } }, c);
+  assert.equal(d.stock.clasica.disponible, 488);
+  d = await accion({ accion: "volver", id, sobraron: null }, c);
+  assert.equal(d.stock.clasica.disponible, 488);
+}));

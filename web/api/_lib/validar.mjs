@@ -57,7 +57,7 @@ export function validarPedido(b, { manual = false, envio = null } = {}) {
 
   const nombre = texto(b.nombre, 60), direccion = texto(b.direccion, 120);
   const contacto = contactoLimpio(b.contacto), correo = correoLimpio(b.correo);
-  if (!nombre) throw new Aviso("Falta tu nombre.", 400, "nombre");
+  if (!nombre) throw new Aviso(manual ? "Falta el nombre." : "Falta tu nombre.", 400, "nombre");
   if (!contacto && (!manual || texto(b.contacto, 60))) throw new Aviso("Escribe tu Instagram (@usuario) o tu celular (9 1234 5678).", 400, "contacto");
   if (!correo && (!manual || texto(b.correo, 120))) throw new Aviso("Revisa tu correo.", 400, "correo");
   if (!direccion && !manual) throw new Aviso("Falta la dirección de entrega.", 400, "direccion");

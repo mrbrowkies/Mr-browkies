@@ -28,6 +28,10 @@ export function periodo(tipo, fecha, hoy) {
   return { desde, fin, hasta, enCurso: fin >= hoy, antes: { desde: antesDesde, hasta: fin >= hoy && igual < antesFin ? igual : antesFin } };
 }
 
+/* Cuántas galletas caben ese día: el cupo especial del panel o, si toca reparto, el de siempre */
+export const cupoDe = (fecha, { ajustes, cupos }) =>
+  cupos[fecha] ?? (ajustes.dias_reparto.includes(new Date(`${fecha}T12:00:00Z`).getUTCDay()) ? ajustes.cupo_dia : 0);
+
 /* Los próximos días con su cupo. Se pide a cualquier hora, como mínimo el día anterior: hoy no está `abierto`.
    Los días sin reparto tampoco, salvo que se les ponga un cupo especial en el panel. */
 export function calendario({ ajustes, cupos, ocupadas, ahora }) {
@@ -36,7 +40,7 @@ export function calendario({ ajustes, cupos, ocupadas, ahora }) {
   for (let i = 0; i <= DIAS_A_LA_VISTA; i++) {
     const fecha = sumarDias(hoy, i);
     const reparto = ajustes.dias_reparto.includes(new Date(`${fecha}T12:00:00Z`).getUTCDay());
-    const cupo = cupos[fecha] ?? (reparto ? ajustes.cupo_dia : 0);
+    const cupo = cupoDe(fecha, { ajustes, cupos });
     const usadas = ocupadas[fecha] ?? 0;
     dias.push({ fecha, reparto, cupo, usadas, libre: Math.max(0, cupo - usadas), abierto: i > 0 && (reparto || cupo > 0) });
   }

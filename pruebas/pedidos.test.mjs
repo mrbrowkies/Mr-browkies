@@ -718,3 +718,14 @@ test("un visitante no agota los envíos del día, y las tablas no se ajustan en 
   await db.cerrar(); await sql.query("begin"); await sql.query("lock table clientes in access share mode");
   await Promise.race([db.estado(), new Promise((_, no) => setTimeout(() => no(new Error("arrancar esperó por una tabla ocupada")), 3000))]).finally(() => sql.query("rollback"));
 });
+
+test("reactivar avisa si el día se pasa del máximo, y un día cerrado no figura como agotado", async () => {
+  const c = await sesion(); await sql.query("insert into dias (fecha, cupo) values ($1, 6)", [pasado]);
+  await enviar(); const id = (await sql.query("select id from pedidos")).rows[0].id, cambiar = x => accion({ accion: "pedido", id, ...x }, c);
+  await cambiar({ estado: "cancelado" }); await enviar();
+  const d = await cambiar({ estado: "activo" }); assert.equal(d.s, 409); assert.match(d.error, /máximo de 6/);
+  assert.equal((await cambiar({ estado: "activo", igual: true })).s, 200);
+  const dia = async () => (await (await disponibilidad(new Request("http://x"))).json()).dias.find(x => x.fecha === pasado);
+  assert.deepEqual(await dia(), { fecha: pasado, libre: 0, cerrado: false });
+  await sql.query("update dias set cupo = 0"); assert.equal((await dia()).cerrado, true);
+});

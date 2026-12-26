@@ -56,8 +56,8 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
   | Fondo de página | Blanco, igual que el fondo del logo | `#FFFFFF` |
   | Botones y acciones importantes ("Pedir", "Ver la carta") | Marrón Cacao, el rojizo del recuadro "MR." | `#5A231C` |
   | Texto y títulos | Marrón Espresso | `#291612` |
-  | Etiquetas de precio | Beige Galleta | `#F1E1B8` |
-  | Fondo de las fotos de galletas | Beige claro | `#F4E9D8` |
+  | Etiquetas de precio y fondo de las fotos | Beige claro | `#F4E9D8` |
+  | Etiquetas de estado en el panel | Beige Galleta | `#F1E1B8` |
 
   Los colores de la página mandan por sobre el manual de marca.
 - **Tipografías web:** Jost para títulos y Poppins para texto y etiquetas pequeñas. Son equivalentes cercanas a las del manual de marca.
@@ -67,6 +67,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - **Isotipo:** `web/img/isotipo-64.png` y `web/img/isotipo-180.png`, para íconos.
 - **Mascota:** Bruki, una galleta con sombrero. Por ahora no aparece en la página; se espera un mejor diseño.
 - **Estilo de la página:** limpia y blanca, sin amarillo, sin exceso de café y sin contornos en las galletas.
+- **Recuadros de la página:** todos con la misma esquina, sombra y espacio interior (`--r`, `--sombra` y `--pad` en `web/index.html`).
 - **Tono:** cercano y directo, tuteando, antojable. Hablar de "galletas" o "cookies" y de pedir "por interno".
 
 ## Proyecto

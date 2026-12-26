@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import pg from "pg";
 import { attachDatabasePool } from "@vercel/functions";
 import TIENDA from "../../datos.js";
-import { calendario, local, sumarDias } from "./fechas.mjs";
+import { calendario, cupoDe, local, sumarDias } from "./fechas.mjs";
 import { aLaVenta, resumirStock } from "./stock.mjs";
 import { Aviso, revisarCupo } from "./validar.mjs";
 
@@ -215,16 +215,19 @@ export async function listarPedidos(ahora = new Date()) {
 }
 
 /* El envío no se cambia mientras alguien está pagando con tarjeta: el cobro ya tiene su monto.
-   Reactivar uno cancelado vuelve a tomar sus galletas: si ya no alcanzan, se avisa, salvo que venga `igual`. */
+   Reactivar uno cancelado vuelve a tomar sus galletas: si ya no alcanzan o el día está lleno, se avisa, salvo que venga `igual`. */
 export async function cambiarPedido(id, { pagado, estado, envio, igual }) {
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     if (estado === "activo" && !igual) {
-      const p = (await c.query("select items, estado from pedidos where id = $1", [id])).rows[0];
+      const p = (await c.query("select items, galletas, estado, fecha::text as fecha from pedidos where id = $1", [id])).rows[0];
       if (p?.estado === "cancelado") {
-        const { stock } = await leerEstado(c, new Date());
+        const e = await leerEstado(c, new Date()), { stock } = e;
         const falta = TIENDA.PRODUCTS.find(x => (p.items[x.id] ?? 0) > stock[x.id].disponible);
         if (falta) throw new Aviso(`Ya no quedan ${p.items[falta.id]} ${falta.name} para ese pedido. Prepara más, o toca “Reactivar” otra vez para dejarlo igual.`, 409);
+        const cupo = cupoDe(p.fecha, e);
+        if (p.fecha >= e.hoy && (e.ocupadas[p.fecha] ?? 0) + p.galletas > cupo)
+          throw new Aviso(cupo ? `Con ese pedido, el día pasa el máximo de ${cupo} galletas. Toca “Reactivar” otra vez para dejarlo igual.` : "Ese día está cerrado. Toca “Reactivar” otra vez para dejarlo igual.", 409);
       }
     }
     const r = await c.query(

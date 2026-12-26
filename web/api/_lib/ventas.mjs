@@ -16,11 +16,10 @@ async function pagina(token) {
   return r.json();
 }
 
-/* "BON O BON" → "bon-o-bon": el catálogo se reconoce por el nombre, el precio puede ser otro */
-export const sabor = nombre => {
-  const id = String(nombre ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-  return TIENDA.PRODUCTS.find(p => p.id === id)?.id;
-};
+/* "CLÁSICA" → "clasica": el catálogo se reconoce por el nombre, el precio puede ser otro.
+   También sirve el código del producto: la Bombón antes se llamaba Bon o Bon y lo conserva. */
+const simple = nombre => String(nombre ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
+export const sabor = nombre => TIENDA.PRODUCTS.find(p => [p.id, simple(p.name)].includes(simple(nombre)))?.id;
 
 /* Se guarda solo lo que sirve para el stock: nada de quién compró ni de su tarjeta. null si no es una venta en persona */
 export function leerVenta(v) {

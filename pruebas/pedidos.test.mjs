@@ -559,7 +559,7 @@ test("las ventas de SumUp descuentan stock una sola vez y solo desde que se cone
   vender([["OREO", 50]], { closed_at: new Date(Date.now() - 36e5).toISOString() });
   const ver = async () => { const d = await accion({ accion: "ventas" }, c); return TIENDA.PRODUCTS.map(p => d.stock[p.id].disponible); };
   assert.deepEqual(await ver(), [500, 500, 500, 500], "lo anterior no cuenta");
-  vender([["BON O BON", 1], ["CLÁSICA", 2]]); vender([["RED VELVET", 1]]);
+  vender([["BOMBÓN", 1], ["CLÁSICA", 2]]); vender([["RED VELVET", 1]]);
   vender([["Pedido MB-ACDEF · 4 galletas", 1, "CUSTOM"]]); vender([["OREO", 3]], { source: { channel: "ONLINE_PAYMENTS" } });
   vender([["OREO", 1]], { price: { gross_amount: -3000 } });
   assert.deepEqual(await ver(), [498, 500, 499, 499]);

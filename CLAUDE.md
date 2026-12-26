@@ -15,12 +15,12 @@ Precio por unidad. No cambiar los nombres de las galletas.
 | Clásica | $3.200 | Ganache de chocolate | Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate. |
 | Oreo | $3.200 | Cheesecake | Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema. |
 | Red Velvet | $3.500 | Cheesecake | Masa de cacao con chips de chocolate blanco belga. Tan roja como cremosa. |
-| Bon o Bon | $3.200 | Cremoso, sabor Bon o Bon | Masa de vainilla con chips de chocolate de leche belga. El sabor de toda la vida, hecho galleta. |
+| Bombón | $3.200 | Cremoso, sabor bombón | Masa de vainilla con chips de chocolate de leche belga. El sabor de toda la vida, hecho galleta. Contiene maní. |
 
-El relleno de la Bon o Bon es receta propia: decir siempre "sabor Bon o Bon", nunca que lleva el bombón, y no publicar la receta. El maní sí se avisa siempre en los alérgenos.
+La Bombón antes se llamaba Bon o Bon. En el código sigue como `bon-o-bon`: no cambiarlo, porque el stock y los pedidos guardados lo usan. Su relleno es receta propia: decir "sabor bombón", nunca que lleva un bombón adentro, y no publicar la receta. El maní sí se avisa siempre en los alérgenos.
 
 Van en ese orden: la portada ya muestra la Red Velvet, así que la carta parte con la Clásica. No agregar los gramos.
-Chocolates Callebaut: blanco W2 (Red Velvet), semiamargo 811 (Oreo y Clásica) y de leche 823 (Bon o Bon).
+Chocolates Callebaut: blanco W2 (Red Velvet), semiamargo 811 (Oreo y Clásica) y de leche 823 (Bombón).
 
 Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Instagram.
 
@@ -37,12 +37,12 @@ Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Ins
 - **Dirección de la cocina:** es privada. Nunca mostrar al cliente la dirección de partida ni los km exactos, solo el tramo.
 - **Panel:** además del stock, ahí se cambian los días de reparto, los días cerrados o especiales, el máximo de galletas por día de reparto (120), los sabores pausados, la hora de salida, los tramos de envío, el punto de partida, los datos para transferir y el correo donde llegan las respuestas de los clientes (no escribirlo en el código: el repositorio es público). También están los clientes y el envío de novedades. La pestaña Días es un calendario mensual con los feriados de Chile: están cargados los de 2027 en `FERIADOS`, en `web/panel/index.html`, y hay que agregar los de cada año nuevo. Los pedidos que llegan por Instagram se anotan en el panel para que descuenten stock.
 - **Resumen de ventas:** pestaña Ventas del panel, por semana (lunes a domingo) o por mes: cuánto se vendió, qué sabores y dónde (página, Instagram, SumUp y apartadas). Un pedido cuenta el día de su entrega, si está pagado o entregado; el envío va aparte. También trae una vez las ventas de SumUp anteriores a conectarlo (desde octubre de 2026): son solo para el resumen, no tocan el stock, y casi ninguna trae sabor porque se cobraban con el monto escrito a mano. Ahí mismo están las ventas en persona.
-- **Ventas en persona:** el panel lee las ventas de SumUp (tarjeta y efectivo) y las descuenta del stock, como mucho una vez por minuto mientras alguien usa la página o el panel. Reconoce la galleta por el nombre del catálogo de SumUp, que es el mismo de la página (no cambiarlo); los precios de allá son otros, más bajos. Lo cobrado con el monto escrito a mano llega sin sabor y el panel pregunta cuál era. Si hay galletas apartadas de ese sabor, la venta se toma de ahí. El stock solo se descuenta desde que se conecta.
+- **Ventas en persona:** el panel lee las ventas de SumUp (tarjeta y efectivo) y las descuenta del stock, como mucho una vez por minuto mientras alguien usa la página o el panel. Reconoce la galleta por el nombre del catálogo de SumUp, que es el mismo de la página (no cambiarlo; la Bombón se reconoce también como Bon o Bon); los precios de allá son otros, más bajos. Lo cobrado con el monto escrito a mano llega sin sabor y el panel pregunta cuál era. Si hay galletas apartadas de ese sabor, la venta se toma de ahí. El stock solo se descuenta desde que se conecta.
 
 ## Datos para clientes
 - **Conservación:** en el refrigerador apenas se reciben, en un envase bien sellado. También se pueden congelar y descongelar en el refrigerador. No prometer una cantidad de días: todavía no se sabe con certeza cuánto dura cada una.
 - **Cómo calentarlas:** en el microondas, en tandas de 15 segundos. El detalle está en las preguntas frecuentes.
-- **Alérgenos:** todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos. Los utensilios se limpian bien, pero todas se preparan en la misma cocina. Ante alergias, escribir antes de pedir. Pendiente: confirmar con los envoltorios de los ingredientes del relleno Bon o Bon, Oreo y Callebaut.
+- **Alérgenos:** todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos. Los utensilios se limpian bien, pero todas se preparan en la misma cocina. Ante alergias, escribir antes de pedir. Pendiente: confirmar con los envoltorios de los ingredientes del relleno de la Bombón, Oreo y Callebaut.
 
 ## Historia
 Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta que siempre quisimos encontrar? Probaron, fallaron y volvieron a hornear hasta dar con ella. Es un equipo pequeño con una obsesión: que devores una galleta y ya estés pensando en la siguiente. Se habla de la marca sin limitarla a las galletas, porque más adelante podría haber brownies.

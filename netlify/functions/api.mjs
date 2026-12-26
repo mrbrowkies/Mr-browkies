@@ -5,9 +5,10 @@ import * as disponibilidad from "../../web/api/disponibilidad.mjs";
 import * as envio from "../../web/api/envio.mjs";
 import * as datos from "../../web/api/panel/datos.mjs";
 import * as entrar from "../../web/api/panel/entrar.mjs";
+import * as pago from "../../web/api/pago.mjs";
 import * as pedidos from "../../web/api/pedidos.mjs";
 
-const RUTAS = { baja, cuenta, disponibilidad, envio, pedidos, "panel/datos": datos, "panel/entrar": entrar };
+const RUTAS = { baja, cuenta, disponibilidad, envio, pago, pedidos, "panel/datos": datos, "panel/entrar": entrar };
 
 export default async (request, context) => {
   const nombre = new URL(request.url).pathname.replace(/^\/api\/|\/$/g, "");

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain", ".xml": "text/xml" };
-const RUTAS = ["/api/disponibilidad", "/api/pedidos", "/api/envio", "/api/cuenta", "/api/baja", "/api/panel/entrar", "/api/panel/datos"];
+const RUTAS = ["/api/disponibilidad", "/api/pedidos", "/api/envio", "/api/pago", "/api/cuenta", "/api/baja", "/api/panel/entrar", "/api/panel/datos"];
 const puerto = Number(process.argv[2] ?? 3000);
 
 http.createServer(async (req, res) => {
@@ -16,7 +16,7 @@ http.createServer(async (req, res) => {
     const fn = (await import(join(WEB, pathname + ".mjs")))[req.method];
     if (!fn) return res.writeHead(405).end();
     const partes = []; for await (const p of req) partes.push(p);
-    const r = await fn(new Request("http://localhost" + req.url, { method: req.method, headers: req.headers, body: partes.length ? Buffer.concat(partes) : undefined }));
+    const r = await fn(new Request(`http://localhost:${puerto}` + req.url, { method: req.method, headers: req.headers, body: partes.length ? Buffer.concat(partes) : undefined }));
     return res.writeHead(r.status, Object.fromEntries(r.headers)).end(await r.text());
   }
   try {

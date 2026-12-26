@@ -2,8 +2,10 @@ import { hayCorreo } from "./_lib/correo.mjs";
 import { estado } from "./_lib/db.mjs";
 import { json, ruta } from "./_lib/http.mjs";
 import { envioActivo } from "./_lib/mapa.mjs";
+import { hayPago, revisarVencidos } from "./_lib/pago.mjs";
 
 export const GET = ruta(async () => {
+  await revisarVencidos();
   const { ajustes, dias, venta } = await estado();
   return json({
     stock: venta,
@@ -12,6 +14,7 @@ export const GET = ruta(async () => {
     /* null: el envío se cobra aparte, como antes */
     tramos: envioActivo(ajustes) ? ajustes.tramos : null,
     cuentas: hayCorreo(),
+    tarjeta: hayPago(),
     dias: dias.filter(d => d.abierto).map(({ fecha, libre }) => ({ fecha, libre })),
   });
 });

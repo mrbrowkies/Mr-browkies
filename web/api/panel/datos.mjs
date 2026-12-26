@@ -1,13 +1,14 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, borrarCliente, cambiarDia, cambiarPedido, cambiarStock, contarNovedad, crearPedido, estado, guardarAjustes, listarClientes, listarPedidos, ultimaNovedad } from "../_lib/db.mjs";
+import { anotarNovedad, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, contarNovedad, crearPedido, estado, guardarAjustes, listarClientes, listarPedidos, ultimaNovedad } from "../_lib/db.mjs";
 import { esFecha } from "../_lib/fechas.mjs";
 import { exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { hayMapa } from "../_lib/mapa.mjs";
+import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
 import { Aviso, validarAjustes, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
 const todo = async () => ({
   ...(await estado()), pedidos: await listarPedidos(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
-  conexiones: { mapa: hayMapa(), correo: hayCorreo() },
+  conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago() },
 });
 
 const ACCIONES = {
@@ -19,6 +20,11 @@ const ACCIONES = {
     if (!Number.isInteger(id) || (pagado !== undefined && typeof pagado !== "boolean") ||
         (estado !== undefined && !["activo", "entregado", "cancelado"].includes(estado))) throw new Aviso("Cambio no válido.");
     if (envio !== undefined) validarEnvio(envio);
+    if (estado === "cancelado") {
+      /* Si alguien está pagando ahora, primero se cierra su cobro */
+      const p = await buscarPedido("id", id);
+      if (p?.vence && await anularPago(p) === "pagado") throw new Aviso("Ese pedido se acaba de pagar. Si lo cancelas, devuelve la plata en SumUp.", 409);
+    }
     if (!await cambiarPedido(id, { pagado, estado, envio })) throw new Aviso("Ese pedido no existe.", 404);
   },
   async dia({ fecha, cupo }) {
@@ -43,6 +49,7 @@ const ACCIONES = {
 
 export const GET = ruta(async request => {
   exigirSesion(request);
+  await revisarVencidos();
   return json(await todo());
 });
 

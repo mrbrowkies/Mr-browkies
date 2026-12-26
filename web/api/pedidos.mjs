@@ -1,18 +1,33 @@
 import { avisarPedido } from "./_lib/avisar.mjs";
 import { enviarConfirmacion, hayCorreo } from "./_lib/correo.mjs";
-import { crearPedido, excedido } from "./_lib/db.mjs";
+import { crearPedido, estado, excedido } from "./_lib/db.mjs";
 import { correoSesion, leerEnvio } from "./_lib/firma.mjs";
 import { envioActivo } from "./_lib/mapa.mjs";
 import { despues, huella, json, leer, ruta } from "./_lib/http.mjs";
+import { abrirPago, hayPago, revisarVencidos, venceReserva } from "./_lib/pago.mjs";
 import { Aviso, validarPedido } from "./_lib/validar.mjs";
+
+/* Lo que ve el cliente al terminar */
+export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago }, ajustes) => ({
+  codigo, fecha, salida: ajustes.salida, galletas, envio, total, pago, copia: hayCorreo(),
+  envioPorConfirmar: envio === null && envioActivo(ajustes), transferencia: pago === "Transferencia" ? ajustes.transferencia : "",
+});
 
 export const POST = ruta(async (request, contexto) => {
   const b = await leer(request);
-  const datos = validarPedido(b, { envio: await leerEnvio(b) });
+  const datos = validarPedido(b, { envio: await leerEnvio(b) }), conTarjeta = datos.pago === "Tarjeta";
+  if (conTarjeta && !hayPago()) throw new Aviso("Por ahora no recibimos tarjetas en la página. Elige otro medio de pago.", 409);
+  if (conTarjeta && datos.envio === null && envioActivo((await estado()).ajustes))
+    throw new Aviso("Para pagar con tarjeta necesitamos calcular tu envío. Revisa la dirección o elige transferencia.", 409);
   if (await excedido("pedido", huella(request), 15, 60))
     throw new Aviso("Recibimos muchos pedidos seguidos desde tu conexión. Escríbenos por Instagram.", 429);
-  const { pedido, ajustes, nuevo } = await crearPedido(datos, { verificado: await correoSesion(request) === datos.correo });
+  await revisarVencidos();
+  const { pedido, ajustes, nuevo } = await crearPedido(datos, { verificado: await correoSesion(request) === datos.correo, vence: conTarjeta ? venceReserva() : null });
+  if (conTarjeta && !pedido.pagado) {
+    if (pedido.estado !== "activo") throw new Aviso("Ese pago ya no está disponible. Confirma de nuevo.", 409);
+    /* Los avisos salen cuando SumUp confirma el pago */
+    return json({ codigo: pedido.codigo, pagar: await abrirPago(pedido, new URL(request.url).origin) }, 201);
+  }
   if (nuevo) despues(contexto, Promise.all([avisarPedido(pedido), enviarConfirmacion(pedido, ajustes)]));
-  const { codigo, fecha, galletas, envio, total, pago } = pedido;
-  return json({ codigo, fecha, salida: ajustes.salida, galletas, envio, total, pago, copia: hayCorreo(), envioPorConfirmar: envio === null && envioActivo(ajustes), transferencia: pago === "Transferencia" ? ajustes.transferencia : "" }, 201);
+  return json(resumenPedido(pedido, ajustes), 201);
 });

@@ -5,7 +5,7 @@ import { after, beforeEach, test } from "node:test";
 import pg from "../web/node_modules/pg/lib/index.js";
 
 if (!/prueba/.test(process.env.DATABASE_URL ?? "")) throw new Error("Usa una base cuyo nombre incluya 'prueba'.");
-Object.assign(process.env, { PANEL_CLAVE: "clave-de-prueba-123", GOOGLE_MAPS_KEY: "prueba", RESEND_API_KEY: "prueba", CORREO_DESDE: "Mr. Browkies <hola@example.com>" });
+Object.assign(process.env, { PANEL_CLAVE: "clave-de-prueba-123", GOOGLE_MAPS_KEY: "prueba", SUMUP_API_KEY: "prueba", SUMUP_COMERCIO: "MPRUEBA", RESEND_API_KEY: "prueba", CORREO_DESDE: "Mr. Browkies <hola@example.com>" });
 const { default: TIENDA } = await import("../web/datos.js");
 const { calendario, local, sumarDias } = await import("../web/api/_lib/fechas.mjs");
 const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
@@ -17,13 +17,22 @@ const panel = await import("../web/api/panel/datos.mjs");
 const { POST: envio } = await import("../web/api/envio.mjs");
 const cuenta = await import("../web/api/cuenta.mjs");
 const baja = await import("../web/api/baja.mjs");
+const pago = await import("../web/api/pago.mjs");
 
 /* Google Maps y Resend de mentira: ninguna prueba sale a internet */
+const sumup = { cobros: {}, falla: false };
 const google = { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }, correos = [];
 const buzon = async (n = 1) => { for (let i = 0; i < 100 && correos.length < n; i++) await new Promise(ok => setTimeout(ok, 10)); return correos; };
 globalThis.fetch = async (url, o) => {
   const u = new URL(url), r = x => new Response(JSON.stringify(x));
   if (u.host === "api.resend.com") { correos.push(...[JSON.parse(o.body)].flat()); return r({}); }
+  if (u.host === "api.sumup.com") {
+    if (sumup.falla) return new Response("", { status: 500 });
+    const id = u.pathname.split("/")[3];
+    if (o.method === "POST") { const b = JSON.parse(o.body), c = { ...b, id: `cobro-${b.checkout_reference}`, status: "PENDING", hosted_checkout_url: "https://checkout.sumup.com/pay/x" }; sumup.cobros[c.id] = c; return r(c); }
+    if (o.method === "DELETE") { if (sumup.cobros[id].status !== "PENDING") return new Response("", { status: 409 }); sumup.cobros[id].status = "EXPIRED"; }
+    return r(sumup.cobros[id]);
+  }
   if (google.falla) return new Response("", { status: 500 });
   if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna }], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
   if (u.host === "routes.googleapis.com") return r({ routes: [{ distanceMeters: google.metros }] });
@@ -32,7 +41,7 @@ globalThis.fetch = async (url, o) => {
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; });
+beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; Object.assign(sumup, { cobros: {}, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -323,4 +332,89 @@ test("la entrada de Netlify usa las mismas funciones", async () => {
   const e = []; for (let i = 0; i < 11; i++) e.push((await ir("panel/entrar", mandar({ clave: "mala" }, "9.9.9." + i))).status);
   assert.equal(e.at(-1), 429, "cambiar los encabezados no evita el límite");
   assert.equal((await ir("panel/entrar", mandar({ clave: "clave-de-prueba-123" }, "x"), "3.3.3.3")).status, 200);
+});
+
+/* ---- pago con tarjeta ---- */
+const conTarjeta = async (x = {}) => {
+  const c = await (await envio(req({ direccion: "Calle 1", comuna: "La Serena" }, { "x-real-ip": "5.5.5.5" }))).json();
+  const p = pedido({ pago: "Tarjeta", total: 12800 + c.precio, cotizacion: c.cotizacion, ...x }), r = await pedir(req(p));
+  const d = await r.json();
+  return { s: r.status, ...d, clave: p.clave, cobro: sumup.cobros[`cobro-${d.codigo}`] };
+};
+const volver = async clave => (await pago.GET(new Request("http://x/api/pago?clave=" + clave))).json();
+const aviso = b => pago.POST(req(b));
+
+test("la tarjeta reserva las galletas y el pedido se confirma una sola vez al pagar", async () => {
+  const p = await conTarjeta();
+  assert.equal(p.s, 201);
+  assert.match(p.pagar, /^https:\/\/checkout\.sumup\.com/);
+  assert.equal(p.cobro.currency, "CLP");
+  assert.equal(p.cobro.merchant_code, "MPRUEBA");
+  assert.equal((await venta()).clasica, 496);
+  assert.equal(correos.length, 0);
+  /* un aviso falso no paga nada */
+  await aviso({ event_type: "CHECKOUT_STATUS_CHANGED", id: p.cobro.id });
+  assert.equal((await volver(p.clave)).resultado, "pendiente");
+  p.cobro.status = "PAID";
+  await Promise.all([aviso({ id: p.cobro.id }), volver(p.clave)]);
+  const r = await volver(p.clave);
+  assert.equal(r.resultado, "pagado");
+  assert.equal(r.pedido.pago, "Tarjeta");
+  assert.equal(correos.length, 1);
+  assert.match(correos[0].text, /Ya pagaste con tarjeta/);
+  assert.equal((await venta()).clasica, 496);
+});
+
+test("si no se paga, las galletas vuelven a la venta", async () => {
+  const p = await conTarjeta();
+  assert.equal((await (await aviso({ accion: "soltar", clave: p.clave })).json()).resultado, "soltado");
+  assert.equal(p.cobro.status, "EXPIRED");
+  assert.equal((await venta()).clasica, 500);
+  /* quien cierra la página: se libera solo al vencer */
+  await conTarjeta();
+  assert.equal((await venta()).clasica, 496);
+  await sql.query("update pedidos set vence = now() - interval '1 minute' where vence is not null");
+  assert.equal((await venta()).clasica, 500);
+});
+
+test("una tarjeta rechazada permite reintentar y un pago nunca se pierde", async () => {
+  const p = await conTarjeta();
+  p.cobro.status = "FAILED";
+  assert.deepEqual(await volver(p.clave), { resultado: "pendiente", url: p.pagar, rechazado: true });
+  /* pagó y cerró antes de volver: se confirma al vencer la reserva */
+  p.cobro.status = "PAID";
+  await sql.query("update pedidos set vence = now() - interval '1 minute'");
+  assert.equal((await venta()).clasica, 496);
+  assert.equal((await sql.query("select pagado, estado from pedidos")).rows[0].pagado, true);
+  /* toca "volver" justo después de pagar */
+  const q = await conTarjeta();
+  q.cobro.status = "PAID";
+  assert.equal((await (await aviso({ accion: "soltar", clave: q.clave })).json()).resultado, "pagado");
+});
+
+test("si SumUp falla no quedan galletas tomadas, y sin envío calculado no se cobra", async () => {
+  sumup.falla = true;
+  assert.equal((await conTarjeta()).s, 502);
+  assert.equal((await venta()).clasica, 500);
+  sumup.falla = false;
+  assert.equal((await enviar({ pago: "Tarjeta" })).s, 409);
+  const p = await conTarjeta();
+  sumup.falla = true;
+  await sql.query("update pedidos set vence = now() - interval '1 minute' where cobro is not null");
+  assert.equal((await venta()).clasica, 496, "si no se puede consultar, la reserva sigue");
+  sumup.falla = false;
+  p.cobro.status = "PAID"; p.cobro.amount = 100;
+  await volver(p.clave);
+  assert.equal((await sql.query("select pagado from pedidos where clave = $1", [p.clave])).rows[0].pagado, false, "un monto distinto no confirma");
+});
+
+test("el panel no cancela a ciegas un pedido que se está pagando", async () => {
+  const cookie = await sesion(), p = await conTarjeta();
+  const id = Number((await sql.query("select id from pedidos where clave = $1", [p.clave])).rows[0].id);
+  p.cobro.status = "PAID";
+  assert.equal((await accion({ accion: "pedido", id, estado: "cancelado" }, cookie)).s, 409);
+  assert.equal((await sql.query("select estado from pedidos")).rows[0].estado, "activo");
+  const q = await conTarjeta(), id2 = Number((await sql.query("select id from pedidos where clave = $1", [q.clave])).rows[0].id);
+  assert.equal((await accion({ accion: "pedido", id: id2, estado: "cancelado" }, cookie)).s, 200);
+  assert.equal(q.cobro.status, "EXPIRED");
 });

@@ -7,7 +7,7 @@ export class Aviso extends Error {
 }
 
 const COMUNAS = ["La Serena", "Coquimbo"];
-const PAGOS = ["Transferencia", "Efectivo"];
+const PAGOS = ["Transferencia", "Efectivo", "Tarjeta"];
 const texto = (v, max) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /* Deja el contacto como "+569XXXXXXXX" o "@usuario"; null si no es ninguno */

@@ -306,6 +306,7 @@ footer{background:var(--bg);border-top:1px solid var(--line);padding-block:40px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
 footer .logo{height:64px}
 footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
+#listoTitulo:focus,#pagandoTitulo:focus,#tuPedido:focus{outline:none}#pagandoNota{margin-top:10px}
 </style>
 </head>
 <body>
@@ -395,6 +396,15 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <button class="vaciar" type="button" id="otro">Hacer otro pedido</button>
         </div>
         <p class="toast" id="listoToast" role="status"></p>
+      </div>
+      <div class="box listo" id="pagando" hidden>
+        <h3 id="pagandoTitulo" tabindex="-1">Tu pago está pendiente</h3>
+        <p id="pagandoNota" role="status"></p>
+        <div class="actions">
+          <a class="btn" id="pagandoIr" hidden>Ir a pagar</a>
+          <button class="btn ghost" type="button" id="pagandoRevisar">Ya pagué, revisar</button>
+          <button class="vaciar" type="button" id="pagandoSoltar">Volver a mi pedido</button>
+        </div>
       </div>
       <div class="order" id="armar">
         <div class="box" aria-live="polite">
@@ -499,7 +509,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en el pedido y lo ves antes de confirmar. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
-      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo.</p></details>
+      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo<span id="faqTarjeta" hidden>, y también con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
       <details><summary>¿Cómo las caliento?</summary><p>Sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
@@ -667,6 +677,7 @@ function render(){
   document.getElementById("total").textContent=clp(total);
   const okMin=n>=MINIMO;
   document.getElementById("confirmar").setAttribute("aria-disabled",String(!okMin||enviando));
+  if(!enviando)document.getElementById("confirmar").textContent=textoConfirmar();
   pintarDias(n);
   ["copy","openIg"].forEach(id=>{const el=document.getElementById(id);if(el)el.setAttribute("aria-disabled",String(!okMin))});
   document.getElementById("msg").value = okMin
@@ -697,8 +708,18 @@ function ponerModo(m){
   modo=m;toast.textContent="";
   document.querySelectorAll("[data-modo]").forEach(e=>e.hidden=e.dataset.modo!==m);
   $("volverWeb").hidden=!dias.length;
+  ponerTarjeta();
   render();
 }
+/* La tarjeta se paga al confirmar en la página, así que por Instagram no se ofrece */
+let tarjeta=false;
+function ponerTarjeta(){
+  const hay=pago.querySelector('[value="Tarjeta"]'),va=tarjeta&&modo==="web";
+  if(va&&!hay)pago.add(new Option("Tarjeta de débito o crédito","Tarjeta"));
+  if(!va&&hay)hay.remove();
+  $("faqTarjeta").hidden=!tarjeta;
+}
+const textoConfirmar=()=>pago.value==="Tarjeta"?"Ir a pagar":"Confirmar pedido";
 function pintarDias(n){
   if(!dias.length)return;
   const cabe=d=>d.libre>0&&d.libre>=n;
@@ -804,7 +825,7 @@ async function cargarDias(){
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     stock=d.stock;
-    ponerTramos(d.tramos);activarCuentas(d.cuentas);
+    ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;ponerTarjeta();
     const menos=[];
     PRODUCTS.forEach(p=>{
       const q=tope(p.id),c=$("c-"+p.id);
@@ -830,7 +851,7 @@ confirmar.addEventListener("click",async()=>{
   if(tramos&&!cot){
     /* nadie confirma sin haber visto el total con su envío */
     toast.textContent="Calculando tu envío…";await cotizar();
-    if(cot?.estado==="ok"){toast.textContent=`Sumamos el envío: tu total es ${clp(calc().total)}. Toca “Confirmar pedido” para terminar.`;return}
+    if(cot?.estado==="ok"){toast.textContent=`Sumamos el envío: tu total es ${clp(calc().total)}. Toca “${textoConfirmar()}” para seguir.`;return}
     if(cot?.estado!=="fuera"){toast.textContent="No pudimos calcular tu envío. Revisa la dirección, o confirma igual y te escribiremos con el valor.";return}
   }
   if(cot?.estado==="fuera"){toast.textContent=`Por ahora repartimos hasta ${cot.maximo} km. Escríbenos por Instagram y vemos si podemos llegar.`;direccion.focus();return}
@@ -844,18 +865,22 @@ confirmar.addEventListener("click",async()=>{
   try{
     const r=await fetch("api/pedidos",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...datos,clave:intento.clave})});
     const d=await r.json();
+    if(r.ok&&d.pagar){
+      try{localStorage.setItem("mrb-pago",JSON.stringify({...datos,clave:intento.clave}))}catch(e){}
+      location.href=d.pagar;return;
+    }
     if(r.ok){error="";intento={};try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
       for(const k in cart)delete cart[k];mostrarListo(d,true)}
     else{error=d.error||error;if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
   }catch(e){}
-  enviando=false;confirmar.textContent="Confirmar pedido";render();toast.textContent=error;
+  enviando=false;render();toast.textContent=error;
 });
 function mostrarListo(d,enfocar){
-  const transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";
+  const conTarjeta=d.pago==="Tarjeta",transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";
   $("listoCodigo").textContent=d.codigo;
   $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, desde las ${hh(d.salida)}`],["Pedido",gal(d.galletas)],...(d.envio==null?[]:[["Envío",clp(d.envio)]]),["Total",clp(d.total)+(d.envio==null?" + envío":"")]]
     .flatMap(([a,b])=>[["dt",a],["dd",b]].map(([t,x])=>{const e=document.createElement(t);e.textContent=x;return e})));
-  $("listoPago").textContent=transfiere?"Paga por transferencia":"Pagas en efectivo al recibir";
+  $("listoPago").textContent=conTarjeta?"Pagado con tarjeta":transfiere?"Paga por transferencia":"Pagas en efectivo al recibir";
   $("listoCuenta").hidden=!transfiere||!cuenta;$("listoCuenta").textContent=cuenta;
   $("listoNota").textContent=(d.envioPorConfirmar?"Te escribiremos con el valor del envío. "+(transfiere?"Espera nuestro mensaje para transferir todo junto. ":""):d.envio==null?"El envío lo pagas al recibir. ":"")
     +(!transfiere?"Te escribiremos para coordinar la entrega."
@@ -867,6 +892,64 @@ function mostrarListo(d,enfocar){
   $("listo").hidden=false;$("armar").hidden=true;
   if(enfocar){$("listoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView()}
 }
+/* ---- vuelta desde la página de pago ---- */
+let porPagar=null;
+function verPagando(si){$("pagando").hidden=!si;$("armar").hidden=si;if(si)$("listo").hidden=true}
+function terminarPago(d){
+  porPagar=null;intento={};
+  try{localStorage.removeItem("mrb-pago");localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
+  for(const k in cart)delete cart[k];
+  verPagando(false);render();mostrarListo(d,true);
+}
+/* Las galletas vuelven al carrito, porque estaban reservadas para este pago */
+async function volverAlPedido(aviso){
+  for(const k in cart)delete cart[k];Object.assign(cart,porPagar.items);
+  const g=porPagar;
+  porPagar=null;intento={};try{localStorage.removeItem("mrb-pago")}catch(e){}
+  verPagando(false);
+  /* El navegador puede haber borrado lo que estaba escrito */
+  if(g.fecha){nombre.value=g.nombre;correo.value=g.correo;contacto.value=g.contacto;direccion.value=g.direccion;entrega.value=g.comuna;promos.checked=g.promos;fecha=g.fecha}
+  await cargarDias();
+  if(pago.querySelector('[value="Tarjeta"]'))pago.value="Tarjeta";
+  await cotizar();render();toast.textContent=aviso;
+  $("tuPedido").focus({preventScroll:true});$("pedir").scrollIntoView();
+}
+async function preguntarPago(cuerpo){
+  const r=await fetch(cuerpo?"api/pago":"api/pago?clave="+porPagar.clave,cuerpo?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(cuerpo)}:{cache:"no-store"});
+  if(r.status===404)return {resultado:"soltado"};
+  if(!r.ok)throw 0;
+  return r.json();
+}
+async function revisarPago(){
+  verPagando(true);$("pagandoNota").textContent="Revisando tu pago…";$("pagandoIr").hidden=true;
+  $("pagandoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView();
+  try{
+    const r=await preguntarPago();
+    if(r.resultado==="pagado")return terminarPago(r.pedido);
+    if(r.resultado==="soltado")return volverAlPedido("El pago no se completó y no te cobramos. Tu pedido sigue aquí para que lo intentes de nuevo.");
+    $("pagandoNota").textContent=(r.rechazado?"La tarjeta fue rechazada. Puedes probar con otra. ":"Todavía no vemos tu pago. ")+"Guardamos tus galletas por unos minutos.";
+    if(r.url){$("pagandoIr").href=r.url;$("pagandoIr").hidden=false}
+  }catch(e){$("pagandoNota").textContent="No pudimos revisar tu pago. Si ya pagaste, no pagues otra vez: espera un momento y toca “Ya pagué, revisar”."}
+}
+$("pagandoRevisar").addEventListener("click",revisarPago);
+$("pagandoSoltar").addEventListener("click",async()=>{
+  $("pagandoNota").textContent="Un momento…";
+  try{
+    const r=await preguntarPago({accion:"soltar",clave:porPagar.clave});
+    if(r.resultado==="pagado")terminarPago(r.pedido);else await volverAlPedido("");
+  }catch(e){$("pagandoNota").textContent="No pudimos cerrar el pago. Revisa tu conexión e inténtalo de nuevo."}
+});
+function volverDePagar(){
+  enviando=false;
+  const u=new URL(location),clave=u.searchParams.get("pago");
+  let g=null;try{g=JSON.parse(localStorage.getItem("mrb-pago"))}catch(e){}
+  if(clave){u.searchParams.delete("pago");history.replaceState(null,"",u)}
+  if(clave&&/^[\w-]{16,64}$/.test(clave)&&g?.clave!==clave)g={clave,items:{...cart}};
+  if(!g?.clave)return false;
+  porPagar=g;revisarPago();return true;
+}
+/* Volver atrás desde SumUp puede mostrar la página tal como quedó */
+addEventListener("pageshow",e=>{if(e.persisted){volverDePagar();render()}});
 /* Agregar galletas después de confirmar empieza un pedido nuevo */
 function otroPedido(){
   if($("listo").hidden)return;
@@ -880,7 +963,7 @@ render();
 cargarDias();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!enviando)cargarDias()});
 /* La última confirmación se vuelve a mostrar solo si no hay un pedido nuevo en el carrito */
-try{const d=JSON.parse(localStorage.getItem("mrb-pedido"));
+try{const d=volverDePagar()?null:JSON.parse(localStorage.getItem("mrb-pedido"));
   if(d&&!calc().n&&d.fecha>=new Date(Date.now()-864e5).toISOString().slice(0,10))mostrarListo(d);}catch(e){}
 
 document.getElementById("copy").addEventListener("click",()=>{

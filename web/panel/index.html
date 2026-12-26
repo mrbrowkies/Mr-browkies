@@ -269,8 +269,9 @@ function contacto(p){
   return `<a class="btn claro" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(p.contacto.slice(1))}">Instagram</a>`;
 }
 function tarjeta(p){
-  const est=p.estado!=="activo"?`<span class="estado ok">${p.estado==="cancelado"?"Cancelado":"Entregado"+(p.pagado?"":" · sin pagar")}</span>`
-    :p.pagado?'<span class="estado ok">Pagado</span>':`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":"Falta transferencia"}</span>`;
+  const pagando=p.estado==="activo"&&p.vence&&!p.pagado;
+  const est=pagando?'<span class="estado">Pagando con tarjeta</span>':p.estado!=="activo"?`<span class="estado ok">${p.estado==="cancelado"?"Cancelado":"Entregado"+(p.pagado?"":" · sin pagar")}</span>`
+    :p.pagado?`<span class="estado ok">Pagado${p.pago==="Tarjeta"?" con tarjeta":""}</span>`:`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":"Falta transferencia"}</span>`;
   const items=TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ");
   const b=(t,x,c="liga")=>`<button type="button" class="${c}" data-id="${p.id}" data-c='${JSON.stringify(x)}'>${t}</button>`;
   const mapa=p.direccion?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Ver mapa</a>`:"";
@@ -281,9 +282,10 @@ function tarjeta(p){
     <p class="suave">${p.envio===null?(envioActivo()?"Falta el valor del envío":"Envío por pagar al recibir"):`Envío incluido: ${clp(p.envio)}`}</p>
     <p class="datos">${esc([p.direccion,p.comuna].filter(Boolean).join(", "))}${mapa}${p.contacto?"<br>"+esc(p.contacto):""}</p>
     ${p.estado==="activo"&&p.envio===null&&envioActivo()?`<form class="poner" data-envio="${p.id}" novalidate><label>Valor del envío ($)<input type="number" inputmode="numeric" min="0" max="50000" step="100"></label><button class="btn claro">Sumar</button></form>`:""}
-    <div class="acc">${p.estado==="activo"
+    ${p.estado==="cancelado"&&p.pagado&&p.pago==="Tarjeta"?'<p class="error">Devuelve la plata desde SumUp: cancelar aquí no la devuelve.</p>':""}
+    <div class="acc">${pagando?b("Cancelar",{estado:"cancelado"}):p.estado==="activo"
       ?(p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
-        +contacto(p)+(p.pagado?b("Quitar pago",{pagado:false}):"")+b("Cancelar",{estado:"cancelado"})
+        +contacto(p)+(p.pagado&&p.pago!=="Tarjeta"?b("Quitar pago",{pagado:false}):"")+b("Cancelar",{estado:"cancelado"})
       :b(p.estado==="cancelado"?"Reactivar":"Volver a pendiente",{estado:"activo"})}</div>
   </article>`;
 }
@@ -446,7 +448,7 @@ function pintarAjustes(){
     <label for="aRespuestas">¿Dónde quieres recibir las respuestas?</label><input id="aRespuestas" type="email" maxlength="120" autocomplete="off" value="${esc(a.respuestas)}" placeholder="nombre@correo.cl">
     <p class="suave" style="margin-top:6px">Si un cliente responde un correo de la página, llega aquí. Quien responda verá esta dirección.</p></fieldset>
     <div class="acc"><button class="btn">Guardar ajustes</button></div></form>
-    <div class="tarjeta"><h3>Conexiones</h3><p class="con"><span>Google Maps, para el envío</span><b>${D.conexiones.mapa?"Lista":"Falta"}</b></p><p class="con"><span>Correo, para códigos y novedades</span><b>${D.conexiones.correo?"Lista":"Falta"}</b></p></div>
+    <div class="tarjeta"><h3>Conexiones</h3><p class="con"><span>Google Maps, para el envío</span><b>${D.conexiones.mapa?"Lista":"Falta"}</b></p><p class="con"><span>Correo, para códigos y novedades</span><b>${D.conexiones.correo?"Lista":"Falta"}</b></p><p class="con"><span>SumUp, para pagar con tarjeta</span><b>${D.conexiones.tarjeta?"Lista":"Falta"}</b></p></div>
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;

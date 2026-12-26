@@ -33,7 +33,7 @@ export const enviarCodigo = (correo, codigo, respuestas) => sinFallar(enviar("em
 export function enviarConfirmacion(p, ajustes) {
   if (!hayCorreo() || !p.correo) return;
   const lineas = TIENDA.PRODUCTS.filter(x => p.items[x.id]).map(x => `${p.items[x.id]} × ${x.name}`).join("\n");
-  const pago = p.pago === "Efectivo" ? "Pagas en efectivo al recibir."
+  const pago = p.pago === "Tarjeta" ? "Ya pagaste con tarjeta." : p.pago === "Efectivo" ? "Pagas en efectivo al recibir."
     : ajustes.transferencia ? `Paga por transferencia y escribe ${p.codigo} en el mensaje:\n${ajustes.transferencia}` : "Te escribiremos con los datos para transferir.";
   return sinFallar(enviar("emails", armar(p.correo, `Recibimos tu pedido ${p.codigo}`,
     `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, ajustes.respuestas), "pedido-" + p.codigo));

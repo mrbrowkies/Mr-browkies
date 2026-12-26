@@ -40,6 +40,10 @@ const TABLAS = `
     pagado boolean not null default false,
     estado text not null default 'activo' check (estado in ('activo','entregado','cancelado'))
   );
+  /* Pago con tarjeta: el cobro en SumUp y hasta cuándo se reservan las galletas mientras se paga */
+  alter table pedidos add column if not exists cobro text;
+  alter table pedidos add column if not exists vence timestamptz;
+  create index if not exists pedidos_cobro_idx on pedidos (cobro);
   create index if not exists pedidos_fecha_idx on pedidos (fecha);
   create index if not exists pedidos_correo_idx on pedidos (correo);
   create table if not exists clientes (
@@ -116,7 +120,7 @@ const LETRAS = "ACDEFGHJKLMNPQRTUVWXY34679";
 const codigoNuevo = () => "MB-" + Array.from({ length: 5 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
 
 /* El candado hace que los pedidos entren de a uno: dos personas no pueden tomar la misma galleta */
-export async function crearPedido(p, { manual = false, verificado = false, ahora = new Date() } = {}) {
+export async function crearPedido(p, { manual = false, verificado = false, vence = null, ahora = new Date() } = {}) {
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     const { ajustes, dias, venta } = await leerEstado(c, ahora);
@@ -127,10 +131,10 @@ export async function crearPedido(p, { manual = false, verificado = false, ahora
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *, fecha::text as fecha`,
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning *, fecha::text as fecha`,
       [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
-        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo]);
+        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence]);
     if (p.correo) await guardarCliente(c, p, verificado);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
@@ -138,7 +142,7 @@ export async function crearPedido(p, { manual = false, verificado = false, ahora
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, envio, total, correo, pagado, estado
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, envio, total, correo, pagado, estado, vence
      from pedidos where fecha >= $1 order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
@@ -146,8 +150,26 @@ export async function listarPedidos(ahora = new Date()) {
 export async function cambiarPedido(id, { pagado, estado, envio }) {
   const r = await (await base()).query(
     `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio),
+       vence = case when $2::boolean is null and $3::text is null then vence end,
        total = subtotal - descuento + coalesce($4, envio, 0) where id = $1`, [id, pagado ?? null, estado ?? null, envio ?? null]);
   return r.rowCount > 0;
+}
+
+/* ---- pago con tarjeta ---- */
+export async function buscarPedido(por, valor) {
+  const campo = { id: "id", clave: "clave", cobro: "cobro" }[por];
+  return (await (await base()).query(`select *, fecha::text as fecha from pedidos where ${campo} = $1`, [valor])).rows[0] ?? null;
+}
+export async function guardarCobro(id, cobro) { await (await base()).query("update pedidos set cobro = $2 where id = $1", [id, cobro]); }
+/* Devuelve el pedido solo la primera vez. Si ya se había cancelado, vuelve: la plata está pagada. */
+export async function marcarCobrado(id) {
+  return (await (await base()).query("update pedidos set pagado = true, vence = null, estado = case when estado = 'cancelado' then 'activo' else estado end where id = $1 and not pagado returning *, fecha::text as fecha", [id])).rows[0] ?? null;
+}
+export async function soltarReserva(id) {
+  await (await base()).query("update pedidos set estado = 'cancelado', vence = null where id = $1 and vence is not null and not pagado", [id]);
+}
+export async function cobrosVencidos() {
+  return (await (await base()).query("select *, fecha::text as fecha from pedidos where vence < now() and estado = 'activo' and not pagado order by vence limit 10")).rows;
 }
 
 /* "sumar": lo que acabas de preparar. "contar": lo que hay realmente, contado a mano. */

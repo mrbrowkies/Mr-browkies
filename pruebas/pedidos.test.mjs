@@ -7,7 +7,7 @@ import pg from "../web/node_modules/pg/lib/index.js";
 if (!/prueba/.test(process.env.DATABASE_URL ?? "")) throw new Error("Usa una base cuyo nombre incluya 'prueba'.");
 Object.assign(process.env, { PANEL_CLAVE: "clave-de-prueba-123", GOOGLE_MAPS_KEY: "prueba", SUMUP_API_KEY: "prueba", SUMUP_COMERCIO: "MPRUEBA", RESEND_API_KEY: "prueba", CORREO_DESDE: "Mr. Browkies <hola@example.com>" });
 const { default: TIENDA } = await import("../web/datos.js");
-const { calendario, local, sumarDias } = await import("../web/api/_lib/fechas.mjs");
+const { calendario, local, periodo, sumarDias } = await import("../web/api/_lib/fechas.mjs");
 const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
 const db = await import("../web/api/_lib/db.mjs");
 const { GET: disponibilidad } = await import("../web/api/disponibilidad.mjs");
@@ -605,3 +605,37 @@ test("lo vendido de un apartado no se descuenta dos veces", () => conVentas(asyn
   d = await accion({ accion: "volver", id, sobraron: null }, c);
   assert.equal(d.stock.clasica.disponible, 488);
 }));
+
+test("el resumen junta la página, Instagram, SumUp y las apartadas", () => conVentas(async c => {
+  const hoy = local(new Date()).fecha;
+  const ver = async (q = `resumen=mes&fecha=${hoy}`) => { const r = await panel.GET(new Request("http://x/api?" + q, { headers: { cookie: c } })); return { s: r.status, ...(await r.json()) }; };
+  await accion({ accion: "ventas" }, c);
+  let d = await ver(); assert.deepEqual([d.monto, d.antes, d.sinMarcar], [0, null, 0]);
+  for (let i = 0; i < 4; i++) await enviar();
+  await sql.query("update pedidos set fecha = $1, envio = 2000, total = total + 2000", [hoy]);
+  const ids = (await sql.query("select id from pedidos order by id")).rows.map(r => r.id);
+  await sql.query("update pedidos set pagado = true where id = $1", [ids[0]]);
+  await sql.query("update pedidos set estado = 'entregado', origen = 'panel' where id = $1", [ids[1]]);
+  await sql.query("update pedidos set estado = 'cancelado', pagado = true where id = $1", [ids[2]]);
+  await accion({ accion: "apartar", clave: "apartar-resumen-01", lugar: "Playa", cantidades: { oreo: 10 } }, c); await new Promise(ok => setTimeout(ok, 5));
+  vender([["OREO", 2]]); vender([["Monto personalizado", 1, "CUSTOM"]]); vender([["OREO", 1]], { price: { gross_amount: -1000 } });
+  const no = vender([["RED VELVET", 1]]); vender([["Pedido MB-ACDEF", 1, "CUSTOM"]]);
+  d = await accion({ accion: "ventas" }, c); await accion({ accion: "venta", id: no, ignorada: true }, c);
+  await accion({ accion: "volver", id: d.apartados[0].id, sobraron: { oreo: 5 } }, c);
+  d = await ver();
+  assert.deepEqual(d.canales, {
+    pagina: { ventas: 1, monto: 12800, sabores: { clasica: 4 } }, instagram: { ventas: 1, monto: 12800, sabores: { clasica: 4 } },
+    persona: { ventas: 2, monto: 5000, sabores: { oreo: 2 } }, salidas: { ventas: 0, monto: 0, sabores: { oreo: 3 } },
+  });
+  assert.deepEqual([d.monto, d.envios, d.sinSabor, d.sinMarcar, d.inicio], [30600, 4000, 1, 1, hoy]);
+  assert.equal((await ver("resumen=siglo&fecha=" + hoy)).s, 400); assert.equal((await ver("resumen=mes&fecha=x")).s, 400);
+  assert.equal((await panel.GET(new Request("http://x/api?resumen=mes&fecha=" + hoy))).status, 401);
+}));
+
+test("la semana parte el lunes y se compara a la misma altura", () => {
+  assert.deepEqual(periodo("semana", "2026-12-26", "2026-12-26"), { desde: "2026-12-21", fin: "2026-12-27", hasta: "2026-12-26", enCurso: true, antes: { desde: "2026-12-14", hasta: "2026-12-19" } });
+  assert.deepEqual(periodo("semana", "2026-12-20", "2026-12-26"), { desde: "2026-12-14", fin: "2026-12-20", hasta: "2026-12-20", enCurso: false, antes: { desde: "2026-12-07", hasta: "2026-12-13" } });
+  assert.deepEqual(periodo("mes", "2027-03-31", "2027-03-31").antes, { desde: "2027-02-01", hasta: "2027-02-28" });
+  assert.deepEqual(periodo("mes", "2027-02-10", "2027-03-31"), { desde: "2027-02-01", fin: "2027-02-28", hasta: "2027-02-28", enCurso: false, antes: { desde: "2027-01-01", hasta: "2027-01-31" } });
+  assert.equal(periodo("mes", "2099-01-01", "2026-12-05").antes.hasta, "2026-11-05");
+});

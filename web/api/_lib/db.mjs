@@ -338,6 +338,33 @@ export async function listarVentas() {
   return (await (await base()).query("select id, vendida, monto, medio, items, falta, ignorada, apartado from ventas where medio <> 'Página' and ((falta > 0 and not ignorada) or vendida > now() - interval '7 days') order by vendida desc, id limit 300")).rows;
 }
 
+/* ---- Resumen de ventas ---- */
+
+/* Lo vendido entre dos fechas. Un pedido cuenta el día de su entrega, si está pagado o entregado, y el envío va aparte.
+   Lo de SumUp cuenta el día del cobro; lo que marcaste "No descontar" no suma, pero una devolución sí resta.
+   Los pedidos anotados en el panel son los que llegan por Instagram.
+   "salidas": lo vendido de un apartado que no pasó por SumUp, del que solo se sabe cuántas fueron. */
+export async function resumirVentas(desde, hasta) {
+  const b = await base(), dia = "(vendida at time zone 'America/Santiago')::date between $1 and $2", cuenta = "fecha between $1 and $2 and estado <> 'cancelado' and (pagado or estado = 'entregado')";
+  const [ped, pedS, ven, venS, sal, sin] = (await Promise.all([
+    `select origen as canal, count(*)::int as ventas, sum(subtotal - descuento)::int as monto, coalesce(sum(envio), 0)::int as envios from pedidos where ${cuenta} group by origen`,
+    `select origen as canal, key as sabor, sum(value::int)::int as n from pedidos, jsonb_each_text(items) where ${cuenta} group by origen, key`,
+    `select count(*) filter (where not ignorada)::int as ventas, coalesce(sum(monto) filter (where not ignorada or monto < 0), 0)::int as monto, count(*) filter (where falta > 0 and not ignorada)::int as sin_sabor from ventas where medio <> 'Página' and ${dia}`,
+    `select key as sabor, sum(value::int)::int as n from ventas, jsonb_each_text(items) where not ignorada and ${dia} group by key`,
+    `select key as sabor, sum(value::int - (sobraron->>key)::int - coalesce((select sum((v.fuera->>key)::int) from ventas v where v.apartado = a.id and not v.ignorada), 0))::int as n
+       from apartados a, jsonb_each_text(items) where sobraron is not null and (creado at time zone 'America/Santiago')::date between $1 and $2 group by key`,
+    `select count(*)::int as n from pedidos where fecha between $1 and $2 and estado = 'activo' and not pagado and vence is null`,
+  ].map(q => b.query(q, [desde, hasta])))).map(r => r.rows);
+  const canal = (datos, filas) => ({ ventas: 0, monto: 0, ...datos, sabores: Object.fromEntries(filas.filter(f => f.n > 0).map(f => [f.sabor, f.n])) });
+  const pedidos = c => { const { ventas = 0, monto = 0 } = ped.find(p => p.canal === c) ?? {}; return canal({ ventas, monto }, pedS.filter(p => p.canal === c)); };
+  const canales = { pagina: pedidos("web"), instagram: pedidos("panel"), persona: canal({ ventas: ven[0].ventas, monto: ven[0].monto }, venS), salidas: canal({}, sal) };
+  return { canales, monto: Object.values(canales).reduce((a, c) => a + c.monto, 0), envios: ped.reduce((a, p) => a + p.envios, 0), sinSabor: ven[0].sin_sabor, sinMarcar: sin[0].n };
+}
+/* Desde qué día se leen las ventas de SumUp */
+export async function inicioVentas() {
+  return (await (await base()).query("select (desde at time zone 'America/Santiago')::date::text as dia from revisiones where clave = 'sumup'")).rows[0]?.dia ?? null;
+}
+
 /* cupo null = volver al máximo normal */
 export async function cambiarDia(fecha, cupo) {
   const b = await base();

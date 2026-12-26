@@ -13,7 +13,7 @@ const TIENDA = {
     {id:"clasica",name:"Clásica",fill:"Rellena de ganache de chocolate",desc:"Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate.",price:3200,img:"img/clasica.webp"},
     {id:"oreo",name:"Oreo",fill:"Rellena de cheesecake",desc:"Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema.",price:3200,img:"img/oreo.webp"},
     {id:"red-velvet",name:"Red Velvet",fill:"Rellena de cheesecake",desc:"Masa de cacao con chips de chocolate blanco belga. Tan roja como cremosa.",price:3500,img:"img/red-velvet.webp"},
-    {id:"bon-o-bon",name:"Bon o Bon",fill:"Rellena de crema de maní y chocolate blanco",desc:"Masa de vainilla con chips de chocolate de leche belga. Para quienes no perdonan el maní con chocolate.",price:3200,img:"img/bon-o-bon.webp"}
+    {id:"bon-o-bon",name:"Bon o Bon",fill:"Relleno cremoso sabor Bon o Bon",desc:"Masa de vainilla con chips de chocolate de leche belga. El sabor de toda la vida, hecho galleta.",price:3200,img:"img/bon-o-bon.webp"}
   ]
 };
 /* ============================================ */

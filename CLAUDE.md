@@ -15,7 +15,9 @@ Precio por unidad. No cambiar los nombres de las galletas.
 | Clásica | $3.200 | Ganache de chocolate | Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate. |
 | Oreo | $3.200 | Cheesecake | Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema. |
 | Red Velvet | $3.500 | Cheesecake | Masa de cacao con chips de chocolate blanco belga. Tan roja como cremosa. |
-| Bon o Bon | $3.200 | Crema de maní con chocolate blanco | Masa de vainilla con chips de chocolate de leche belga. Para quienes no perdonan el maní con chocolate. No lleva bombones Bon o Bon: el nombre es por el sabor. |
+| Bon o Bon | $3.200 | Cremoso, sabor Bon o Bon | Masa de vainilla con chips de chocolate de leche belga. El sabor de toda la vida, hecho galleta. |
+
+El relleno de la Bon o Bon es receta propia: decir siempre "sabor Bon o Bon", nunca que lleva el bombón, y no publicar la receta. El maní sí se avisa siempre en los alérgenos.
 
 Van en ese orden: la portada ya muestra la Red Velvet, así que la carta parte con la Clásica. No agregar los gramos.
 Chocolates Callebaut: blanco W2 (Red Velvet), semiamargo 811 (Oreo y Clásica) y de leche 823 (Bon o Bon).
@@ -40,7 +42,7 @@ Novedades en camino (por ahora sin fecha ni detalle): se anuncian primero en Ins
 ## Datos para clientes
 - **Conservación:** en el refrigerador apenas se reciben, en un envase bien sellado. También se pueden congelar y descongelar en el refrigerador. No prometer una cantidad de días: todavía no se sabe con certeza cuánto dura cada una.
 - **Cómo calentarlas:** en el microondas, en tandas de 15 segundos. El detalle está en las preguntas frecuentes.
-- **Alérgenos:** todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos. Los utensilios se limpian bien, pero todas se preparan en la misma cocina. Ante alergias, escribir antes de pedir. Pendiente: confirmar con los envoltorios de la crema de maní, Oreo y Callebaut.
+- **Alérgenos:** todas contienen gluten (trigo), huevo, leche y soya. La Bon o Bon además lleva maní y puede contener trazas de frutos secos. Los utensilios se limpian bien, pero todas se preparan en la misma cocina. Ante alergias, escribir antes de pedir. Pendiente: confirmar con los envoltorios de los ingredientes del relleno Bon o Bon, Oreo y Callebaut.
 
 ## Historia
 Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta que siempre quisimos encontrar? Probaron, fallaron y volvieron a hornear hasta dar con ella. Es un equipo pequeño con una obsesión: que devores una galleta y ya estés pensando en la siguiente. Se habla de la marca sin limitarla a las galletas, porque más adelante podría haber brownies.

@@ -41,7 +41,7 @@ globalThis.fetch = async (url, o) => {
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; Object.assign(sumup, { cobros: {}, falla: false }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; Object.assign(sumup, { cobros: {}, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -110,14 +110,14 @@ test("nunca se vende más stock del que hay, aunque pidan 30 a la vez", async ()
 
 test("stock: sumar, contar, entregar y cancelar", async () => {
   const c = await sesion(), st = async b => (await accion(b, c)).stock.clasica;
-  assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 20 } }), { listas: 20, reservadas: 0, disponible: 20 });
+  assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 20 } }), { listas: 20, reservadas: 0, apartadas: 0, disponible: 20 });
   await enviar(); await enviar();
   const { pedidos } = await accion({ accion: "stock", modo: "sumar", cantidades: { clasica: 6 } }, c);
-  assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "entregado" }), { listas: 22, reservadas: 4, disponible: 18 });
-  assert.deepEqual(await st({ accion: "pedido", id: pedidos[1].id, estado: "cancelado" }), { listas: 22, reservadas: 0, disponible: 22 });
-  assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "activo" }), { listas: 26, reservadas: 4, disponible: 22 });
+  assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "entregado" }), { listas: 22, reservadas: 4, apartadas: 0, disponible: 18 });
+  assert.deepEqual(await st({ accion: "pedido", id: pedidos[1].id, estado: "cancelado" }), { listas: 22, reservadas: 0, apartadas: 0, disponible: 22 });
+  assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "activo" }), { listas: 26, reservadas: 4, apartadas: 0, disponible: 22 });
   /* contar a mano corrige lo que hay, sin perder las reservas */
-  assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 15 } }), { listas: 15, reservadas: 4, disponible: 11 });
+  assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 15 } }), { listas: 15, reservadas: 4, apartadas: 0, disponible: 11 });
   assert.equal((await venta()).clasica, 11);
   /* un pedido anotado a mano puede pasar el stock: muestra cuántas faltan */
   assert.equal((await st({ accion: "crear", pedido: pedido({ items: { clasica: 14 } }) })).disponible, -3);
@@ -417,4 +417,39 @@ test("el panel no cancela a ciegas un pedido que se está pagando", async () => 
   const q = await conTarjeta(), id2 = Number((await sql.query("select id from pedidos where clave = $1", [q.clave])).rows[0].id);
   assert.equal((await accion({ accion: "pedido", id: id2, estado: "cancelado" }, cookie)).s, 200);
   assert.equal(q.cobro.status, "EXPIRED");
+});
+
+test("lo apartado sale de la venta y al volver regresa solo lo que sobró", async () => {
+  const cookie = await sesion(), clave = "apartar-prueba-0001";
+  const salir = { accion: "apartar", clave, lugar: "Playa", cantidades: { clasica: 20, oreo: 5 } };
+  assert.equal((await accion(salir)).s, 401);
+  let d = await accion(salir, cookie);
+  await accion(salir, cookie);
+  assert.equal(d.apartados[0].lugar, "Playa");
+  assert.deepEqual(await venta(), { clasica: 480, oreo: 495, "red-velvet": 500, "bon-o-bon": 500 }, "repetir el envío no aparta dos veces");
+  assert.deepEqual(d.stock.clasica, { listas: 500, reservadas: 0, apartadas: 20, disponible: 480 });
+  /* contar a mano con galletas afuera no las pierde */
+  await accion({ accion: "stock", modo: "contar", cantidades: { clasica: 500 } }, cookie);
+  assert.equal((await venta()).clasica, 480);
+  const id = d.apartados[0].id, volver = sobraron => accion({ accion: "volver", id, sobraron }, cookie);
+  assert.match((await volver({ clasica: 3 })).error, /Oreo/);
+  assert.equal((await volver({ clasica: 21, oreo: 0 })).s, 400);
+  d = await volver({ clasica: 3, oreo: 0 });
+  assert.deepEqual(d.stock.clasica, { listas: 483, reservadas: 0, apartadas: 0, disponible: 483 });
+  assert.equal((await venta()).oreo, 495);
+  await volver(null);
+  assert.equal((await venta()).clasica, 480);
+  await volver({ clasica: 20, oreo: 5 });
+  assert.equal((await venta()).clasica, 500);
+});
+
+test("no se puede apartar lo que ya está pedido", async () => {
+  const cookie = await sesion();
+  await accion({ accion: "stock", modo: "contar", cantidades: { clasica: 10 } }, cookie);
+  await enviar();
+  const r = n => accion({ accion: "apartar", clave: `apartar-pedidas-${n}`, lugar: "Outlet", cantidades: { clasica: n } }, cookie);
+  assert.equal((await r(7)).s, 409);
+  assert.equal((await r(6)).s, 200);
+  assert.equal((await enviar()).s, 409);
+  assert.equal((await accion({ accion: "apartar", clave: "apartar-sin-lugar", lugar: " ", cantidades: { oreo: 1 } }, cookie)).s, 400);
 });

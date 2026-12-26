@@ -104,6 +104,8 @@ textarea{min-height:140px;resize:vertical}
 .st.tot h3,.st.tot .n{color:var(--brown)}
 .campos4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 10px}
 .campos4 input{text-align:center}
+@media(max-width:520px){.tabs button{font-size:.95rem}}
+@media(max-width:370px){.tabs{gap:0}.tabs button{font-size:.8rem}}
 @media(max-width:520px){.campos4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 summary{cursor:pointer;font:700 1.12rem/1.2 var(--head)}
 summary+form{margin-top:8px}
@@ -156,6 +158,7 @@ dialog h2{font-size:1.5rem}
       <div class="tabs" role="tablist" aria-label="Secciones">
         <button role="tab" id="t-pedidos" aria-controls="pedidos" aria-selected="true">Pedidos</button>
         <button role="tab" id="t-stock" aria-controls="stock" aria-selected="false">Stock</button>
+        <button role="tab" id="t-apartar" aria-controls="apartar" aria-selected="false">Apartar</button>
         <button role="tab" id="t-cupos" aria-controls="cupos" aria-selected="false">Días</button>
         <button role="tab" id="t-clientes" aria-controls="clientes" aria-selected="false">Clientes</button>
         <button role="tab" id="t-ajustes" aria-controls="ajustes" aria-selected="false">Ajustes</button>
@@ -169,10 +172,18 @@ dialog h2{font-size:1.5rem}
       <div class="tarjeta" id="stFilas"></div>
       <form class="tarjeta" id="stSumar" novalidate><h3>¿Preparaste más?</h3><p class="suave">Escribe cuántas hiciste de cada una y se suman.</p>
         <div class="campos4"></div><div class="acc"><button class="btn">Sumar al stock</button></div></form>
-      <details class="tarjeta"><summary>Corregir el conteo</summary><form id="stContar" novalidate><p class="suave">Cuenta las que tienes de verdad, incluidas las reservadas. Lo que dejes vacío no cambia.</p>
+      <details class="tarjeta"><summary>Corregir el conteo</summary><form id="stContar" novalidate><p class="suave">Cuenta las que tienes de verdad, incluidas las reservadas y las apartadas. Lo que dejes vacío no cambia.</p>
         <div class="campos4"></div><div class="acc"><button class="btn claro">Guardar conteo</button></div></form></details>
       <h2 class="sec">Sabores a la venta</h2><p class="suave">Apaga uno para dejar de venderlo sin tocar el stock.</p>
       <div class="tarjeta" id="stSabores"></div>
+    </section>
+    <section id="apartar" role="tabpanel" aria-labelledby="t-apartar" hidden>
+      <h2 class="sec">Apartar galletas</h2><p class="suave">Para las que llevas a vender a otro lugar. Mientras andas con ellas, la página no las vende.</p>
+      <form class="tarjeta" id="apForm" novalidate>
+        <label for="apLugar" style="margin-top:0">¿A dónde las llevas?</label><input id="apLugar" maxlength="40" autocomplete="off" placeholder="Ej: playa, outlet, universidad" list="apLugares"><datalist id="apLugares"></datalist>
+        <div class="campos4"></div><p class="suave" id="apTotal" style="margin-top:12px"></p>
+        <div class="acc"><button class="btn">Apartar</button></div></form>
+      <div id="apLista"></div>
     </section>
     <section id="cupos" role="tabpanel" aria-labelledby="t-cupos" hidden></section>
     <section id="clientes" role="tabpanel" aria-labelledby="t-clientes" hidden>
@@ -417,14 +428,56 @@ for(const f of ["stSumar","stContar"]){
 }
 function pintarStock(){
   const s=D.stock,tot=k=>TIENDA.PRODUCTS.reduce((a,p)=>a+s[p.id][k],0);
-  const fila=(nombre,x,c="")=>`<div class="st ${c}"><div><h3>${nombre}</h3><p class="suave">${x.listas} ${x.listas===1?"preparada":"preparadas"} · ${x.reservadas} ${x.reservadas===1?"reservada":"reservadas"}</p></div>
+  const fila=(nombre,x,c="")=>`<div class="st ${c}"><div><h3>${nombre}</h3><p class="suave">${x.listas} ${x.listas===1?"preparada":"preparadas"} · ${x.reservadas} ${x.reservadas===1?"reservada":"reservadas"}${x.apartadas?` · ${x.apartadas} ${x.apartadas===1?"apartada":"apartadas"}`:""}</p></div>
     <p class="n${x.disponible<0?" falta":""}">${Math.abs(x.disponible)}<small>${x.disponible<0?"por preparar":x.pausa?"en pausa":"a la venta"}</small></p></div>`;
   $("stFilas").innerHTML=TIENDA.PRODUCTS.map(p=>fila(esc(p.name),{...s[p.id],pausa:D.ajustes.pausados.includes(p.id)})).join("")
-    +fila("Total",{listas:tot("listas"),reservadas:tot("reservadas"),disponible:Object.values(D.venta).reduce((a,b)=>a+b,0)},"tot");
+    +fila("Total",{listas:tot("listas"),reservadas:tot("reservadas"),apartadas:tot("apartadas"),disponible:Object.values(D.venta).reduce((a,b)=>a+b,0)},"tot");
   TIENDA.PRODUCTS.forEach(p=>$("stContar-"+p.id).placeholder=s[p.id].listas);
   $("stSabores").innerHTML=TIENDA.PRODUCTS.map(p=>`<label class="sabor">${esc(p.name)}<input type="checkbox" role="switch" value="${p.id}"${D.ajustes.pausados.includes(p.id)?"":" checked"}></label>`).join("");
 }
 $("stSabores").addEventListener("change",()=>hacer("ajustes",{cambios:{pausados:[...$("stSabores").querySelectorAll("input:not(:checked)")].map(i=>i.value)}},"Sabores guardados."));
+
+/* ---- apartar ---- */
+const cuantas=o=>Object.values(o).reduce((a,b)=>a+b,0);
+const campos=(pre,ps,extra=()=>"")=>ps.map(p=>`<div><label for="${pre}${p.id}">${esc(p.name)}</label><input id="${pre}${p.id}" data-p="${p.id}" type="number" inputmode="numeric" min="0" ${extra(p)}></div>`).join("");
+const leerCampos=f=>Object.fromEntries([...f.querySelectorAll("[data-p]")].filter(i=>i.value!=="").map(i=>[i.dataset.p,Number(i.value)]));
+const fechaCorta=t=>new Intl.DateTimeFormat("es-CL",{weekday:"short",day:"numeric",month:"short",timeZone:"America/Santiago"}).format(new Date(t));
+$("apForm").querySelector(".campos4").innerHTML=campos("ap-",TIENDA.PRODUCTS);
+let claveAp=claveNueva();
+const totalAp=()=>{const n=cuantas(leerCampos($("apForm")));$("apTotal").textContent=n?`Vas a apartar ${gal(n)}.`:"El número gris es cuántas puedes apartar."};
+$("apForm").addEventListener("input",totalAp);
+$("apForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!$("apLugar").value.trim()){avisar("Escribe a dónde las llevas.");$("apLugar").focus();return}
+  if(await hacer("apartar",{clave:claveAp,lugar:$("apLugar").value,cantidades:leerCampos($("apForm"))},"Apartadas. La página ya no las vende.")){claveAp=claveNueva();$("apForm").reset();totalAp()}
+});
+function pintarApartados(){
+  TIENDA.PRODUCTS.forEach(p=>$("ap-"+p.id).placeholder=Math.max(0,D.stock[p.id].disponible));
+  $("apLugares").innerHTML=[...new Set(D.apartados.map(a=>a.lugar))].map(l=>`<option value="${esc(l)}">`).join("");
+  totalAp();
+  const L=$("apLista"),foco=L.contains(document.activeElement)?document.activeElement.id:"",escrito=[...L.querySelectorAll("input")].map(i=>[i.id,i.value]);
+  const de=a=>TIENDA.PRODUCTS.filter(p=>a.items[p.id]),abiertos=D.apartados.filter(a=>!a.sobraron),cerrados=D.apartados.filter(a=>a.sobraron);
+  L.innerHTML=(abiertos.length?`<h2 class="sec">Andas con estas</h2>`:"")+abiertos.map(a=>`<form class="tarjeta" data-ap="${a.id}" novalidate>
+      <h3>${esc(a.lugar)}</h3><p class="suave">${fechaCorta(a.creado)} · llevas ${gal(cuantas(a.items))}</p>
+      <p style="margin-top:8px;font-weight:500">${de(a).map(p=>`${a.items[p.id]} ${esc(p.name)}`).join(" · ")}</p>
+      <p style="margin-top:16px;font-weight:600">Al volver, ¿cuántas sobraron?</p>
+      <div class="campos4">${campos(`ap${a.id}-`,de(a),p=>`max="${a.items[p.id]}"`)}</div>
+      <div class="acc"><button class="btn">Ya volví</button><button type="button" class="liga" data-todas>No vendí ninguna</button></div></form>`).join("")
+    +(cerrados.length?`<h2 class="sec">Salidas anteriores</h2>`:"")+cerrados.map(a=>{const v=cuantas(a.items)-cuantas(a.sobraron);
+      return `<div class="tarjeta"><h3>${esc(a.lugar)}</h3><p class="suave">${fechaCorta(a.creado)} · llevaste ${cuantas(a.items)}, sobraron ${cuantas(a.sobraron)}</p>
+      <p style="margin-top:8px"><b>${v===1?"Vendiste 1":`Vendiste ${v}`}</b>${v?": "+de(a).filter(p=>a.items[p.id]>a.sobraron[p.id]).map(p=>`${a.items[p.id]-a.sobraron[p.id]} ${esc(p.name)}`).join(" · "):""}</p>
+      <button type="button" class="liga" data-corregir="${a.id}">Corregir</button></div>`}).join("");
+  /* La actualización automática no borra lo que estás escribiendo */
+  escrito.forEach(([id,v])=>{if($(id))$(id).value=v});if(foco)$(foco)?.focus();
+}
+$("apLista").addEventListener("submit",e=>{e.preventDefault();
+  hacer("volver",{id:Number(e.target.dataset.ap),sobraron:leerCampos(e.target)},"Listo. Las que sobraron volvieron a la venta.")});
+$("apLista").addEventListener("click",e=>{
+  const f=e.target.closest("[data-todas]")?.form,c=e.target.dataset.corregir;
+  if(f)f.querySelectorAll("input").forEach(i=>i.value=i.max);
+  if(f)f.requestSubmit();
+  if(c)hacer("volver",{id:Number(c),sobraron:null},"Abierta de nuevo. Escribe cuántas sobraron.");
+});
 
 /* ---- ajustes ---- */
 const filaTramo=t=>`<div class="tramo"><input type="number" inputmode="decimal" min="0.1" max="200" step="any" value="${t?.hasta??""}" aria-label="Hasta cuántos kilómetros"><input type="number" inputmode="numeric" min="0" max="50000" step="100" value="${t?.precio??""}" aria-label="Precio del tramo"><button type="button" data-quitar aria-label="Quitar tramo">×</button></div>`;
@@ -463,7 +516,7 @@ $("ajustes").addEventListener("click",async e=>{
   if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
 
 function pintar(){
-  pintarPedidos();pintarStock();pintarClientes();
+  pintarPedidos();pintarStock();pintarApartados();pintarClientes();
   if(!$("cupos").contains(document.activeElement)||ocupado)pintarCupos();
   if(!ajSucio)pintarAjustes();
 }

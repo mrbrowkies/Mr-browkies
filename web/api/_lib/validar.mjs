@@ -97,6 +97,15 @@ export function validarStock(b) {
   return r;
 }
 
+export function validarApartado(b) {
+  const lugar = texto(b?.lugar, 40);
+  if (!lugar) throw new Aviso("Escribe a dónde las llevas.");
+  const items = Object.fromEntries(Object.entries(validarStock(b.cantidades)).filter(([, q]) => q));
+  if (!Object.keys(items).length) throw new Aviso("Escribe al menos una cantidad.");
+  if (typeof b.clave !== "string" || !/^[\w-]{16,64}$/.test(b.clave)) throw new Aviso("Recarga la página e inténtalo de nuevo.");
+  return { clave: b.clave, lugar, items };
+}
+
 export function validarNovedad(b) {
   const asunto = texto(b?.asunto, 90), mensaje = (typeof b?.mensaje === "string" ? b.mensaje : "").trim().slice(0, 3000);
   if (!asunto || !mensaje) throw new Aviso("Escribe el asunto y el mensaje.");

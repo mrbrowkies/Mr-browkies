@@ -16,6 +16,16 @@ const TABLAS = `
   create table if not exists ajustes (clave text primary key, valor jsonb not null);
   create table if not exists dias (fecha date primary key, cupo int not null);
   create table if not exists stock (sabor text primary key, producido int not null);
+  /* Galletas que sacas para vender en otro lugar. "sobraron" es null mientras andas con ellas */
+  create table if not exists apartados (
+    id serial primary key,
+    clave text not null unique,
+    creado timestamptz not null default now(),
+    cerrado timestamptz,
+    lugar text not null,
+    items jsonb not null,
+    sobraron jsonb
+  );
   create table if not exists intentos (tipo text not null, quien text not null, creado timestamptz not null default now());
   create index if not exists intentos_idx on intentos (tipo, quien, creado);
   create table if not exists pedidos (
@@ -104,8 +114,12 @@ async function leerEstado(c, ahora) {
   const pr = await c.query("select sabor, producido from stock");
   const pe = await c.query(`select key as sabor, estado, sum(value::int)::int as n from pedidos, jsonb_each_text(items)
     where estado <> 'cancelado' group by key, estado`);
+  const ap = await c.query(`select key as sabor, coalesce(sum(value::int) filter (where sobraron is null), 0)::int as fuera,
+      coalesce(sum(value::int - coalesce((sobraron->>key)::int, 0)) filter (where sobraron is not null), 0)::int as vendidas
+    from apartados, jsonb_each_text(items) group by key`);
   const suma = e => Object.fromEntries(pe.rows.filter(r => r.estado === e).map(r => [r.sabor, r.n]));
-  const stock = resumirStock(Object.fromEntries(pr.rows.map(r => [r.sabor, r.producido])), suma("activo"), suma("entregado"));
+  const stock = resumirStock(Object.fromEntries(pr.rows.map(r => [r.sabor, r.producido])), suma("activo"), suma("entregado"),
+    Object.fromEntries(ap.rows.map(r => [r.sabor, r.fuera])), Object.fromEntries(ap.rows.map(r => [r.sabor, r.vendidas])));
   const ajustes = { ...AJUSTES, ...Object.fromEntries(aj.rows.map(r => [r.clave, r.valor])) };
   /* `cupos` y `ocupadas` traen todas las fechas que vienen, para el calendario del panel; `dias`, solo los que ve el cliente */
   const cupos = Object.fromEntries(cu.rows.map(r => [r.fecha, r.cupo]));
@@ -182,6 +196,33 @@ export async function cambiarStock(modo, cantidades) {
       await c.query("insert into stock values ($1,$2) on conflict (sabor) do update set producido = stock.producido + excluded.producido", [id, suma]);
     }
   });
+}
+
+/* ---- Apartar: galletas que llevas a vender a otro lugar ---- */
+export async function apartar({ clave, lugar, items }) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    if ((await c.query("select 1 from apartados where clave = $1", [clave])).rowCount) return;
+    const { stock } = await leerEstado(c, new Date());
+    const falta = TIENDA.PRODUCTS.find(p => (items[p.id] ?? 0) > Math.max(0, stock[p.id].disponible));
+    if (falta) throw new Aviso(`De ${falta.name} puedes apartar hasta ${Math.max(0, stock[falta.id].disponible)}: las demás no están o ya tienen dueño.`, 409);
+    await c.query("insert into apartados (clave, lugar, items) values ($1,$2,$3)", [clave, lugar, JSON.stringify(items)]);
+  });
+}
+/* `sobraron` null = volver a abrirlo para corregir */
+export async function cerrarApartado(id, sobraron) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    const a = (await c.query("select items from apartados where id = $1", [id])).rows[0];
+    if (!a) throw new Aviso("No encontramos ese apartado.", 404);
+    const mal = sobraron && TIENDA.PRODUCTS.find(p => a.items[p.id] && !(sobraron[p.id] <= a.items[p.id]));
+    if (mal) throw new Aviso(sobraron[mal.id] === undefined ? `Escribe cuántas sobraron de ${mal.name}. Si no sobró ninguna, pon 0.` : `De ${mal.name} llevaste ${a.items[mal.id]}: no pueden sobrar más.`);
+    const guardar = sobraron && Object.fromEntries(Object.keys(a.items).map(k => [k, sobraron[k]]));
+    await c.query("update apartados set sobraron = $2::jsonb, cerrado = case when $2::jsonb is not null then now() end where id = $1", [id, guardar && JSON.stringify(guardar)]);
+  });
+}
+export async function listarApartados() {
+  return (await (await base()).query("select id, creado, cerrado, lugar, items, sobraron from apartados where cerrado is null or cerrado > now() - interval '60 days' order by creado desc")).rows;
 }
 
 /* cupo null = volver al máximo normal */

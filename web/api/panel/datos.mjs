@@ -1,13 +1,13 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, contarNovedad, crearPedido, estado, guardarAjustes, listarClientes, listarPedidos, ultimaNovedad } from "../_lib/db.mjs";
+import { anotarNovedad, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, contarNovedad, crearPedido, estado, guardarAjustes, listarApartados, listarClientes, listarPedidos, ultimaNovedad } from "../_lib/db.mjs";
 import { esFecha } from "../_lib/fechas.mjs";
 import { exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { hayMapa } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
-import { Aviso, validarAjustes, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
+import { Aviso, validarAjustes, validarApartado, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
 const todo = async () => ({
-  ...(await estado()), pedidos: await listarPedidos(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
+  ...(await estado()), pedidos: await listarPedidos(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
   conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago() },
 });
 
@@ -34,6 +34,11 @@ const ACCIONES = {
   async stock({ modo, cantidades }) {
     if (!["sumar", "contar"].includes(modo)) throw new Aviso("Acción no válida.");
     await cambiarStock(modo, validarStock(cantidades));
+  },
+  async apartar(b) { await apartar(validarApartado(b)); },
+  async volver({ id, sobraron }) {
+    if (!Number.isInteger(id)) throw new Aviso("Cambio no válido.");
+    await cerrarApartado(id, sobraron === null ? null : validarStock(sobraron));
   },
   async borrar_cliente({ correo }) { await borrarCliente(String(correo)); },
   async novedad(b) {

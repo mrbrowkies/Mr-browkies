@@ -21,7 +21,7 @@ export const POST = ruta(async (request, contexto) => {
     throw new Aviso("Para pagar con tarjeta necesitamos calcular tu envío. Revisa la dirección o elige transferencia.", 409);
   if (await excedido("pedido", huella(request), 15, 60))
     throw new Aviso("Recibimos muchos pedidos seguidos desde tu conexión. Escríbenos por Instagram.", 429);
-  await revisarVencidos();
+  despues(contexto, revisarVencidos());
   const { pedido, ajustes, nuevo } = await crearPedido(datos, { verificado: await correoSesion(request) === datos.correo, vence: conTarjeta ? venceReserva() : null });
   if (conTarjeta && !pedido.pagado) {
     if (pedido.estado !== "activo") throw new Aviso("Ese pago ya no está disponible. Confirma de nuevo.", 409);

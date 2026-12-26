@@ -3,6 +3,8 @@ export const hayMapa = () => Boolean(process.env.GOOGLE_MAPS_KEY);
 /* Hace falta también el punto de partida, que se escribe en el panel. Si no, el envío se cobra aparte. */
 export const envioActivo = ajustes => hayMapa() && Boolean(ajustes.partida);
 
+/* La región también se llama Coquimbo: solo cuenta el nombre de la ciudad o de la comuna */
+const DE_COMUNA = ["locality", "administrative_area_level_3"];
 /* Una comuna o un sector completo no sirve para medir: tiene que ser una calle o un lugar */
 const PRECISOS = ["street_address", "premise", "subpremise", "route", "intersection", "establishment"];
 
@@ -20,7 +22,7 @@ async function ubicar(direccion, comuna) {
   const d = await pedir("https://maps.googleapis.com/maps/api/geocode/json?" + q);
   if (d.status === "ZERO_RESULTS") return null;
   if (d.status !== "OK") throw new Error("Geocoding: " + d.status);
-  const x = d.results.find(r => r.types.some(t => PRECISOS.includes(t)) && r.address_components.some(c => c.long_name === comuna));
+  const x = d.results.find(r => r.types.some(t => PRECISOS.includes(t)) && r.address_components.some(c => c.long_name === comuna && c.types.some(t => DE_COMUNA.includes(t))));
   return x ? { latLng: { latitude: x.geometry.location.lat, longitude: x.geometry.location.lng }, nombre: x.formatted_address.replace(/, Chile$/, "") } : null;
 }
 

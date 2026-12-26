@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import TIENDA from "../../datos.js";
 import { partesBaja } from "./firma.mjs";
 import { envioActivo } from "./mapa.mjs";
@@ -39,8 +40,8 @@ export function enviarConfirmacion(p, ajustes) {
     `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, ajustes.respuestas), "pedido-" + p.codigo));
 }
 
-/* Devuelve a cuántas personas se envió; si una tanda falla, se detiene ahí */
-export async function enviarNovedad({ clave, asunto, mensaje }, correos, respuestas) {
+/* Devuelve a cuántas personas se envió; si una tanda falla, se detiene ahí. `alEnviar` anota cada tanda */
+export async function enviarNovedad({ clave, asunto, mensaje }, correos, respuestas, alEnviar) {
   let enviadas = 0;
   for (let i = 0; i < correos.length; i += POR_TANDA) {
     const tanda = await Promise.all(correos.slice(i, i + POR_TANDA).map(async correo => {
@@ -51,8 +52,10 @@ export async function enviarNovedad({ clave, asunto, mensaje }, correos, respues
         headers: { "List-Unsubscribe": `<${baja}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       };
     }));
-    try { await enviar("emails/batch", tanda, `novedad-${clave}-${i}`); }
+    const grupo = correos.slice(i, i + POR_TANDA), marca = createHash("sha256").update(grupo.join()).digest("hex").slice(0, 16);
+    try { await enviar("emails/batch", tanda, `novedad-${clave}-${marca}`); }
     catch (e) { console.error("Novedades:", e.message); break; }
+    await alEnviar(grupo);
     enviadas += tanda.length;
   }
   return enviadas;

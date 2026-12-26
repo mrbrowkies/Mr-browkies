@@ -600,6 +600,7 @@ menu.addEventListener("click",e=>{
   const b=e.target.closest("button[data-id]");if(b)cambiar(b);
 });
 function cambiar(b){
+  if(pagoAbierto())return;
   const id=b.dataset.id;
   if(b.dataset.d>0&&(cart[id]||0)>=tope(id))return;
   cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
@@ -611,6 +612,7 @@ document.getElementById("lines").addEventListener("click",e=>{
   (document.getElementById(b.id)||document.getElementById("tuPedido")).focus({preventScroll:true});
 });
 document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>{
+  if(pagoAbierto())return;
   PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id))cart[p.id]=(cart[p.id]||0)+1});otroPedido();render();
   const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
 }));
@@ -871,7 +873,10 @@ confirmar.addEventListener("click",async()=>{
     }
     if(r.ok){error="";intento={};try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
       for(const k in cart)delete cart[k];mostrarListo(d,true)}
-    else{error=d.error||error;if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
+    else{error=d.error||error;
+      /* el servidor soltó ese pedido: el próximo intento es uno nuevo */
+      if(r.status===409||r.status===502)intento={};
+      if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
   }catch(e){}
   enviando=false;render();toast.textContent=error;
 });
@@ -893,7 +898,21 @@ function mostrarListo(d,enfocar){
   if(enfocar){$("listoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView()}
 }
 /* ---- vuelta desde la página de pago ---- */
-let porPagar=null;
+let porPagar=null,preguntando=false;
+/* Con un pago pendiente el pedido no se cambia: primero hay que terminarlo o soltarlo */
+function pagoAbierto(){
+  if(!porPagar)return false;
+  $("pagandoNota").textContent="Para cambiar tu pedido, primero termina este pago o toca “Volver a mi pedido”.";
+  $("pagandoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView();
+  return true;
+}
+/* Una consulta a la vez: dos toques seguidos no la repiten */
+async function deAUna(fn){
+  if(preguntando||!porPagar)return;
+  const bs=[$("pagandoRevisar"),$("pagandoSoltar")];
+  preguntando=true;bs.forEach(b=>b.disabled=true);
+  try{await fn()}finally{preguntando=false;bs.forEach(b=>b.disabled=false)}
+}
 function verPagando(si){$("pagando").hidden=!si;$("armar").hidden=si;if(si)$("listo").hidden=true}
 function terminarPago(d){
   porPagar=null;intento={};
@@ -903,6 +922,7 @@ function terminarPago(d){
 }
 /* Las galletas vuelven al carrito, porque estaban reservadas para este pago */
 async function volverAlPedido(aviso){
+  if(!porPagar)return;
   for(const k in cart)delete cart[k];Object.assign(cart,porPagar.items);
   const g=porPagar;
   porPagar=null;intento={};try{localStorage.removeItem("mrb-pago")}catch(e){}
@@ -920,7 +940,7 @@ async function preguntarPago(cuerpo){
   if(!r.ok)throw 0;
   return r.json();
 }
-async function revisarPago(){
+const revisarPago=()=>deAUna(async()=>{
   verPagando(true);$("pagandoNota").textContent="Revisando tu pago…";$("pagandoIr").hidden=true;
   $("pagandoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView();
   try{
@@ -930,15 +950,15 @@ async function revisarPago(){
     $("pagandoNota").textContent=(r.rechazado?"La tarjeta fue rechazada. Puedes probar con otra. ":"Todavía no vemos tu pago. ")+"Guardamos tus galletas por unos minutos.";
     if(r.url){$("pagandoIr").href=r.url;$("pagandoIr").hidden=false}
   }catch(e){$("pagandoNota").textContent="No pudimos revisar tu pago. Si ya pagaste, no pagues otra vez: espera un momento y toca “Ya pagué, revisar”."}
-}
+});
 $("pagandoRevisar").addEventListener("click",revisarPago);
-$("pagandoSoltar").addEventListener("click",async()=>{
+$("pagandoSoltar").addEventListener("click",()=>deAUna(async()=>{
   $("pagandoNota").textContent="Un momento…";
   try{
     const r=await preguntarPago({accion:"soltar",clave:porPagar.clave});
     if(r.resultado==="pagado")terminarPago(r.pedido);else await volverAlPedido("");
   }catch(e){$("pagandoNota").textContent="No pudimos cerrar el pago. Revisa tu conexión e inténtalo de nuevo."}
-});
+}));
 function volverDePagar(){
   enviando=false;
   const u=new URL(location),clave=u.searchParams.get("pago");

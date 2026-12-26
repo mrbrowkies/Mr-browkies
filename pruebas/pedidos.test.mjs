@@ -20,28 +20,29 @@ const baja = await import("../web/api/baja.mjs");
 const pago = await import("../web/api/pago.mjs");
 
 /* Google Maps y Resend de mentira: ninguna prueba sale a internet */
-const sumup = { cobros: {}, falla: false };
+const sumup = { cobros: {}, falla: false }, resend = { tope: Infinity };
 const google = { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }, correos = [];
 const buzon = async (n = 1) => { for (let i = 0; i < 100 && correos.length < n; i++) await new Promise(ok => setTimeout(ok, 10)); return correos; };
 globalThis.fetch = async (url, o) => {
   const u = new URL(url), r = x => new Response(JSON.stringify(x));
-  if (u.host === "api.resend.com") { correos.push(...[JSON.parse(o.body)].flat()); return r({}); }
+  if (u.host === "api.resend.com") { if (correos.length >= resend.tope) return new Response("", { status: 429 }); correos.push(...[JSON.parse(o.body)].flat()); return r({}); }
   if (u.host === "api.sumup.com") {
     if (sumup.falla) return new Response("", { status: 500 });
     const id = u.pathname.split("/")[3];
-    if (o.method === "POST") { const b = JSON.parse(o.body), c = { ...b, id: `cobro-${b.checkout_reference}`, status: "PENDING", hosted_checkout_url: "https://checkout.sumup.com/pay/x" }; sumup.cobros[c.id] = c; return r(c); }
+    if (o.method === "GET" && !id) return r(Object.values(sumup.cobros).filter(c => c.checkout_reference === u.searchParams.get("checkout_reference")));
+    if (o.method === "POST") { const b = JSON.parse(o.body); if (sumup.cobros[`cobro-${b.checkout_reference}`]) return new Response("", { status: 409 }); const c = { ...b, id: `cobro-${b.checkout_reference}`, status: "PENDING", hosted_checkout_url: "https://checkout.sumup.com/pay/x" }; sumup.cobros[c.id] = c; return r(c); }
     if (o.method === "DELETE") { if (sumup.cobros[id].status !== "PENDING") return new Response("", { status: 409 }); sumup.cobros[id].status = "EXPIRED"; }
     return r(sumup.cobros[id]);
   }
   if (google.falla) return new Response("", { status: 500 });
-  if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna }], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
+  if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna, types: ["locality", "political"] }, { long_name: "Coquimbo", types: ["administrative_area_level_1", "political"] }], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
   if (u.host === "routes.googleapis.com") return r({ routes: [{ distanceMeters: google.metros }] });
   throw new Error("Salida inesperada: " + u.host);
 };
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; Object.assign(sumup, { cobros: {}, falla: false }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -112,7 +113,7 @@ test("stock: sumar, contar, entregar y cancelar", async () => {
   const c = await sesion(), st = async b => (await accion(b, c)).stock.clasica;
   assert.deepEqual(await st({ accion: "stock", modo: "contar", cantidades: { clasica: 20 } }), { listas: 20, reservadas: 0, apartadas: 0, disponible: 20 });
   await enviar(); await enviar();
-  const { pedidos } = await accion({ accion: "stock", modo: "sumar", cantidades: { clasica: 6 } }, c);
+  const { pedidos } = await accion({ accion: "stock", modo: "sumar", clave: "sumar-prueba-00001", cantidades: { clasica: 6 } }, c);
   assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "entregado" }), { listas: 22, reservadas: 4, apartadas: 0, disponible: 18 });
   assert.deepEqual(await st({ accion: "pedido", id: pedidos[1].id, estado: "cancelado" }), { listas: 22, reservadas: 0, apartadas: 0, disponible: 22 });
   assert.deepEqual(await st({ accion: "pedido", id: pedidos[0].id, estado: "activo" }), { listas: 26, reservadas: 4, apartadas: 0, disponible: 22 });
@@ -327,7 +328,7 @@ test("la entrada de Netlify usa las mismas funciones", async () => {
   assert.equal((await ir("pedidos")).status, 405);
   const mandar = (b, falsa) => ({ method: "POST", headers: { "content-type": "application/json", "x-real-ip": falsa, "x-forwarded-for": falsa }, body: JSON.stringify(b) });
   assert.equal((await ir("pedidos", mandar(pedido(), "9.9.9.9"))).status, 201);
-  assert.equal(tareas.length, 1, "la confirmación sigue después de responder");
+  assert.ok(tareas.length, "la confirmación sigue después de responder");
   await Promise.all(tareas); assert.equal((await buzon())[0].to[0], "ana@example.com");
   const e = []; for (let i = 0; i < 11; i++) e.push((await ir("panel/entrar", mandar({ clave: "mala" }, "9.9.9." + i))).status);
   assert.equal(e.at(-1), 429, "cambiar los encabezados no evita el límite");
@@ -343,6 +344,8 @@ const conTarjeta = async (x = {}) => {
 };
 const volver = async clave => (await pago.GET(new Request("http://x/api/pago?clave=" + clave))).json();
 const aviso = b => pago.POST(req(b));
+/* Las reservas se revisan después de responder: esta visita las pone en marcha */
+const revisar = async () => { await venta(); await new Promise(ok => setTimeout(ok, 150)); };
 
 test("la tarjeta reserva las galletas y el pedido se confirma una sola vez al pagar", async () => {
   const p = await conTarjeta();
@@ -374,6 +377,7 @@ test("si no se paga, las galletas vuelven a la venta", async () => {
   await conTarjeta();
   assert.equal((await venta()).clasica, 496);
   await sql.query("update pedidos set vence = now() - interval '1 minute' where vence is not null");
+  await revisar();
   assert.equal((await venta()).clasica, 500);
 });
 
@@ -384,6 +388,7 @@ test("una tarjeta rechazada permite reintentar y un pago nunca se pierde", async
   /* pagó y cerró antes de volver: se confirma al vencer la reserva */
   p.cobro.status = "PAID";
   await sql.query("update pedidos set vence = now() - interval '1 minute'");
+  await revisar();
   assert.equal((await venta()).clasica, 496);
   assert.equal((await sql.query("select pagado, estado from pedidos")).rows[0].pagado, true);
   /* toca "volver" justo después de pagar */
@@ -401,6 +406,7 @@ test("si SumUp falla no quedan galletas tomadas, y sin envío calculado no se co
   const p = await conTarjeta();
   sumup.falla = true;
   await sql.query("update pedidos set vence = now() - interval '1 minute' where cobro is not null");
+  await revisar();
   assert.equal((await venta()).clasica, 496, "si no se puede consultar, la reserva sigue");
   sumup.falla = false;
   p.cobro.status = "PAID"; p.cobro.amount = 100;
@@ -452,4 +458,92 @@ test("no se puede apartar lo que ya está pedido", async () => {
   assert.equal((await r(6)).s, 200);
   assert.equal((await enviar()).s, 409);
   assert.equal((await accion({ accion: "apartar", clave: "apartar-sin-lugar", lugar: " ", cantidades: { oreo: 1 } }, cookie)).s, 400);
+});
+
+const idDe = async clave => Number((await sql.query("select id from pedidos where clave = $1", [clave])).rows[0].id);
+
+test("dos intentos del mismo pago abren un solo cobro", async () => {
+  const c = await (await envio(req({ direccion: "Calle 1", comuna: "La Serena" }))).json();
+  const p = pedido({ pago: "Tarjeta", total: 12800 + c.precio, cotizacion: c.cotizacion });
+  const rs = await Promise.all([pedir(req(p)), pedir(req(p)), pedir(req(p))]);
+  assert.deepEqual(rs.map(r => r.status), [201, 201, 201]);
+  assert.equal(Object.keys(sumup.cobros).length, 1);
+  assert.equal((await sql.query("select estado from pedidos")).rows[0].estado, "activo");
+  /* si SumUp no responde al volver a abrirlo, el pedido sigue reservado */
+  sumup.falla = true;
+  assert.equal((await pedir(req(p))).status, 503);
+  assert.equal((await sql.query("select estado from pedidos")).rows[0].estado, "activo");
+});
+
+test("un pago que entra después de soltar el pedido se recupera sin aviso de SumUp", async () => {
+  const p = await conTarjeta();
+  await sql.query("update pedidos set estado = 'cancelado', vence = null, revisar = now() - interval '1 minute'");
+  await revisar();
+  assert.equal((await sql.query("select estado from pedidos")).rows[0].estado, "cancelado");
+  p.cobro.status = "PAID";
+  await revisar();
+  assert.equal((await sql.query("select pagado from pedidos")).rows[0].pagado, false, "no se pregunta en cada visita");
+  await sql.query("update pedidos set revisar = now() - interval '1 minute'");
+  await revisar();
+  assert.deepEqual((await sql.query("select pagado, estado from pedidos")).rows[0], { pagado: true, estado: "activo" });
+});
+
+test("el envío no cambia mientras se paga, y si se suma después queda por cobrar", async () => {
+  const cookie = await sesion(), p = await conTarjeta(), id = await idDe(p.clave);
+  assert.equal((await accion({ accion: "pedido", id, envio: 9000 }, cookie)).s, 409);
+  p.cobro.status = "PAID";
+  assert.equal((await volver(p.clave)).resultado, "pagado");
+  await enviar({ clave: "pedido-sin-envio-01" });
+  const id2 = await idDe("pedido-sin-envio-01"), ver = async b => { const x = (await accion({ accion: "pedido", id: id2, ...b }, cookie)).pedidos.find(q => q.id === id2); return [x.pagado, x.recibido, x.total]; };
+  assert.deepEqual(await ver({ pagado: true }), [true, 12800, 12800]);
+  assert.deepEqual(await ver({ envio: 3000 }), [true, 12800, 15800]);
+  assert.deepEqual(await ver({ pagado: true }), [true, 15800, 15800]);
+  assert.deepEqual(await ver({ pagado: false }), [false, null, 15800]);
+});
+
+test("una visita no espera a SumUp aunque esté lento", async () => {
+  await conTarjeta();
+  await sql.query("update pedidos set vence = now() - interval '1 minute'");
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { await new Promise(ok => setTimeout(ok, 1500)); return real(u, o); };
+  const antes = Date.now();
+  await venta();
+  globalThis.fetch = real;
+  assert.ok(Date.now() - antes < 1000);
+  await new Promise(ok => setTimeout(ok, 1700));
+});
+
+test("una dirección de otra ciudad no pasa como Coquimbo por el nombre de la región", async () => {
+  assert.equal((await cotizar({ comuna: "Coquimbo" })).estado, "no_ubicada");
+  google.comuna = "Coquimbo";
+  assert.equal((await cotizar({ comuna: "Coquimbo" })).estado, "ok");
+});
+
+test("reintentar una suma de stock no la repite, y el máximo vacío no se guarda", async () => {
+  const cookie = await sesion(), b = { accion: "stock", modo: "sumar", clave: "sumar-repetida-001", cantidades: { clasica: 40 } };
+  await accion(b, cookie);
+  assert.equal((await accion(b, cookie)).stock.clasica.listas, 540);
+  assert.equal((await accion({ ...b, clave: undefined }, cookie)).s, 400);
+  assert.equal((await accion({ accion: "ajustes", cambios: { cupo_dia: null } }, cookie)).s, 400);
+});
+
+test("una novedad a medias sigue con los que faltan y no se repite", async () => {
+  await sql.query("insert into clientes (correo, nombre, contacto, comuna, direccion, promos) select 'c' || lpad(i::text, 3, '0') || '@example.com', 'C', '', 'Coquimbo', '', true from generate_series(1, 150) i");
+  const cookie = await sesion(), b = { accion: "novedad", asunto: "Hola", mensaje: "Hola", clave: "novedad-a-medias-1" };
+  resend.tope = 100;
+  assert.equal((await accion(b, cookie)).s, 502);
+  resend.tope = Infinity;
+  assert.equal((await accion({ ...b, mensaje: "Otro" }, cookie)).s, 409);
+  await db.quitarPromos("c150@example.com");
+  const r = await accion(b, cookie);
+  assert.equal(r.s, 200); assert.equal(r.novedad.enviadas, 149); assert.equal(r.novedad.faltan, 0);
+  assert.equal(new Set(correos.map(c => c.to[0])).size, 149); assert.equal(correos.length, 149);
+  assert.equal((await accion(b, cookie)).s, 409);
+});
+
+test("un pedido sin verificar no vuelve a suscribir a quien se dio de baja", async () => {
+  await enviar({ promos: true });
+  await db.quitarPromos("ana@example.com");
+  await enviar({ promos: true });
+  assert.equal((await db.leerCliente("ana@example.com")).promos, false);
 });

@@ -194,6 +194,7 @@ dialog h2{font-size:1.5rem}
         <p class="suave" style="margin-top:6px">Cada correo lleva tu logo y un enlace para dejar de recibirlos.</p>
         <div class="acc"><button class="btn" id="novBoton">Enviar</button></div>
       </form>
+      <div class="tarjeta" id="novFaltan" hidden><p></p><div class="acc"><button type="button" class="btn claro"></button></div></div>
       <h2 class="sec">Tus clientes</h2>
       <label for="cliBuscar" style="margin-top:8px">Buscar por nombre, correo o dirección</label><input id="cliBuscar" type="search" autocomplete="off">
       <div id="cliLista"></div>
@@ -280,9 +281,10 @@ function contacto(p){
   return `<a class="btn claro" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(p.contacto.slice(1))}">Instagram</a>`;
 }
 function tarjeta(p){
+  const debe=p.pagado&&p.recibido!==null?Math.max(0,p.total-p.recibido):0;
   const pagando=p.estado==="activo"&&p.vence&&!p.pagado;
   const est=pagando?'<span class="estado">Pagando con tarjeta</span>':p.estado!=="activo"?`<span class="estado ok">${p.estado==="cancelado"?"Cancelado":"Entregado"+(p.pagado?"":" · sin pagar")}</span>`
-    :p.pagado?`<span class="estado ok">Pagado${p.pago==="Tarjeta"?" con tarjeta":""}</span>`:`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":"Falta transferencia"}</span>`;
+    :debe?'<span class="estado">Falta el envío</span>':p.pagado?`<span class="estado ok">Pagado${p.pago==="Tarjeta"?" con tarjeta":""}</span>`:`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":"Falta transferencia"}</span>`;
   const items=TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ");
   const b=(t,x,c="liga")=>`<button type="button" class="${c}" data-id="${p.id}" data-c='${JSON.stringify(x)}'>${t}</button>`;
   const mapa=p.direccion?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Ver mapa</a>`:"";
@@ -292,10 +294,11 @@ function tarjeta(p){
     <p class="items">${items}</p>
     <p class="suave">${p.envio===null?(envioActivo()?"Falta el valor del envío":"Envío por pagar al recibir"):`Envío incluido: ${clp(p.envio)}`}</p>
     <p class="datos">${esc([p.direccion,p.comuna].filter(Boolean).join(", "))}${mapa}${p.contacto?"<br>"+esc(p.contacto):""}</p>
-    ${p.estado==="activo"&&p.envio===null&&envioActivo()?`<form class="poner" data-envio="${p.id}" novalidate><label>Valor del envío ($)<input type="number" inputmode="numeric" min="0" max="50000" step="100"></label><button class="btn claro">Sumar</button></form>`:""}
+    ${debe&&p.estado!=="cancelado"?`<p class="error">Ya recibiste ${clp(p.recibido)}. Falta que te paguen ${clp(debe)} del envío.</p>`:""}
+    ${p.estado==="activo"&&!pagando&&p.envio===null&&envioActivo()?`<form class="poner" data-envio="${p.id}" novalidate><label>Valor del envío ($)<input type="number" inputmode="numeric" min="0" max="50000" step="100"></label><button class="btn claro">Sumar</button></form>`:""}
     ${p.estado==="cancelado"&&p.pagado&&p.pago==="Tarjeta"?'<p class="error">Devuelve la plata desde SumUp: cancelar aquí no la devuelve.</p>':""}
     <div class="acc">${pagando?b("Cancelar",{estado:"cancelado"}):p.estado==="activo"
-      ?(p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
+      ?(debe?b(`Recibí los ${clp(debe)}`,{pagado:true},"btn"):p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
         +contacto(p)+(p.pagado&&p.pago!=="Tarjeta"?b("Quitar pago",{pagado:false}):"")+b("Cancelar",{estado:"cancelado"})
       :b(p.estado==="cancelado"?"Reactivar":"Volver a pendiente",{estado:"activo"})}</div>
   </article>`;
@@ -337,6 +340,9 @@ function pintarClientes(){
   $("novResumen").textContent=(n?`${n===1?"Acepta recibirlas 1 persona":`Aceptan recibirlas ${n} personas`} de ${D.clientes.length}. A los demás no les llega.`:"Todavía nadie acepta recibirlas. La casilla aparece al hacer un pedido.")
     +(D.conexiones.correo?"":" Falta conectar el correo.")+(u?` Última: “${u.asunto}”, a ${u.enviadas} ${u.enviadas===1?"persona":"personas"}.`:"");
   b.disabled=!n||!D.conexiones.correo;
+  const f=$("novFaltan"),bf=f.querySelector("button");
+  f.hidden=!u?.faltan;
+  if(u?.faltan){f.querySelector("p").textContent=`“${u.asunto}” quedó a medias: ${u.faltan===1?"le falta a 1 persona":`les falta a ${u.faltan} personas`}. A los demás no se les repite.`;bf.disabled=!D.conexiones.correo;if(!bf.dataset.seguro)bf.textContent="Enviar a los que faltan"}
   if(!b.dataset.seguro)b.textContent=n?`Enviar a ${n} ${n===1?"persona":"personas"}`:"Enviar";
   const limpio=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=limpio($("cliBuscar").value.trim());
   const ver=D.clientes.filter(c=>limpio([c.nombre,c.correo,c.contacto,c.direccion,c.comuna].join(" ")).includes(q));
@@ -365,6 +371,12 @@ $("novForm").addEventListener("submit",async e=>{
   if(!asunto||!mensaje){avisar("Escribe el asunto y el mensaje.");$(asunto?"novMensaje":"novAsunto").focus();return}
   if(!seguro($("novBoton"),"¿Seguro? Toca otra vez para enviar",pintarClientes))return;
   if(await hacer("novedad",{asunto,mensaje,clave:claveNov},"Novedad enviada.")){$("novForm").reset();claveNov=claveNueva()}
+});
+
+$("novFaltan").querySelector("button").addEventListener("click",e=>{
+  if(!seguro(e.target,"¿Seguro? Toca otra vez para enviar",pintarClientes))return;
+  const {clave,asunto,mensaje}=D.novedad;
+  hacer("novedad",{asunto,mensaje,clave},"Listo, ya le llegó a todos.");
 });
 
 /* ---- calendario ---- */
@@ -418,12 +430,14 @@ $("cupos").addEventListener("click",e=>{
 });
 
 /* ---- stock ---- */
+/* Misma clave al reintentar la misma suma: así no se cuenta dos veces */
+let claveSt=claveNueva();
 for(const f of ["stSumar","stContar"]){
   $(f).querySelector(".campos4").innerHTML=TIENDA.PRODUCTS.map(p=>`<div><label for="${f}-${p.id}">${esc(p.name)}</label><input id="${f}-${p.id}" data-s="${p.id}" type="number" inputmode="numeric" min="0" max="5000"${f==="stSumar"?' placeholder="0"':""}></div>`).join("");
   $(f).addEventListener("submit",async e=>{
     e.preventDefault();
     const cantidades=Object.fromEntries([...$(f).querySelectorAll("input")].filter(i=>i.value!=="").map(i=>[i.dataset.s,Number(i.value)]));
-    if(await hacer("stock",{modo:f==="stSumar"?"sumar":"contar",cantidades},"Stock actualizado. La página ya lo muestra."))$(f).reset();
+    if(await hacer("stock",{modo:f==="stSumar"?"sumar":"contar",cantidades,clave:claveSt},"Stock actualizado. La página ya lo muestra.")){$(f).reset();claveSt=claveNueva()}
   });
 }
 function pintarStock(){
@@ -505,7 +519,7 @@ function pintarAjustes(){
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
-  hacer("ajustes",{cambios:{cupo_dia:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value)),transferencia:$("aBanco").value,respuestas:$("aRespuestas").value,partida:$("aPartida").value,
+  hacer("ajustes",{cambios:{cupo_dia:$("aCupo").value===""?null:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value)),transferencia:$("aBanco").value,respuestas:$("aRespuestas").value,partida:$("aPartida").value,
     tramos:[...document.querySelectorAll("#aTramos .tramo")].map(f=>[...f.querySelectorAll("input")].map(i=>i.value)).filter(([k,p])=>k||p).map(([k,p])=>({hasta:Number(k),precio:p===""?null:Number(p)}))}},"Ajustes guardados.").then(ok=>{if(!ok)ajSucio=true})});
 let ajSucio=false;
 $("ajustes").addEventListener("input",()=>ajSucio=true);

@@ -97,6 +97,12 @@ export function validarStock(b) {
   return r;
 }
 
+/* Marca al azar de cada envío, para que un reintento no se repita */
+export function validarClave(v) {
+  if (typeof v !== "string" || !/^[\w-]{16,64}$/.test(v)) throw new Aviso("Recarga el panel e inténtalo de nuevo.");
+  return v;
+}
+
 export function validarApartado(b) {
   const lugar = texto(b?.lugar, 40);
   if (!lugar) throw new Aviso("Escribe a dónde las llevas.");

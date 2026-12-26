@@ -1,6 +1,6 @@
 import { avisarPedido } from "./avisar.mjs";
 import { enviarConfirmacion } from "./correo.mjs";
-import { cobrosVencidos, estado, guardarCobro, marcarCobrado, soltarReserva } from "./db.mjs";
+import { cobrosPorRevisar, dejarDeRevisar, estado, guardarCobro, marcarCobrado, soltarReserva, soltarSinCobro } from "./db.mjs";
 import { Aviso } from "./validar.mjs";
 
 /* Pago con tarjeta en la página de SumUp. Necesita SUMUP_API_KEY (la privada) y SUMUP_COMERCIO (el código de la cuenta).
@@ -16,38 +16,54 @@ async function sumup(metodo, ruta, cuerpo) {
     method: metodo, headers: { authorization: "Bearer " + process.env.SUMUP_API_KEY, ...(cuerpo && { "content-type": "application/json" }) },
     body: cuerpo && JSON.stringify(cuerpo), signal: AbortSignal.timeout(8000),
   });
-  if (!r.ok) throw new Error(`SumUp respondió ${r.status} (${metodo})`);
+  if (!r.ok) throw Object.assign(new Error(`SumUp respondió ${r.status} (${metodo})`), { estado: r.status });
   return r.json().catch(() => ({}));
 }
 const consultar = cobro => sumup("GET", "/" + encodeURIComponent(cobro));
 
-/* Abre el cobro y devuelve la dirección donde se paga. Si falla, libera las galletas. */
-export async function abrirPago(p, origen) {
+/* Crea el cobro. Si otro intento del mismo pedido ya lo creó, usa ese */
+async function crearCobro(p, origen) {
   try {
-    if (p.cobro) {
-      const url = (await consultar(p.cobro)).hosted_checkout_url;
-      if (!url) throw new Error("El cobro ya no se puede pagar");
-      return url;
-    }
-    const c = await sumup("POST", "", {
+    return await sumup("POST", "", {
       checkout_reference: p.codigo, amount: p.total, currency: "CLP", merchant_code: process.env.SUMUP_COMERCIO,
       description: `Pedido ${p.codigo} · ${p.galletas} galletas`, valid_until: new Date(Date.now() + PARA_PAGAR * 6e4).toISOString(),
       return_url: `${origen}/api/pago`, redirect_url: `${origen}/?pago=${p.clave}`, hosted_checkout: { enabled: true },
     });
+  } catch (e) {
+    if (e.estado !== 409) throw e;
+    const previo = (await sumup("GET", "?checkout_reference=" + encodeURIComponent(p.codigo))).find(c => c.checkout_reference === p.codigo && c.status === "PENDING");
+    if (!previo) throw e;
+    return consultar(previo.id);
+  }
+}
+
+/* Abre el cobro y devuelve la dirección donde se paga. Si falla, libera las galletas.
+   502: el pedido se soltó y hay que empezar otro. 503: sigue reservado y se puede reintentar igual. */
+export async function abrirPago(p, origen) {
+  const aviso = estado => new Aviso("No pudimos abrir el pago con tarjeta. Inténtalo de nuevo o elige transferencia.", estado);
+  if (p.cobro) {
+    let c;
+    try { c = await consultar(p.cobro); }
+    catch (e) { console.error("Pago con tarjeta:", e.message); throw aviso(503); }
+    if (c.hosted_checkout_url) return c.hosted_checkout_url;
+    throw aviso(502);
+  }
+  try {
+    const c = await crearCobro(p, origen);
     if (!c.id || !c.hosted_checkout_url) throw new Error("SumUp no entregó la página de pago");
-    await guardarCobro(p.id, c.id);
+    if (!await guardarCobro(p.id, c.id, p.total)) throw new Error("El pedido se soltó antes de abrir el cobro");
     return c.hosted_checkout_url;
   } catch (e) {
     console.error("Pago con tarjeta:", e.message);
-    if (!p.cobro) await soltarReserva(p.id);
-    throw new Aviso("No pudimos abrir el pago con tarjeta. Inténtalo de nuevo o elige transferencia.", 502);
+    await soltarSinCobro(p.id);
+    throw aviso(502);
   }
 }
 
 /* Le pregunta a SumUp: nunca basta con lo que diga el navegador ni el aviso que llega. Los correos salen una sola vez. */
 async function confirmarSiPago(p, c) {
   if (c.status !== "PAID") return false;
-  if (c.amount !== p.total || c.currency !== "CLP") throw new Error(`El cobro de ${p.codigo} no coincide con su total`);
+  if (c.amount !== (p.monto_cobro ?? p.total) || c.currency !== "CLP") throw new Error(`El cobro de ${p.codigo} no coincide con su total`);
   const nuevo = await marcarCobrado(p.id);
   if (nuevo) await Promise.all([avisarPedido(nuevo), enviarConfirmacion(nuevo, (await estado()).ajustes)]);
   return true;
@@ -77,11 +93,17 @@ export async function anularPago(p) {
 }
 
 /* Quien cierra la página sin pagar libera sus galletas; quien pagó y cerró antes de volver queda confirmado.
-   Si SumUp no responde, la reserva sigue hasta la próxima revisión. */
+   También mira lo soltado hace poco, por si se pagó igual. Va siempre con `despues`: si SumUp está lento, nadie lo espera. */
 export async function revisarVencidos() {
   if (!hayPago()) return;
-  await Promise.all((await cobrosVencidos()).map(async p => {
-    try { if (!p.cobro || !await confirmarSiPago(p, await consultar(p.cobro))) await soltarReserva(p.id); }
-    catch (e) { console.error("Reserva vencida:", e.message); }
-  }));
+  try {
+    await Promise.all((await cobrosPorRevisar()).map(async p => {
+      try {
+        const c = p.cobro && await consultar(p.cobro);
+        if (c && await confirmarSiPago(p, c)) return;
+        if (p.estado === "activo") await soltarReserva(p.id);
+        else if (c.status === "EXPIRED") await dejarDeRevisar(p.id);
+      } catch (e) { console.error("Reserva por revisar:", e.message); }
+    }));
+  } catch (e) { console.error("Reservas por revisar:", e.message); }
 }

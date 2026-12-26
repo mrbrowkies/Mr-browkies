@@ -26,6 +26,8 @@ const TABLAS = `
     items jsonb not null,
     sobraron jsonb
   );
+  /* Cada suma de stock se anota una vez: reintentarla no la repite */
+  create table if not exists stock_sumas (clave text primary key, creado timestamptz not null default now());
   create table if not exists intentos (tipo text not null, quien text not null, creado timestamptz not null default now());
   create index if not exists intentos_idx on intentos (tipo, quien, creado);
   create table if not exists pedidos (
@@ -53,6 +55,11 @@ const TABLAS = `
   /* Pago con tarjeta: el cobro en SumUp y hasta cuándo se reservan las galletas mientras se paga */
   alter table pedidos add column if not exists cobro text;
   alter table pedidos add column if not exists vence timestamptz;
+  /* "monto_cobro": lo que se cobra en SumUp. "recibido": cuánto se había pagado al marcarlo pagado; si después sube el total, falta la diferencia.
+     "revisar": desde cuándo se puede volver a preguntar a SumUp por un cobro sin resolver */
+  alter table pedidos add column if not exists monto_cobro int;
+  alter table pedidos add column if not exists recibido int;
+  alter table pedidos add column if not exists revisar timestamptz;
   create index if not exists pedidos_cobro_idx on pedidos (cobro);
   create index if not exists pedidos_fecha_idx on pedidos (fecha);
   create index if not exists pedidos_correo_idx on pedidos (correo);
@@ -68,6 +75,8 @@ const TABLAS = `
   );
   create table if not exists codigos (correo text primary key, huella text not null, vence timestamptz not null, intentos int not null default 0);
   create table if not exists novedades (clave text primary key, creado timestamptz not null default now(), asunto text not null, mensaje text not null, enviadas int not null default 0);
+  /* A quiénes les falta, para seguir desde ahí si el envío se corta */
+  alter table novedades add column if not exists faltan jsonb not null default '[]';
   create table if not exists secretos (clave text primary key, valor text not null);`;
 
 let pool, listo, secreto;
@@ -156,16 +165,19 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, envio, total, correo, pagado, estado, vence
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence
      from pedidos where fecha >= $1 order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
 
+/* El envío no se cambia mientras alguien está pagando con tarjeta: el cobro ya tiene su monto */
 export async function cambiarPedido(id, { pagado, estado, envio }) {
   const r = await (await base()).query(
     `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio),
        vence = case when $2::boolean is null and $3::text is null then vence end,
-       total = subtotal - descuento + coalesce($4, envio, 0) where id = $1`, [id, pagado ?? null, estado ?? null, envio ?? null]);
+       recibido = case when $2 then subtotal - descuento + coalesce($4, envio, 0) when not $2 then null
+         else coalesce(recibido, case when pagado then total end) end,
+       total = subtotal - descuento + coalesce($4, envio, 0) where id = $1 and ($4::int is null or vence is null)`, [id, pagado ?? null, estado ?? null, envio ?? null]);
   return r.rowCount > 0;
 }
 
@@ -174,22 +186,39 @@ export async function buscarPedido(por, valor) {
   const campo = { id: "id", clave: "clave", cobro: "cobro" }[por];
   return (await (await base()).query(`select *, fecha::text as fecha from pedidos where ${campo} = $1`, [valor])).rows[0] ?? null;
 }
-export async function guardarCobro(id, cobro) { await (await base()).query("update pedidos set cobro = $2 where id = $1", [id, cobro]); }
+/* false si el pedido ya se soltó: ese cobro no se le muestra a nadie */
+export async function guardarCobro(id, cobro, monto) {
+  return (await (await base()).query("update pedidos set cobro = $2, monto_cobro = $3 where id = $1 and estado = 'activo' and vence is not null", [id, cobro, monto])).rowCount > 0;
+}
 /* Devuelve el pedido solo la primera vez. Si ya se había cancelado, vuelve: la plata está pagada. */
 export async function marcarCobrado(id) {
-  return (await (await base()).query("update pedidos set pagado = true, vence = null, estado = case when estado = 'cancelado' then 'activo' else estado end where id = $1 and not pagado returning *, fecha::text as fecha", [id])).rows[0] ?? null;
+  return (await (await base()).query("update pedidos set pagado = true, recibido = coalesce(monto_cobro, total), vence = null, estado = case when estado = 'cancelado' then 'activo' else estado end where id = $1 and not pagado returning *, fecha::text as fecha", [id])).rows[0] ?? null;
 }
+/* Lo soltado se sigue revisando un día, por si el pago entró justo después */
 export async function soltarReserva(id) {
-  await (await base()).query("update pedidos set estado = 'cancelado', vence = null where id = $1 and vence is not null and not pagado", [id]);
+  await (await base()).query("update pedidos set estado = 'cancelado', vence = null, revisar = now() + interval '2 minutes' where id = $1 and vence is not null and not pagado", [id]);
 }
-export async function cobrosVencidos() {
-  return (await (await base()).query("select *, fecha::text as fecha from pedidos where vence < now() and estado = 'activo' and not pagado order by vence limit 10")).rows;
+/* Cuando no se pudo abrir el cobro. Si otro intento del mismo pedido sí lo abrió, no lo toca */
+export async function soltarSinCobro(id) {
+  await (await base()).query("update pedidos set estado = 'cancelado', vence = null where id = $1 and vence is not null and cobro is null and not pagado", [id]);
+}
+export async function dejarDeRevisar(id) { await (await base()).query("update pedidos set revisar = null where id = $1", [id]); }
+/* Toma los que toca revisar y los aparta un rato, para no preguntar por lo mismo en cada visita */
+export async function cobrosPorRevisar() {
+  return (await (await base()).query(
+    `update pedidos set revisar = now() + case when estado = 'activo' then interval '1 minute' else interval '10 minutes' end
+     where id in (select id from pedidos where not pagado and (
+         (estado = 'activo' and vence < now() and (revisar is null or revisar < now()))
+         or (estado = 'cancelado' and cobro is not null and revisar < now() and creado > now() - interval '1 day'))
+       order by estado, vence limit 10 for update skip locked)
+     returning *, fecha::text as fecha`)).rows;
 }
 
 /* "sumar": lo que acabas de preparar. "contar": lo que hay realmente, contado a mano. */
-export async function cambiarStock(modo, cantidades) {
+export async function cambiarStock(modo, cantidades, clave) {
   await transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
+    if (clave && !(await c.query("insert into stock_sumas (clave) values ($1) on conflict do nothing", [clave])).rowCount) return;
     const { stock } = await leerEstado(c, new Date());
     for (const [id, q] of Object.entries(cantidades)) {
       const suma = modo === "sumar" ? q : q - stock[id].listas;
@@ -250,7 +279,7 @@ export async function excedido(tipo, quien, maximo, minutos) {
 /* ---- Clientes ---- */
 
 /* `verificado`: entró con el código de su correo. Si no, cualquiera pudo escribir ese correo:
-   se crea la ficha, pero no se cambian los datos de una que ya existe. */
+   se crea la ficha, pero no se cambian los datos ni las novedades de una que ya existe. */
 async function guardarCliente(c, p, verificado) {
   await c.query(
     `insert into clientes (correo, nombre, contacto, comuna, direccion, promos, promos_desde)
@@ -260,8 +289,8 @@ async function guardarCliente(c, p, verificado) {
        contacto = case when $7 then excluded.contacto else clientes.contacto end,
        comuna = case when $7 then excluded.comuna else clientes.comuna end,
        direccion = case when $7 then excluded.direccion else clientes.direccion end,
-       promos = excluded.promos or (clientes.promos and not $7),
-       promos_desde = case when excluded.promos and not clientes.promos then now() else clientes.promos_desde end`,
+       promos = case when $7 then excluded.promos else clientes.promos end,
+       promos_desde = case when $7 and excluded.promos and not clientes.promos then now() else clientes.promos_desde end`,
     [p.correo, p.nombre, p.contacto, p.comuna, p.direccion, p.promos, verificado]);
 }
 
@@ -290,6 +319,7 @@ export async function borrarCliente(correo) {
       throw new Aviso("Tiene un pedido pendiente. Entrégalo o cancélalo antes de borrar sus datos.", 409);
     await c.query("delete from codigos where correo = $1", [correo]);
     if (!(await c.query("delete from clientes where correo = $1", [correo])).rowCount) throw new Aviso("Ese cliente no existe.", 404);
+    await c.query("update novedades set faltan = faltan - $1::text", [correo]);
     await c.query("update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', correo = '' where correo = $1", [correo]);
   });
 }
@@ -313,15 +343,27 @@ export async function usarCodigo(correo, huella) {
 }
 
 /* ---- Novedades ---- */
+/* Devuelve a quiénes enviar. Si ese mensaje quedó a medias, solo a los que faltan y todavía aceptan recibirlas */
 export async function anotarNovedad({ clave, asunto, mensaje }) {
   const b = await base();
-  const r = await b.query("insert into novedades (clave, asunto, mensaje) values ($1,$2,$3) on conflict do nothing", [clave, asunto, mensaje]);
-  if (!r.rowCount) throw new Aviso("Ese mensaje ya se envió.", 409);
-  return (await b.query("select correo from clientes where promos order by correo")).rows.map(x => x.correo);
+  const r = await b.query(`insert into novedades (clave, asunto, mensaje, faltan)
+    values ($1,$2,$3,(select coalesce(jsonb_agg(correo order by correo), '[]') from clientes where promos)) on conflict do nothing returning faltan`, [clave, asunto, mensaje]);
+  if (r.rowCount) return r.rows[0].faltan;
+  const n = (await b.query("select asunto, mensaje, faltan from novedades where clave = $1", [clave])).rows[0];
+  if (!n?.faltan.length) throw new Aviso("Ese mensaje ya se envió.", 409);
+  if (n.asunto !== asunto || n.mensaje !== mensaje) throw new Aviso("Ese mensaje ya se envió a una parte. Usa “Enviar a los que faltan”, o recarga el panel para enviar uno distinto.", 409);
+  const correos = (await b.query("select correo from clientes where promos and $1::jsonb ? correo order by correo", [JSON.stringify(n.faltan)])).rows.map(x => x.correo);
+  /* Quien se dio de baja entremedio ya no cuenta como pendiente */
+  await b.query("update novedades set faltan = $2 where clave = $1", [clave, JSON.stringify(correos)]);
+  if (!correos.length) throw new Aviso("Ya no queda nadie pendiente de recibirla.", 409);
+  return correos;
 }
-export async function contarNovedad(clave, enviadas) {
-  await (await base()).query(enviadas ? "update novedades set enviadas = $2 where clave = $1" : "delete from novedades where clave = $1 and $2 = 0", [clave, enviadas]);
+/* Se llama después de cada tanda, para que lo enviado quede anotado aunque lo demás falle */
+export async function anotarTanda(clave, correos) {
+  await (await base()).query("update novedades set enviadas = enviadas + (select count(*) from jsonb_array_elements_text(faltan) f where f = any($2::text[])), faltan = faltan - $2::text[] where clave = $1", [clave, correos]);
 }
+/* Si no le llegó a nadie, se puede corregir y volver a enviar */
+export async function soltarNovedad(clave) { await (await base()).query("delete from novedades where clave = $1 and enviadas = 0", [clave]); }
 export async function ultimaNovedad() {
-  return (await (await base()).query("select asunto, creado, enviadas from novedades order by creado desc limit 1")).rows[0] ?? null;
+  return (await (await base()).query("select clave, asunto, mensaje, creado, enviadas, jsonb_array_length(faltan) as faltan from novedades order by creado desc limit 1")).rows[0] ?? null;
 }

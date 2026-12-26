@@ -22,7 +22,7 @@ async function enviar(ruta, cuerpo, unico) {
 /* `respuestas` es el correo del panel donde llega lo que contesta el cliente */
 const armar = (para, subject, text, respuestas, pie = "") => ({
   from: process.env.CORREO_DESDE, to: [para], subject, text, ...(respuestas && { reply_to: respuestas }),
-  html: `<div style="max-width:520px;margin:0 auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#291612"><img src="${SITIO}/img/logo-w.png" alt="Mr. Browkies" height="44"><p style="white-space:pre-line">${esc(text)}</p>${pie}</div>`,
+  html: `<div style="max-width:520px;margin:0 auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#291612"><img src="${SITIO}/img/logo-correo.png" alt="Mr. Browkies" height="64"><p style="white-space:pre-line">${esc(text)}</p>${pie}</div>`,
 });
 
 /* Los correos de un pedido no deben hacerlo fallar */
@@ -40,9 +40,12 @@ export function enviarAviso(p, ajustes) {
   /* Netlify entrega en URL la dirección principal del sitio */
   const panel = `${process.env.URL || SITIO}/panel/`, cuantas = `${p.galletas} ${p.galletas === 1 ? "galleta" : "galletas"}`;
   const falta = p.envio === null && envioActivo(ajustes);
-  return sinFallar(enviar("emails", armar(ajustes.respuestas, `Pedido nuevo: ${cuantas} para el ${formatoDia(p.fecha)}`,
-    `Entró el pedido ${p.codigo}.\n\n${detalle(p)}\n\nEntrega: ${formatoDia(p.fecha)}, ${p.comuna}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nPago: ${p.pagado ? "ya pagó con tarjeta" : "falta la transferencia"}${falta ? "\n\nOjo: no se pudo calcular el envío. Ponle el valor en el panel y escríbele para que transfiera todo junto." : ""}\n\nVer en el panel: ${panel}`, "",
-    `<p><a href="${esc(panel)}" style="display:inline-block;background:#5A231C;color:#fff;padding:12px 22px;border-radius:99px;text-decoration:none;font-weight:bold">Abrir el panel</a></p>`), "aviso-" + p.codigo));
+  const asunto = `Pedido nuevo: ${cuantas} para el ${formatoDia(p.fecha)}`, texto = `Entró el pedido ${p.codigo}.\n\n${detalle(p)}\n\nEntrega: ${formatoDia(p.fecha)}, ${p.comuna}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nPago: ${p.pagado ? "ya pagó con tarjeta" : "falta la transferencia"}${falta ? "\n\nOjo: no se pudo calcular el envío. Ponle el valor en el panel y escríbele para que transfiera todo junto." : ""}`;
+  /* Con diseño va el botón; sin diseño, el enlace escrito */
+  return sinFallar(enviar("emails", {
+    ...armar(ajustes.respuestas, asunto, `${texto}\n\nVer en el panel: ${panel}`),
+    html: armar(ajustes.respuestas, asunto, texto, "", `<p><a href="${esc(panel)}" style="display:inline-block;background:#5A231C;color:#fff;padding:12px 22px;border-radius:99px;text-decoration:none;font-weight:bold">Abrir el panel</a></p>`).html,
+  }, "aviso-" + p.codigo));
 }
 
 export function enviarConfirmacion(p, ajustes) {

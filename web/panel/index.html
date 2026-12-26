@@ -35,7 +35,7 @@ header img{height:36px;width:auto;display:block}
 .dia-cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:30px}
 .dia-cab h2{font-size:1.45rem}
 .dia-cab span{white-space:nowrap}
-.dia-cab h2::first-letter,.cupo h3::first-letter{text-transform:uppercase}
+.dia-cab h2::first-letter,.mes h3::first-letter,.detalle h3::first-letter,.con>span::first-letter{text-transform:uppercase}
 .hornear{background:var(--claro);border-radius:18px;padding:14px 18px;margin-top:10px}
 .hornear ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-weight:500}
 .hornear b{font:800 1.2rem/1 var(--head)}
@@ -57,11 +57,32 @@ input,select,textarea{width:100%;margin-top:6px;border-radius:12px;border:1.5px 
 .dos select{padding-inline:8px 2px}
 textarea{min-height:140px;resize:vertical}
 .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:0 12px}
-.cupo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
-.cupo:first-child{border-top:0}
-.cupo h3{font-size:1.12rem}
-.barra{height:6px;border-radius:9px;background:var(--claro);margin-top:8px;overflow:hidden}
-.barra i{display:block;height:100%;background:var(--brown)}
+.mes{display:flex;justify-content:space-between;align-items:center}
+.mes h3{font-size:1.25rem}
+.mes button{width:44px;height:44px;border-radius:50%;border:0;background:var(--claro);color:var(--brown);font:600 1.5rem/1 var(--body);cursor:pointer}
+.mes button:disabled{opacity:.35;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:12px;text-align:center}
+.cal i{font:600 .82rem/1 var(--body);color:var(--muted);padding:6px 0}
+.cal button{position:relative;height:52px;padding:0;border-radius:12px;border:1.5px solid transparent;background:none;color:var(--muted);font:600 1.05rem/1 var(--head);cursor:pointer;display:grid;place-content:center;gap:3px}
+.cal button small{font:600 .72rem/1 var(--body)}
+.cal button small:empty{display:none}
+.cal .abre,.k.abre::before{background:var(--brown);color:#fff}
+.cal .cierra,.k.cierra::before{background:var(--soft);border:1.5px dashed #B9A79B}
+.cal .cierra b{text-decoration:line-through}
+.cal .feriado::after,.k.feriado::before{content:"";background:#C8372D;border-radius:50%}
+.cal .feriado::after{position:absolute;top:5px;right:5px;width:9px;height:9px;border:1.5px solid #fff}
+.cal button[aria-current]{text-decoration:underline;text-underline-offset:4px}
+.cal button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.cal button:disabled{opacity:.35;cursor:default}
+.claves{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}
+.k{display:flex;align-items:center;gap:7px}
+.k::before{content:"";width:16px;height:16px;border-radius:5px}
+.k.feriado::before{width:10px;height:10px}
+.detalle{margin-top:16px;padding:16px;border-radius:14px;background:var(--claro)}
+.detalle h3{font-size:1.2rem}
+.detalle .acc{align-items:end}
+.detalle label{margin:0}
+.detalle input{background:#fff}
 .paso{display:flex;align-items:center;gap:6px}
 .paso button{width:42px;height:42px;border-radius:50%;border:2px solid var(--brown);background:#fff;color:var(--brown);font:700 1.2rem/1 var(--body);cursor:pointer}
 .paso button:disabled{opacity:.35;cursor:default}
@@ -333,23 +354,54 @@ $("novForm").addEventListener("submit",async e=>{
   if(await hacer("novedad",{asunto,mensaje,clave:claveNov},"Novedad enviada.")){$("novForm").reset();claveNov=claveNueva()}
 });
 
-/* ---- cupos ---- */
-function pintarCupos(){
-  const visibles=D.dias.filter(d=>d.reparto||d.cupo||d.usadas),otros=D.dias.slice(1).filter(d=>!visibles.includes(d));
-  $("cupos").innerHTML=`<h2 class="sec">Días de reparto</h2><p class="suave">Repartes ${TIENDA.nombrarDias(D.ajustes.dias_reparto)}, con un máximo de ${D.ajustes.cupo_dia} galletas por día. Aquí lo cambias para una fecha puntual.</p>
-    <div class="tarjeta">${visibles.map(d=>`<div class="cupo"><div><h3>${larga(d.fecha)}</h3>
-      <p class="suave">${d.cupo===0?"Cerrado"+(d.usadas?` · ${gal(d.usadas)} ya pedidas`:""):`${d.usadas} pedidas · ${d.libre} libres`}</p>
-      ${d.cupo?`<div class="barra"><i style="width:${Math.min(100,d.usadas/d.cupo*100)}%"></i></div>`:""}</div>
-      <div><input class="n" type="number" inputmode="numeric" min="0" max="1000" value="${d.cupo}" data-f="${d.fecha}" aria-label="Máximo del ${larga(d.fecha)}" style="width:84px;text-align:center;margin:0">
-      <br><button type="button" class="liga" data-f="${d.fecha}" data-v="${d.reparto&&d.cupo?0:"null"}">${!d.reparto?(d.cupo?"Quitar día":""):d.cupo?"Cerrar día":"Abrir día"}</button></div></div>`).join("")}</div>
-    ${otros.length?`<label for="especial">¿Quieres repartir otro día?</label><select id="especial"><option value="">Elige una fecha para abrirla</option>${otros.map(d=>`<option value="${d.fecha}">${larga(d.fecha)}</option>`).join("")}</select>`:""}`;
+/* ---- calendario ---- */
+/* Agregar aquí los feriados de cada año nuevo */
+const FERIADOS={
+  "2027-01-01":"Año Nuevo","2027-03-26":"Viernes Santo","2027-03-27":"Sábado Santo","2027-05-01":"Día del Trabajo","2027-05-21":"Glorias Navales",
+  "2027-06-21":"Pueblos Indígenas","2027-06-28":"San Pedro y San Pablo","2027-07-16":"Virgen del Carmen","2027-08-15":"Asunción de la Virgen",
+  "2027-09-17":"Feriado de Fiestas Patrias","2027-09-18":"Independencia Nacional","2027-09-19":"Glorias del Ejército","2027-09-20":"La Pampilla (regional, por confirmar)",
+  "2027-10-11":"Encuentro de Dos Mundos","2027-10-31":"Iglesias Evangélicas","2027-11-01":"Todos los Santos","2027-12-08":"Inmaculada Concepción","2027-12-25":"Navidad"};
+const ANIOS=new Set(["2026",...Object.keys(FERIADOS).map(f=>f.slice(0,4))]);
+let mes="",elegido="";
+const masMeses=(m,n)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1)).toISOString().slice(0,7);
+function infoDia(fecha){
+  const reparto=D.ajustes.dias_reparto.includes(new Date(fecha+"T12:00:00Z").getUTCDay());
+  const cupo=D.cupos[fecha]??(reparto?D.ajustes.cupo_dia:0),usadas=D.ocupadas[fecha]||0;
+  return {fecha,reparto,cupo,usadas,libre:Math.max(0,cupo-usadas),feriado:FERIADOS[fecha]};
 }
+function pintarCupos(){
+  const hoyMes=D.hoy.slice(0,7);
+  if(!mes||mes<hoyMes)mes=hoyMes;
+  if(elegido&&elegido<D.hoy)elegido="";
+  const largo=new Date(Date.UTC(+mes.slice(0,4),+mes.slice(5),0)).getUTCDate(),antes=(new Date(mes+"-01T12:00:00Z").getUTCDay()+6)%7;
+  const dias=Array.from({length:largo},(_,i)=>infoDia(`${mes}-${String(i+1).padStart(2,"0")}`)),feriados=dias.filter(d=>d.feriado);
+  const titulo=new Date(mes+"-01T12:00:00Z").toLocaleDateString("es-CL",{month:"long",year:"numeric",timeZone:"UTC"});
+  const celda=d=>{const pasado=d.fecha<D.hoy,estado=d.cupo?"abre":d.reparto?"cierra":"";
+    const dice=[larga(d.fecha),d.feriado&&"feriado: "+d.feriado,d.cupo?"repartes":d.reparto?"cerrado":"sin reparto",d.usadas&&gal(d.usadas)+" pedidas"].filter(Boolean).join(", ");
+    return `<button type="button" class="${estado}${d.feriado?" feriado":""}" data-dia="${d.fecha}" aria-label="${esc(dice)}" aria-pressed="${d.fecha===elegido}"${pasado?" disabled":""}${d.fecha===D.hoy?' aria-current="date"':""}><b>${+d.fecha.slice(8)}</b><small>${d.usadas||""}</small></button>`};
+  let h=`<h2 class="sec">Días de reparto</h2><p class="suave">Repartes ${TIENDA.nombrarDias(D.ajustes.dias_reparto)}, con un máximo de ${D.ajustes.cupo_dia} galletas por día. Toca una fecha para abrirla, cerrarla o cambiar su máximo.</p>
+    <div class="tarjeta"><div class="mes"><button type="button" data-mes="-1" aria-label="Mes anterior"${mes===hoyMes?" disabled":""}>‹</button><h3 aria-live="polite">${titulo}</h3><button type="button" data-mes="1" aria-label="Mes siguiente"${mes>=masMeses(hoyMes,12)?" disabled":""}>›</button></div>
+    <div class="cal"><i>lu</i><i>ma</i><i>mi</i><i>ju</i><i>vi</i><i>sá</i><i>do</i>${"<span></span>".repeat(antes)}${dias.map(celda).join("")}</div>
+    <p class="claves suave"><span class="k abre">Repartes</span><span class="k cierra">Cerrado</span><span class="k feriado">Feriado</span></p>`;
+  if(elegido.startsWith(mes)){const d=infoDia(elegido);
+    h+=`<div class="detalle"><h3 id="detalleTitulo" tabindex="-1">${larga(d.fecha)}</h3>${d.feriado?`<p><b>Feriado:</b> ${d.feriado}</p>`:""}
+      <p class="suave">${d.cupo?`Repartes · ${gal(d.usadas)} pedidas · ${d.libre} libres`:(d.reparto?"Cerrado":"No repartes este día")+(d.usadas?` · Ojo: ya hay ${gal(d.usadas)} pedidas`:"")}</p>
+      <div class="acc"><button type="button" class="btn${d.cupo?" claro":""}" data-v="${d.cupo?(d.reparto?0:"null"):d.reparto?"null":D.ajustes.cupo_dia}">${d.cupo?"Cerrar este día":"Abrir este día"}</button>
+      ${d.cupo?`<label>Máximo de galletas<input id="maximo" type="number" inputmode="numeric" min="0" max="1000" value="${d.cupo}"></label>`:""}</div></div>`}
+  h+="</div>";
+  if(feriados.length)h+=`<div class="tarjeta"><h3>Feriados de este mes</h3>${feriados.map(d=>`<div class="con"><span>${larga(d.fecha)}<br><span class="suave">${d.feriado}</span></span><b>${d.cupo?"Repartes":d.reparto?"Cerrado":"Sin reparto"}</b></div>`).join("")}</div>`;
+  else if(!ANIOS.has(mes.slice(0,4)))h+=`<p class="suave" style="margin-top:12px">Todavía no están cargados los feriados de ${mes.slice(0,4)}.</p>`;
+  $("cupos").innerHTML=h;
+}
+const cambiarElegido=(cupo,ok)=>hacer("dia",{fecha:elegido,cupo},ok).then(()=>$("detalleTitulo")?.focus({preventScroll:true}));
 $("cupos").addEventListener("change",e=>{
-  if(e.target.id==="especial"){if(e.target.value)hacer("dia",{fecha:e.target.value,cupo:D.ajustes.cupo_dia},"Día abierto.");return}
-  {const v=e.target.value===""?null:Number(e.target.value);hacer("dia",{fecha:e.target.dataset.f,cupo:v},"Máximo guardado.")}
+  if(e.target.id==="maximo"){const v=e.target.value===""?null:Number(e.target.value);cambiarElegido(v,"Máximo guardado.")}
 });
 $("cupos").addEventListener("click",e=>{
-  const b=e.target.closest("button[data-v]");if(b)hacer("dia",{fecha:b.dataset.f,cupo:JSON.parse(b.dataset.v)},b.dataset.v==="0"?"Día cerrado.":"Día abierto.");
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.mes){mes=masMeses(mes,+b.dataset.mes);elegido="";pintarCupos();const q=$("cupos").querySelector(`[data-mes="${b.dataset.mes}"]`);(q.disabled?$("cupos").querySelector("[data-mes]:not(:disabled)"):q).focus()}
+  else if(b.dataset.dia){elegido=b.dataset.dia===elegido?"":b.dataset.dia;const f=b.dataset.dia;pintarCupos();$("cupos").querySelector(`[data-dia="${f}"]`).focus({preventScroll:true});$("detalleTitulo")?.parentElement.scrollIntoView({block:"nearest"})}
+  else if(b.dataset.v){const v=JSON.parse(b.dataset.v);cambiarElegido(v,b.textContent.startsWith("Cerrar")?"Día cerrado.":"Día abierto.")}
 });
 
 /* ---- stock ---- */
@@ -379,6 +431,7 @@ function pintarAjustes(){
   $("ajustes").innerHTML=`<form class="tarjeta" id="ajForm" style="margin-top:24px">
     <label for="aCupo" style="margin-top:0">Máximo de galletas por día de reparto</label><input id="aCupo" type="number" inputmode="numeric" min="0" max="1000" value="${a.cupo_dia}">
     <fieldset class="semana"><legend>¿Qué días repartes?</legend>${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" value="${d}"${a.dias_reparto.includes(d)?" checked":""}><span>${"do lu ma mi ju vi sá".split(" ")[d]}</span></label>`).join("")}</fieldset>
+    <button type="button" class="liga" id="verCal">Ver calendario y feriados</button>
     <label for="aSalida">¿Desde qué hora sales a repartir?</label><select id="aSalida">${op(a.salida)}</select>
     <fieldset class="grupo"><h3>Envío según distancia</h3>
     <label for="aPartida">¿Desde dónde sales?</label><input id="aPartida" maxlength="160" autocomplete="off" value="${esc(a.partida)}" placeholder="Calle, número y comuna">
@@ -402,6 +455,7 @@ $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
 let ajSucio=false;
 $("ajustes").addEventListener("input",()=>ajSucio=true);
 $("ajustes").addEventListener("click",async e=>{
+  if(e.target.id==="verCal"){abrirTab($("t-cupos"));$("t-cupos").focus();return}
   if(e.target.id==="masTramo"){ajSucio=true;$("aTramos").insertAdjacentHTML("beforeend",filaTramo());$("aTramos").lastElementChild.querySelector("input").focus();return}
   if(e.target.closest("[data-quitar]")){ajSucio=true;e.target.closest(".tramo").remove();$("masTramo").focus();return}
   if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});

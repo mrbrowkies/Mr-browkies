@@ -103,12 +103,11 @@ async function leerEstado(c, ahora) {
   const suma = e => Object.fromEntries(pe.rows.filter(r => r.estado === e).map(r => [r.sabor, r.n]));
   const stock = resumirStock(Object.fromEntries(pr.rows.map(r => [r.sabor, r.producido])), suma("activo"), suma("entregado"));
   const ajustes = { ...AJUSTES, ...Object.fromEntries(aj.rows.map(r => [r.clave, r.valor])) };
-  const dias = calendario({
-    ajustes, ahora,
-    cupos: Object.fromEntries(cu.rows.map(r => [r.fecha, r.cupo])),
-    ocupadas: Object.fromEntries(oc.rows.map(r => [r.fecha, r.n])),
-  });
-  return { hoy, ajustes, dias, stock, venta: aLaVenta(stock, ajustes.pausados) };
+  /* `cupos` y `ocupadas` traen todas las fechas que vienen, para el calendario del panel; `dias`, solo los que ve el cliente */
+  const cupos = Object.fromEntries(cu.rows.map(r => [r.fecha, r.cupo]));
+  const ocupadas = Object.fromEntries(oc.rows.map(r => [r.fecha, r.n]));
+  const dias = calendario({ ajustes, ahora, cupos, ocupadas });
+  return { hoy, ajustes, dias, cupos, ocupadas, stock, venta: aLaVenta(stock, ajustes.pausados) };
 }
 
 export async function estado(ahora = new Date()) { return leerEstado(await base(), ahora); }

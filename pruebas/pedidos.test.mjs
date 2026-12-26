@@ -286,6 +286,15 @@ test("las respuestas de los clientes llegan al correo elegido en el panel", asyn
   assert.equal((await poner("")).ajustes.respuestas, "");
 });
 
+test("el calendario del panel guarda fechas lejanas y el cliente no las recibe", async () => {
+  const c = await sesion(), lejos = sumarDias(local(new Date()).fecha, 90);
+  const r = await accion({ accion: "dia", fecha: lejos, cupo: 0 }, c);
+  assert.equal(r.cupos[lejos], 0);
+  const d = await (await disponibilidad(new Request("http://x"))).json();
+  assert.ok(!("cupos" in d) && !("ocupadas" in d)); assert.ok(!d.dias.some(x => x.fecha === lejos));
+  assert.ok(!(lejos in (await accion({ accion: "dia", fecha: lejos, cupo: null }, c)).cupos));
+});
+
 test("borrar un cliente quita sus datos y conserva las cuentas", async () => {
   await enviar(); const c = await sesion(), b = { accion: "borrar_cliente", correo: "ana@example.com" };
   assert.equal((await accion(b, c)).s, 409);

@@ -115,6 +115,7 @@ textarea{min-height:140px;resize:vertical}
 .gran{font:800 2.3rem/1.1 var(--head);font-variant-numeric:tabular-nums}
 .barra{margin-top:14px}
 .barra p{display:flex;justify-content:space-between;gap:12px}
+.barra span::first-letter{text-transform:uppercase}.barra span{display:inline-block}
 .barra i{display:block;height:10px;margin-top:6px;min-width:2px;border-radius:0 4px 4px 0;background:var(--brown)}
 @media(max-width:520px){.campos4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 summary{cursor:pointer;font:700 1.12rem/1.2 var(--head)}
@@ -478,19 +479,22 @@ function pintarResumen(){
   const dif=R.antes===null?null:R.monto-R.antes,antes=(R.tipo==="mes"?"el mes anterior":"la semana anterior")+(R.enCurso?" a esta altura":"");
   const titulo=R.tipo==="mes"?new Intl.DateTimeFormat("es-CL",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(R.desde+"T12:00:00Z")):rango(R.desde,R.fin);
   const fila=(nombre,x,nota)=>`<div class="con"><span>${nombre}<br><span class="suave">${nota}</span></span><b>${x}</b></div>`;
-  const canal=(nombre,x,una,varias)=>fila(nombre,clp(x.monto),`${x.ventas} ${x.ventas===1?una:varias} · ${gal(suma(x.sabores))}`);
+  const canal=(nombre,x,una,varias)=>fila(nombre,clp(x.monto),`${x.ventas} ${x.ventas===1?una:varias}${x===c.persona&&R.antiguas&&!suma(x.sabores)?"":` · ${gal(suma(x.sabores))}`}`);
+  const nombreMes=m=>new Intl.DateTimeFormat("es-CL",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(m+"-01T12:00:00Z")),topeMes=Math.max(1,...R.meses.map(m=>m.monto)),ventas=Object.values(c).reduce((a,x)=>a+x.ventas,0);
   $("resumen").innerHTML=`<h2 class="sec">Resumen de ventas</h2>
     <div class="elige" role="group" aria-label="Período">${[["semana","Semana"],["mes","Mes"]].map(([k,t])=>`<button type="button" data-r="${k}" aria-pressed="${k===R.tipo}">${t}</button>`).join("")}</div>
     <div class="pasa"><button type="button" data-r="menos" aria-label="Período anterior">‹</button><b>${titulo}</b><button type="button" data-r="mas" aria-label="Período siguiente"${R.enCurso?" disabled":""}>›</button></div>
-    <div class="tarjeta"><p class="gran">${clp(R.monto)}</p><p style="margin-top:4px">${gal(total)}</p>
+    <div class="tarjeta"><p class="gran">${clp(R.monto)}</p><p style="margin-top:4px">${R.antiguas?`${ventas} ${ventas===1?"venta":"ventas"}`:gal(total)}</p>
       ${dif===null?"":`<p class="suave" style="margin-top:4px">${dif?`${clp(Math.abs(dif))} ${dif>0?"más":"menos"} que ${antes}`:`Igual que ${antes}`}</p>`}
       ${R.envios?`<p class="suave" style="margin-top:4px">Además, ${clp(R.envios)} en envíos.</p>`:""}</div>
-    <div class="tarjeta"><h3>Por sabor</h3>${total?sab.map(({p,n})=>`<div class="barra"><p><span>${esc(p.name)}</span><b>${n}</b></p>${n?`<i style="width:${n/tope*100}%"></i>`:""}</div>`).join(""):'<p class="suave" style="margin-top:6px">Todavía no hay galletas vendidas.</p>'}
+    <div class="tarjeta"><h3>Por sabor</h3>${total?sab.map(({p,n})=>`<div class="barra"><p><span>${esc(p.name)}</span><b>${n}</b></p>${n?`<i style="width:${n/tope*100}%"></i>`:""}</div>`).join(""):R.antiguas?"":'<p class="suave" style="margin-top:6px">Todavía no hay galletas vendidas.</p>'}
+      ${R.antiguas?`<p class="suave" style="margin-top:${total?14:6}px">De ${R.antiguas===1?"1 venta":R.antiguas+" ventas"} de antes de conectar SumUp sabemos cuánto cobraste, pero no qué galletas eran.</p>`:""}
       ${R.sinSabor?`<p class="suave" style="margin-top:14px">${R.sinSabor===1?"Falta 1 venta":`Faltan ${R.sinSabor} ventas`} de SumUp sin sabor: ${R.sinSabor===1?"su monto cuenta, pero no sus galletas":"sus montos cuentan, pero no sus galletas"}.</p>`:""}</div>
     <div class="tarjeta"><h3>Dónde se vendieron</h3>${canal("Página",c.pagina,"pedido","pedidos")}${canal("Instagram",c.instagram,"pedido","pedidos")}${canal("En persona (SumUp)",c.persona,"venta","ventas")}
       ${suma(c.salidas.sabores)?fila("Apartadas, sin pasar por SumUp",gal(suma(c.salidas.sabores)),"No sabemos cuánto cobraste"):""}</div>
+    ${R.meses.length>1?`<div class="tarjeta"><h3>Mes a mes</h3>${R.meses.map(m=>`<div class="barra"><p><span>${nombreMes(m.mes)}</span><b>${clp(m.monto)}</b></p>${m.monto>0?`<i style="width:${m.monto/topeMes*100}%"></i>`:""}</div>`).join("")}</div>`:""}
     ${R.sinMarcar?`<p class="suave" style="margin-top:12px">${R.sinMarcar===1?"Hay 1 pedido":`Hay ${R.sinMarcar} pedidos`} de estos días sin pagar ni entregar. ${R.sinMarcar===1?"Se suma cuando lo marques":"Se suman cuando los marques"} en Pedidos.</p>`:""}
-    <p class="suave" style="margin-top:12px">Los pedidos cuentan el día de su entrega.${R.inicio&&R.inicio>R.desde?` Lo de SumUp cuenta desde el ${larga(R.inicio)}.`:""}</p>`;
+    <p class="suave" style="margin-top:12px">Los pedidos cuentan el día de su entrega.${R.inicio&&R.inicio>R.desde?" Todavía estamos trayendo tus ventas anteriores de SumUp.":""}</p>`;
   if(foco)$("resumen").querySelector(`[data-r="${foco}"]:not(:disabled)`)?.focus();
 }
 $("resumen").addEventListener("click",e=>{

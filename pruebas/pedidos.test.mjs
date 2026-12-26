@@ -639,3 +639,22 @@ test("la semana parte el lunes y se compara a la misma altura", () => {
   assert.deepEqual(periodo("mes", "2027-02-10", "2027-03-31"), { desde: "2027-02-01", fin: "2027-02-28", hasta: "2027-02-28", enCurso: false, antes: { desde: "2027-01-01", hasta: "2027-01-31" } });
   assert.equal(periodo("mes", "2099-01-01", "2026-12-05").antes.hasta, "2026-11-05");
 });
+
+test("las ventas de antes de conectar SumUp van al resumen una vez y no tocan el stock", () => conVentas(async c => {
+  const ayer = { closed_at: new Date(Date.now() - 864e5).toISOString() }, fecha = local(new Date(ayer.closed_at)).fecha;
+  const get = async q => { const tareas = [], r = await panel.GET(new Request("http://x/api" + q, { headers: { cookie: c } }), { waitUntil: t => tareas.push(t) }); await Promise.all(tareas); return r.json(); };
+  for (let i = 0; i < 55; i++) vender([["Monto personalizado", 1, "CUSTOM"]], ayer);
+  vender([["BON O BON", 1]], ayer);
+  const ver = () => get(`?resumen=mes&fecha=${fecha}`), listas = async () => { for (let i = 0; i < 100; i++) { if ((await sql.query("select historia from revisiones")).rows[0]?.historia) return; await new Promise(ok => setTimeout(ok, 20)); } assert.fail("no terminó"); };
+  await get(""); await listas();
+  const otra = async () => { await sql.query("update revisiones set intento = null, historia = false"); await get(""); await listas(); };
+  await otra();
+  const d = await ver();
+  assert.deepEqual([d.monto, d.canales.persona, d.antiguas, d.sinSabor, d.inicio], [168000, { ventas: 56, monto: 168000, sabores: { "bon-o-bon": 1 } }, 55, 0, null]);
+  assert.deepEqual(d.meses, [{ mes: fecha.slice(0, 7), monto: 168000 }]);
+  const p = await get("");
+  assert.deepEqual([p.ventas.length, p.stock["bon-o-bon"].disponible], [0, 500]);
+  vender([["BON O BON", 1]]);
+  assert.equal((await accion({ accion: "ventas" }, c)).stock["bon-o-bon"].disponible, 499);
+  assert.equal((await accion({ accion: "venta", id: sumup.ventas.at(-1).id, ignorada: true }, c)).s, 404);
+}));

@@ -1,5 +1,5 @@
 import TIENDA from "../../datos.js";
-import { guardarVentas, tomarTurno, turnoListo, ventasConocidas } from "./db.mjs";
+import { faltaHistoria, guardarAntiguas, guardarVentas, historiaLista, tomarTurno, turnoListo, ventasConocidas } from "./db.mjs";
 
 /* Ventas en persona de SumUp, para que descuenten stock. Solo se leen, con SUMUP_VENTAS_KEY (la privada) y SUMUP_VENTAS_COMERCIO
    (el código de la cuenta con que cobras). Son aparte de las del pago en la página, que puede estar en modo de prueba. */
@@ -40,6 +40,8 @@ export function leerVenta(v) {
   return { id: v.id, vendida: v.closed_at, monto, medio: pagos[0]?.method === "cash" ? "Efectivo" : "Tarjeta", items: devolucion ? {} : items, falta: devolucion ? 0 : falta, ignorada: devolucion };
 }
 
+const leerODescartar = v => leerVenta(v) ?? { id: v.id, vendida: v.closed_at, monto: 0, medio: "Página", items: {}, falta: 0, ignorada: true };
+
 /* Trae lo nuevo. Vienen de la más reciente a la más antigua, así que se detiene al llegar a lo que ya está guardado.
    Se guarda todo junto al final: si algo falla a medio camino, la próxima vez parte de nuevo y no quedan huecos. */
 async function traer(desde) {
@@ -52,7 +54,20 @@ async function traer(desde) {
     token = d.pagination_token;
     if (!faltan.length || !token) break;
   }
-  await guardarVentas(nuevas.map(v => leerVenta(v) ?? { id: v.id, vendida: v.closed_at, monto: 0, medio: "Página", items: {}, falta: 0, ignorada: true }));
+  await guardarVentas(nuevas.map(leerODescartar));
+}
+
+/* Una sola vez: lo vendido antes de conectar (SumUp entrega hasta dos años). Es solo para el resumen */
+async function traerAnteriores() {
+  const desde = await faltaHistoria("sumup");
+  if (!desde) return;
+  let token;
+  do {
+    const d = await pagina(token);
+    await guardarAntiguas((d.items ?? []).filter(v => new Date(v.closed_at) < desde).map(leerODescartar));
+    token = d.pagination_token;
+  } while (token);
+  await historiaLista("sumup");
 }
 
 /* Como mucho una vez por minuto, salvo que se pida en el panel. Devuelve false si SumUp falló */
@@ -63,6 +78,8 @@ export async function revisarVentas({ ahora = false } = {}) {
     if (!desde) return true;
     await traer(desde);
     await turnoListo("sumup");
+    /* Si falla, no afecta al stock y se intenta de nuevo en la próxima revisión */
+    if (!ahora) await traerAnteriores().catch(e => console.error("Ventas anteriores de SumUp:", e.message));
     return true;
   } catch (e) { console.error("Ventas de SumUp:", e.message); return false; }
 }

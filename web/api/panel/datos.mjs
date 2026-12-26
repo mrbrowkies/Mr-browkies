@@ -1,6 +1,6 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, estado, guardarAjustes, inicioVentas, listarApartados, listarClientes, listarPedidos, listarVentas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision } from "../_lib/db.mjs";
-import { esFecha, local, periodo } from "../_lib/fechas.mjs";
+import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, estado, guardarAjustes, inicioVentas, listarApartados, listarClientes, listarPedidos, listarVentas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes } from "../_lib/db.mjs";
+import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { hayMapa } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
@@ -68,9 +68,10 @@ const ACCIONES = {
 
 async function resumen(tipo, fecha) {
   if (!["semana", "mes"].includes(tipo) || !esFecha(fecha)) throw new Aviso("Período no válido.");
-  const p = periodo(tipo, fecha, local(new Date()).fecha), [ahora, antes, inicio] = await Promise.all([resumirVentas(p.desde, p.hasta), resumirVentas(p.antes.desde, p.antes.hasta), hayVentas() ? inicioVentas() : null]);
+  const hoy = local(new Date()).fecha, p = periodo(tipo, fecha, hoy), [ahora, antes, inicio, meses] = await Promise.all([resumirVentas(p.desde, p.hasta), resumirVentas(p.antes.desde, p.antes.hasta), hayVentas() ? inicioVentas() : null,
+    tipo === "mes" ? ventasPorMes(sumarDias(hoy.slice(0, 8) + "01", -340).slice(0, 8) + "01", hoy) : []]);
   /* Solo se compara si el período anterior tiene las mismas fuentes */
-  return { tipo, ...p, ...ahora, inicio, antes: antes.monto > 0 && !(inicio > p.antes.desde) ? antes.monto : null };
+  return { tipo, ...p, ...ahora, inicio, meses, antes: antes.monto > 0 && !(inicio > p.antes.desde) ? antes.monto : null };
 }
 
 export const GET = ruta(async (request, contexto) => {

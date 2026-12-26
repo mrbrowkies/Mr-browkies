@@ -40,9 +40,12 @@ const TABLAS = `
     apartado int,
     fuera jsonb not null default '{}'
   );
+  /* "antigua": de antes de conectar SumUp. Está solo para el resumen, no toca el stock */
+  alter table ventas add column if not exists antigua boolean not null default false;
   create index if not exists ventas_vendida_idx on ventas (vendida);
   /* Cuándo se revisó por última vez algo que está afuera. "desde": lo anterior a conectarlo no se cuenta */
   create table if not exists revisiones (clave text primary key, desde timestamptz not null default now(), intento timestamptz, listo timestamptz);
+  alter table revisiones add column if not exists historia boolean not null default false;
   create table if not exists intentos (tipo text not null, quien text not null, creado timestamptz not null default now());
   create index if not exists intentos_idx on intentos (tipo, quien, creado);
   create table if not exists pedidos (
@@ -142,7 +145,7 @@ async function leerEstado(c, ahora) {
       coalesce(sum(value::int - coalesce((sobraron->>key)::int, 0)) filter (where sobraron is not null), 0)::int as vendidas
     from apartados, jsonb_each_text(items) group by key`);
   /* Lo vendido de un apartado ya se descuenta con el apartado: aquí solo va lo que salió del stock */
-  const ve = await c.query(`select key as sabor, sum(value::int - coalesce((fuera->>key)::int, 0))::int as n from ventas, jsonb_each_text(items) where not ignorada group by key`);
+  const ve = await c.query(`select key as sabor, sum(value::int - coalesce((fuera->>key)::int, 0))::int as n from ventas, jsonb_each_text(items) where not ignorada and not antigua group by key`);
   const enPersona = Object.fromEntries(ve.rows.map(r => [r.sabor, r.n]));
   const vendidas = Object.fromEntries(TIENDA.PRODUCTS.map(({ id }) => [id, (ap.rows.find(r => r.sabor === id)?.vendidas ?? 0) + (enPersona[id] ?? 0)]));
   const suma = e => Object.fromEntries(pe.rows.filter(r => r.estado === e).map(r => [r.sabor, r.n]));
@@ -324,18 +327,27 @@ export async function guardarVentas(ventas) {
     }
   });
 }
+/* Lo vendido antes de conectar SumUp: se trae una sola vez. Repetir una página no la duplica */
+export async function faltaHistoria(clave) {
+  return (await (await base()).query("select desde from revisiones where clave = $1 and not historia", [clave])).rows[0]?.desde ?? null;
+}
+export async function historiaLista(clave) { await (await base()).query("update revisiones set historia = true where clave = $1", [clave]); }
+export async function guardarAntiguas(ventas) {
+  if (ventas.length) await (await base()).query(`insert into ventas (id, vendida, monto, medio, items, falta, ignorada, antigua)
+    select id, vendida, monto, medio, items, falta, ignorada, true from jsonb_to_recordset($1::jsonb) as v(id text, vendida timestamptz, monto int, medio text, items jsonb, falta int, ignorada boolean) on conflict do nothing`, [JSON.stringify(ventas)]);
+}
 /* Lo que dices tú en el panel: qué sabores eran, o que esa venta no descuente */
 export async function corregirVenta(id, { items, ignorada }) {
   await transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
-    const r = await c.query("update ventas set items = coalesce($2::jsonb, items), falta = case when $2::jsonb is null then falta else 0 end, ignorada = $3 where id = $1", [id, items ? JSON.stringify(items) : null, ignorada]);
+    const r = await c.query("update ventas set items = coalesce($2::jsonb, items), falta = case when $2::jsonb is null then falta else 0 end, ignorada = $3 where id = $1 and not antigua", [id, items ? JSON.stringify(items) : null, ignorada]);
     if (!r.rowCount) throw new Aviso("No encontramos esa venta.", 404);
     await ubicarVenta(c, id);
   });
 }
 /* Todas las que esperan sabor y las de la última semana */
 export async function listarVentas() {
-  return (await (await base()).query("select id, vendida, monto, medio, items, falta, ignorada, apartado from ventas where medio <> 'Página' and ((falta > 0 and not ignorada) or vendida > now() - interval '7 days') order by vendida desc, id limit 300")).rows;
+  return (await (await base()).query("select id, vendida, monto, medio, items, falta, ignorada, apartado from ventas where medio <> 'Página' and not antigua and ((falta > 0 and not ignorada) or vendida > now() - interval '7 days') order by vendida desc, id limit 300")).rows;
 }
 
 /* ---- Resumen de ventas ---- */
@@ -349,7 +361,7 @@ export async function resumirVentas(desde, hasta) {
   const [ped, pedS, ven, venS, sal, sin] = (await Promise.all([
     `select origen as canal, count(*)::int as ventas, sum(subtotal - descuento)::int as monto, coalesce(sum(envio), 0)::int as envios from pedidos where ${cuenta} group by origen`,
     `select origen as canal, key as sabor, sum(value::int)::int as n from pedidos, jsonb_each_text(items) where ${cuenta} group by origen, key`,
-    `select count(*) filter (where not ignorada)::int as ventas, coalesce(sum(monto) filter (where not ignorada or monto < 0), 0)::int as monto, count(*) filter (where falta > 0 and not ignorada)::int as sin_sabor from ventas where medio <> 'Página' and ${dia}`,
+    `select count(*) filter (where not ignorada)::int as ventas, coalesce(sum(monto) filter (where not ignorada or monto < 0), 0)::int as monto, count(*) filter (where falta > 0 and not ignorada and not antigua)::int as sin_sabor, count(*) filter (where falta > 0 and not ignorada and antigua)::int as antiguas from ventas where medio <> 'Página' and ${dia}`,
     `select key as sabor, sum(value::int)::int as n from ventas, jsonb_each_text(items) where not ignorada and ${dia} group by key`,
     `select key as sabor, sum(value::int - (sobraron->>key)::int - coalesce((select sum((v.fuera->>key)::int) from ventas v where v.apartado = a.id and not v.ignorada), 0))::int as n
        from apartados a, jsonb_each_text(items) where sobraron is not null and (creado at time zone 'America/Santiago')::date between $1 and $2 group by key`,
@@ -358,11 +370,18 @@ export async function resumirVentas(desde, hasta) {
   const canal = (datos, filas) => ({ ventas: 0, monto: 0, ...datos, sabores: Object.fromEntries(filas.filter(f => f.n > 0).map(f => [f.sabor, f.n])) });
   const pedidos = c => { const { ventas = 0, monto = 0 } = ped.find(p => p.canal === c) ?? {}; return canal({ ventas, monto }, pedS.filter(p => p.canal === c)); };
   const canales = { pagina: pedidos("web"), instagram: pedidos("panel"), persona: canal({ ventas: ven[0].ventas, monto: ven[0].monto }, venS), salidas: canal({}, sal) };
-  return { canales, monto: Object.values(canales).reduce((a, c) => a + c.monto, 0), envios: ped.reduce((a, p) => a + p.envios, 0), sinSabor: ven[0].sin_sabor, sinMarcar: sin[0].n };
+  return { canales, monto: Object.values(canales).reduce((a, c) => a + c.monto, 0), envios: ped.reduce((a, p) => a + p.envios, 0), sinSabor: ven[0].sin_sabor, antiguas: ven[0].antiguas, sinMarcar: sin[0].n };
 }
-/* Desde qué día se leen las ventas de SumUp */
+/* Lo vendido en cada mes desde esa fecha, con las mismas reglas del resumen */
+export async function ventasPorMes(desde, hasta) {
+  return (await (await base()).query(`select to_char(dia, 'YYYY-MM') as mes, sum(monto)::int as monto from (
+      select fecha as dia, subtotal - descuento as monto from pedidos where estado <> 'cancelado' and (pagado or estado = 'entregado')
+      union all select (vendida at time zone 'America/Santiago')::date, monto from ventas where medio <> 'Página' and (not ignorada or monto < 0)
+    ) v where dia between $1 and $2 group by 1 order by 1 desc`, [desde, hasta])).rows;
+}
+/* Desde qué día se leen las ventas de SumUp. null si ya están también las anteriores */
 export async function inicioVentas() {
-  return (await (await base()).query("select (desde at time zone 'America/Santiago')::date::text as dia from revisiones where clave = 'sumup'")).rows[0]?.dia ?? null;
+  return (await (await base()).query("select (desde at time zone 'America/Santiago')::date::text as dia from revisiones where clave = 'sumup' and not historia")).rows[0]?.dia ?? null;
 }
 
 /* cupo null = volver al máximo normal */

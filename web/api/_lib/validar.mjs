@@ -140,6 +140,7 @@ export function validarAjustes(b) {
     r.respuestas = texto(b.respuestas, 120) && correoLimpio(b.respuestas);
     if (r.respuestas === null) throw new Aviso("Revisa el correo para las respuestas.");
   }
+  if ("avisar" in b) r.avisar = b.avisar === true;
   if ("partida" in b) r.partida = texto(b.partida, 160);
   if ("tramos" in b) {
     if (!Array.isArray(b.tramos) || !b.tramos.length || b.tramos.length > 10) throw new Aviso("Escribe entre 1 y 10 tramos de envío.");

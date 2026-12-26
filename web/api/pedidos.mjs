@@ -1,5 +1,5 @@
 import { avisarPedido } from "./_lib/avisar.mjs";
-import { enviarConfirmacion, hayCorreo } from "./_lib/correo.mjs";
+import { hayCorreo } from "./_lib/correo.mjs";
 import { crearPedido, estado, excedido } from "./_lib/db.mjs";
 import { correoSesion, leerEnvio } from "./_lib/firma.mjs";
 import { envioActivo } from "./_lib/mapa.mjs";
@@ -28,6 +28,6 @@ export const POST = ruta(async (request, contexto) => {
     /* Los avisos salen cuando SumUp confirma el pago */
     return json({ codigo: pedido.codigo, pagar: await abrirPago(pedido, new URL(request.url).origin) }, 201);
   }
-  if (nuevo) despues(contexto, Promise.all([avisarPedido(pedido), enviarConfirmacion(pedido, ajustes)]));
+  if (nuevo) despues(contexto, avisarPedido(pedido, ajustes));
   return json(resumenPedido(pedido, ajustes), 201);
 });

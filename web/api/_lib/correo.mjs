@@ -31,9 +31,23 @@ const sinFallar = async p => { try { await p; } catch (e) { console.error("No se
 export const enviarCodigo = (correo, codigo, respuestas) => sinFallar(enviar("emails", armar(correo, `${codigo} es tu código de Mr. Browkies`,
   `Tu código para entrar es ${codigo}.\n\nDura 10 minutos y sirve una sola vez. Si no lo pediste, ignora este correo.`, respuestas)));
 
+const detalle = p => TIENDA.PRODUCTS.filter(x => p.items[x.id]).map(x => `${p.items[x.id]} × ${x.name}`).join("\n");
+
+/* Te avisa que entró un pedido de la página, si está activado en Ajustes. Va al mismo correo de las respuestas.
+   No lleva nombre, contacto ni dirección: esos datos se ven en el panel. */
+export function enviarAviso(p, ajustes) {
+  if (!hayCorreo() || !ajustes.respuestas || !ajustes.avisar) return;
+  /* Netlify entrega en URL la dirección principal del sitio */
+  const panel = `${process.env.URL || SITIO}/panel/`, cuantas = `${p.galletas} ${p.galletas === 1 ? "galleta" : "galletas"}`;
+  const falta = p.envio === null && envioActivo(ajustes);
+  return sinFallar(enviar("emails", armar(ajustes.respuestas, `Pedido nuevo: ${cuantas} para el ${formatoDia(p.fecha)}`,
+    `Entró el pedido ${p.codigo}.\n\n${detalle(p)}\n\nEntrega: ${formatoDia(p.fecha)}, ${p.comuna}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nPago: ${p.pagado ? "ya pagó con tarjeta" : "falta la transferencia"}${falta ? "\n\nOjo: no se pudo calcular el envío. Ponle el valor en el panel y escríbele para que transfiera todo junto." : ""}\n\nVer en el panel: ${panel}`, "",
+    `<p><a href="${esc(panel)}" style="display:inline-block;background:#5A231C;color:#fff;padding:12px 22px;border-radius:99px;text-decoration:none;font-weight:bold">Abrir el panel</a></p>`), "aviso-" + p.codigo));
+}
+
 export function enviarConfirmacion(p, ajustes) {
   if (!hayCorreo() || !p.correo) return;
-  const lineas = TIENDA.PRODUCTS.filter(x => p.items[x.id]).map(x => `${p.items[x.id]} × ${x.name}`).join("\n");
+  const lineas = detalle(p);
   const pago = p.pago === "Tarjeta" ? "Ya pagaste con tarjeta." : p.pago === "Efectivo" ? "Pagas en efectivo al recibir."
     /* Lo mismo que dice la página al terminar */
     : p.envio === null && envioActivo(ajustes) ? "Espera nuestro mensaje con el valor del envío para transferir todo junto." + (ajustes.transferencia ? ` Ahí escribe ${p.codigo} en el mensaje. Estos son los datos:\n${ajustes.transferencia}` : "")

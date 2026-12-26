@@ -285,7 +285,7 @@ test("las novedades llegan solo a quien aceptó, y se puede dar de baja", async 
 });
 
 test("las respuestas de los clientes llegan al correo elegido en el panel", async () => {
-  const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { respuestas: v } }, c);
+  const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { respuestas: v, avisar: false } }, c);
   correos.length = 0; await enviar({ promos: true });
   assert.ok(!("reply_to" in (await buzon())[0]), "sin elegir, no cambia nada");
   assert.equal((await poner("no es un correo")).s, 400);
@@ -728,4 +728,21 @@ test("reactivar avisa si el día se pasa del máximo, y un día cerrado no figur
   const dia = async () => (await (await disponibilidad(new Request("http://x"))).json()).dias.find(x => x.fecha === pasado);
   assert.deepEqual(await dia(), { fecha: pasado, libre: 0, cerrado: false });
   await sql.query("update dias set cupo = 0"); assert.equal((await dia()).cerrado, true);
+});
+
+test("cada pedido de la página avisa a tu correo una sola vez y sin datos del cliente", async () => {
+  const c = await sesion(), poner = x => accion({ accion: "ajustes", cambios: x }, c), espera = () => new Promise(ok => setTimeout(ok, 80));
+  const avisos = () => correos.filter(x => x.to[0] === "yo@example.com");
+  correos.length = 0; await enviar(); await espera(); assert.equal(correos.length, 1, "sin correo puesto no avisa");
+  await poner({ respuestas: "yo@example.com" });
+  correos.length = 0; const p = pedido({}); await enviar(p); await enviar(p); await espera();
+  assert.equal(avisos().length, 1); assert.equal(correos[0].to[0], "ana@example.com", "primero el cliente");
+  const a = avisos()[0]; assert.match(a.subject, /^Pedido nuevo: \d+ galletas para el /); assert.match(a.text, /× Clásica/); assert.match(a.text, /falta la transferencia/); assert.match(a.text, /no se pudo calcular el envío/); assert.match(a.text, /\/panel\//);
+  for (const x of [p.nombre, p.contacto, p.direccion, p.correo]) assert.ok(!a.html.includes(x) && !a.text.includes(x), x);
+  correos.length = 0; await accion({ accion: "crear", pedido: pedido({}) }, c); await espera(); assert.equal(avisos().length, 0, "los que anotas tú no avisan");
+  correos.length = 0; const q = await conTarjeta(); await espera(); assert.equal(avisos().length, 0, "con tarjeta, solo cuando paga");
+  q.cobro.status = "PAID"; await volver(q.clave); await espera(); assert.equal(avisos().length, 1); assert.match(avisos()[0].text, /ya pagó con tarjeta/);
+  correos.length = 0;
+  assert.equal((await poner({ avisar: false })).ajustes.avisar, false);
+  await enviar(); await espera(); assert.equal(avisos().length, 0);
 });

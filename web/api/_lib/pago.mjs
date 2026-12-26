@@ -1,5 +1,4 @@
 import { avisarPedido } from "./avisar.mjs";
-import { enviarConfirmacion } from "./correo.mjs";
 import { cobrosPorRevisar, dejarDeRevisar, estado, guardarCobro, marcarCobrado, soltarReserva, soltarSinCobro } from "./db.mjs";
 import { Aviso } from "./validar.mjs";
 
@@ -65,7 +64,7 @@ async function confirmarSiPago(p, c) {
   if (c.status !== "PAID") return false;
   if (c.amount !== (p.monto_cobro ?? p.total) || c.currency !== "CLP") throw new Error(`El cobro de ${p.codigo} no coincide con su total`);
   const nuevo = await marcarCobrado(p.id);
-  if (nuevo) await Promise.all([avisarPedido(nuevo), enviarConfirmacion(nuevo, (await estado()).ajustes)]);
+  if (nuevo) await avisarPedido(nuevo, (await estado()).ajustes);
   return true;
 }
 

@@ -373,8 +373,10 @@ function pintarHoja(){
   const enRuta=faltan.filter(num).sort((a,b)=>num(a)-num(b)),resto=faltan.filter(p=>!num(p));
   /* Un pedido que entró o se canceló después cambia la ruta */
   const cambio=r&&(resto.some(p=>!r.fuera.includes(p.id))||r.orden.some(id=>!ps.some(p=>p.id===id)));
+  const fuera=r?resto.filter(p=>r.fuera.includes(p.id)):[];
   const ruta=faltan.length&&envioActivo()?`${r?`<p class="suave" style="margin-top:8px">Ruta de ${r.km} km y ${r.minutos} min manejando, ida y vuelta, sin contar las paradas.</p>`:""}
     ${cambio?'<p class="debe">Cambiaron los pedidos de este día. Ordena la ruta de nuevo.</p>':""}
+    ${r&&fuera.length?`<p class="debe" id="fueraRuta">${fuera.length===1?"1 entrega quedó":fuera.length+" entregas quedaron"} fuera de la ruta: ${esc(fuera.map(p=>p.nombre).join(", "))}. Google Maps no ${fuera.length===1?"la":"las"} incluye. Revisa ${fuera.length===1?"su dirección":"sus direcciones"} antes de salir.</p>`:""}
     <div class="acc">${enRuta.length?abrirRuta(enRuta,num):""}<button type="button" class="${r&&!cambio?"liga":"btn"}" id="ordenar">${r?"Ordenar de nuevo":"Ordenar la ruta"}</button></div>`:"";
   const grupo=(t,x)=>x.length?`<h3 class="comuna">${t} <span class="suave">${x.length===1?"1 entrega":x.length+" entregas"}</span></h3>${x.map(p=>parada(p,num(p),Boolean(r))).join("")}`:"";
   const cobrar=ps.reduce((a,p)=>a+(p.pagado?deuda(p):p.total),0);

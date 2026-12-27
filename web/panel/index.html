@@ -669,6 +669,27 @@ $("apLista").addEventListener("click",e=>{
 
 /* ---- ajustes ---- */
 const filaTramo=t=>`<div class="tramo"><input type="number" inputmode="decimal" min="0.1" max="200" step="any" value="${t?.hasta??""}" aria-label="Hasta cuántos kilómetros"><input type="number" inputmode="numeric" min="0" max="50000" step="100" value="${t?.precio??""}" aria-label="Precio del tramo"><button type="button" data-quitar aria-label="Quitar tramo">×</button></div>`;
+/* ---- entregas de prueba, para ver cómo se ordena la ruta (quitar antes del lanzamiento) ----
+   Son edificios públicos y comercios, desordenados a propósito. */
+const PRUEBA=[["Centro de La Serena","Arturo Prat 451","La Serena"],["La Cantera","Avenida La Cantera","Coquimbo"],["Las Compañías","Cruz Grande 2505","La Serena"],["Centro de Coquimbo","Bilbao 348","Coquimbo"],
+  ["Mall Plaza","Alberto Solari 1400","La Serena"],["Tierras Blancas","Linares 915","Coquimbo"],["Sindempart","El Sauce 981","Coquimbo"]];
+const dePrueba=()=>D.pedidos.filter(p=>p.origen==="panel"&&p.nombre.startsWith("PRUEBA ")&&p.estado!=="cancelado");
+async function probarRuta(){
+  if(ocupado)return;
+  const hay=dePrueba(),fecha=(D.dias.find((d,i)=>i&&d.cupo)||D.dias[1]).fecha;
+  ocupado=true;$("prueba").disabled=true;$("prueba").textContent=hay.length?"Quitando…":"Cargando…";
+  let error="";
+  try{
+    if(hay.length)for(const p of hay)D=await api("datos","POST",{accion:"pedido",id:p.id,estado:"cancelado"});
+    else for(const [i,[lugar,direccion,comuna]] of PRUEBA.entries())
+      D=await api("datos","POST",{accion:"crear",pedido:{clave:claveNueva(),items:{[TIENDA.PRODUCTS[i%TIENDA.PRODUCTS.length].id]:1},fecha,nombre:"PRUEBA "+lugar,contacto:"",correo:"",comuna,direccion,referencia:"",pago:"Transferencia",envio:null}});
+  }catch(e){error=e.message}
+  ocupado=false;
+  if(!D)return;
+  hoja=hay.length||error?"":fecha;pintar();
+  if(!hay.length&&!error){abrirTab($("t-pedidos"));scrollTo(0,0)}
+  avisar(error||(hay.length?"Entregas de prueba quitadas.":"Listo. Ahora toca “Ordenar la ruta”."));
+}
 function pintarAjustes(){
   const a=D.ajustes,op=v=>Array.from({length:24},(_,h)=>`<option value="${h}"${h===v?" selected":""}>${hh(h)}</option>`).join("");
   $("ajustes").innerHTML=`<form class="tarjeta" id="ajForm" style="margin-top:24px">
@@ -691,6 +712,8 @@ function pintarAjustes(){
     <label class="sabor" style="margin-top:8px">Avisarme a este correo cada vez que entre un pedido<input type="checkbox" role="switch" id="aAvisar"${a.avisar?" checked":""}></label></fieldset>
     <div class="acc"><button class="btn">Guardar ajustes</button></div></form>
     <div class="tarjeta"><h3>Conexiones</h3><p class="con"><span>Google Maps, para el envío</span><b>${D.conexiones.mapa?"Lista":"Falta"}</b></p><p class="con"><span>Correo, para códigos, avisos y novedades</span><b>${D.conexiones.correo?"Lista":"Falta"}</b></p><p class="con"><span>SumUp, para pagar con tarjeta</span><b>${D.conexiones.tarjeta?"Lista":"Falta"}</b></p><p class="con"><span>SumUp, para tus ventas en persona</span><b>${D.conexiones.ventas?"Lista":"Falta"}</b></p></div>
+    <div class="tarjeta"><h3>Probar la ruta</h3><p class="suave">${dePrueba().length?"Hay entregas de prueba cargadas. Al quitarlas, sus galletas vuelven a la venta.":`Carga ${PRUEBA.length} entregas de prueba en lugares conocidos de Coquimbo y La Serena, con 1 galleta cada una. Se quitan todas juntas desde aquí.`}</p>
+      <div class="acc"><button type="button" class="btn claro" id="prueba">${dePrueba().length?"Quitar entregas de prueba":"Cargar entregas de prueba"}</button></div></div>
     <button type="button" class="liga" id="salir" style="margin-top:18px">Cerrar sesión</button>`;
 }
 $("ajustes").addEventListener("submit",e=>{e.preventDefault();ajSucio=false;
@@ -702,6 +725,7 @@ $("ajustes").addEventListener("click",async e=>{
   if(e.target.id==="verCal"){abrirTab($("t-cupos"));$("t-cupos").focus();return}
   if(e.target.id==="masTramo"){ajSucio=true;$("aTramos").insertAdjacentHTML("beforeend",filaTramo());$("aTramos").lastElementChild.querySelector("input").focus();return}
   if(e.target.closest("[data-quitar]")){ajSucio=true;e.target.closest(".tramo").remove();$("masTramo").focus();return}
+  if(e.target.id==="prueba"){probarRuta();return}
   if(e.target.id==="salir"){try{await api("entrar","DELETE");D=null;ajSucio=false;mostrarEntrar()}catch(e){avisar(e.message)}}});
 
 function pintar(){

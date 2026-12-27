@@ -97,6 +97,13 @@ const TABLAS = `
   alter table novedades add column if not exists faltan jsonb not null default '[]';
   /* Cuándo se dio de baja de las novedades: después de eso, solo vuelve si entra con su código */
   alter table clientes add column if not exists baja timestamptz;
+  /* Depto, block o seña para encontrar la casa. Va aparte de la dirección para no confundir al mapa */
+  alter table pedidos add column if not exists referencia text not null default '';
+  alter table clientes add column if not exists referencia text not null default '';
+  /* Ubicación de cada entrega, para ordenar la ruta sin volver a buscarla. Se borra cuando pasa el día */
+  alter table pedidos add column if not exists punto jsonb;
+  /* La ruta de cada día: los pedidos en orden y los que no se pudieron ubicar */
+  create table if not exists rutas (fecha date primary key, orden jsonb not null, fuera jsonb not null, km int not null, minutos int not null);
   create table if not exists secretos (clave text primary key, valor text not null);`;
 const ESQUEMA = createHash("sha256").update(TABLAS).digest("hex");
 
@@ -198,10 +205,10 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning *, fecha::text as fecha`,
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning *, fecha::text as fecha`,
       [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
-        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence]);
+        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia]);
     if (p.correo) await guardarCliente(c, p, verificado);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
@@ -209,9 +216,28 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence
      from pedidos where fecha >= $1 or estado = 'activo' order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
+}
+
+/* ---- Ruta de reparto ---- */
+
+/* Las entregas pendientes de ese día. De paso borra las ubicaciones de los días que ya pasaron */
+export async function paradas(fecha) {
+  const b = await base();
+  await b.query("update pedidos set punto = null where punto is not null and fecha < $1", [local(new Date()).fecha]);
+  return (await b.query("select id, direccion, comuna, punto from pedidos where fecha = $1 and estado = 'activo' and (vence is null or pagado) order by id", [fecha])).rows;
+}
+export async function guardarPunto(id, punto) { await (await base()).query("update pedidos set punto = $2 where id = $1", [id, JSON.stringify(punto)]); }
+export async function guardarRuta(fecha, { orden, fuera, km, minutos }) {
+  await (await base()).query(`insert into rutas values ($1,$2,$3,$4,$5)
+    on conflict (fecha) do update set orden = excluded.orden, fuera = excluded.fuera, km = excluded.km, minutos = excluded.minutos`,
+    [fecha, JSON.stringify(orden), JSON.stringify(fuera), km, minutos]);
+}
+export async function listarRutas() {
+  const r = await (await base()).query("select fecha::text as fecha, orden, fuera, km, minutos from rutas where fecha >= $1", [local(new Date()).fecha]);
+  return Object.fromEntries(r.rows.map(({ fecha, ...x }) => [fecha, x]));
 }
 
 /* El envío no se cambia mientras alguien está pagando con tarjeta: el cobro ya tiene su monto.
@@ -460,21 +486,22 @@ export async function excedido(tipo, quien, maximo, minutos) {
    salvo que esa persona se haya dado de baja. */
 async function guardarCliente(c, p, verificado) {
   await c.query(
-    `insert into clientes (correo, nombre, contacto, comuna, direccion, promos, promos_desde)
-     values ($1,$2,$3,$4,$5,$6::boolean, case when $6 then now() end)
+    `insert into clientes (correo, nombre, contacto, comuna, direccion, promos, promos_desde, referencia)
+     values ($1,$2,$3,$4,$5,$6::boolean, case when $6 then now() end, $8)
      on conflict (correo) do update set
        nombre = case when $7::boolean then excluded.nombre else clientes.nombre end,
        contacto = case when $7 then excluded.contacto else clientes.contacto end,
        comuna = case when $7 then excluded.comuna else clientes.comuna end,
        direccion = case when $7 then excluded.direccion else clientes.direccion end,
+       referencia = case when $7 then excluded.referencia else clientes.referencia end,
        baja = case when not $7 or excluded.promos = clientes.promos then clientes.baja when excluded.promos then null else now() end,
        promos = case when $7 then excluded.promos else clientes.promos or (excluded.promos and clientes.baja is null) end,
        promos_desde = case when ($7 or clientes.baja is null) and excluded.promos and not clientes.promos then now() else clientes.promos_desde end`,
-    [p.correo, p.nombre, p.contacto, p.comuna, p.direccion, p.promos, verificado]);
+    [p.correo, p.nombre, p.contacto, p.comuna, p.direccion, p.promos, verificado, p.referencia]);
 }
 
 export async function leerCliente(correo) {
-  const r = await (await base()).query("select correo, nombre, contacto, comuna, direccion, promos from clientes where correo = $1", [correo]);
+  const r = await (await base()).query("select correo, nombre, contacto, comuna, direccion, referencia, promos from clientes where correo = $1", [correo]);
   return r.rows[0] ?? null;
 }
 
@@ -483,7 +510,7 @@ export async function listarClientes() {
     `with v as (select * from pedidos where estado <> 'cancelado' and correo <> ''),
        s as (select correo, key as sabor, row_number() over (partition by correo order by sum(value::int) desc, key) as lugar
              from v, jsonb_each_text(items) group by correo, key)
-     select c.correo, c.nombre, c.contacto, c.comuna, c.direccion, c.promos,
+     select c.correo, c.nombre, c.contacto, c.comuna, c.direccion, c.referencia, c.promos,
        count(v.id)::int as pedidos, coalesce(sum(v.total), 0)::int as gastado, max(v.fecha)::text as ultimo,
        (select sabor from s where s.correo = c.correo and lugar = 1) as favorita
      from clientes c left join v on v.correo = c.correo group by c.correo order by max(v.fecha) desc nulls last, c.nombre`);
@@ -499,7 +526,7 @@ export async function borrarCliente(correo) {
     await c.query("delete from codigos where correo = $1", [correo]);
     if (!(await c.query("delete from clientes where correo = $1", [correo])).rowCount) throw new Aviso("Ese cliente no existe.", 404);
     await c.query("update novedades set faltan = faltan - $1::text", [correo]);
-    await c.query("update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', correo = '' where correo = $1", [correo]);
+    await c.query("update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null, correo = '' where correo = $1", [correo]);
   });
 }
 

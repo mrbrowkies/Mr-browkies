@@ -1,14 +1,14 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, estado, guardarAjustes, inicioVentas, listarApartados, listarClientes, listarPedidos, listarVentas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes } from "../_lib/db.mjs";
+import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
-import { hayMapa, MAXIMO_DIARIO } from "../_lib/mapa.mjs";
+import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
 import { hayVentas, revisarVentas } from "../_lib/ventas.mjs";
 import { Aviso, validarAjustes, validarApartado, validarClave, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
 const todo = async () => ({
-  ...(await estado()), pedidos: await listarPedidos(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
+  ...(await estado()), pedidos: await listarPedidos(), rutas: await listarRutas(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
   ventas: await listarVentas(), revision: hayVentas() ? await ultimaRevision("sumup") : null,
   envioAgotado: hayMapa() && await cuantosIntentos("envio_dia") > MAXIMO_DIARIO,
   conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago(), ventas: hayVentas() },
@@ -32,6 +32,26 @@ const ACCIONES = {
       if (p?.vence && await anularPago(p) === "pagado") throw new Aviso("Ese pedido se acaba de pagar. Si lo cancelas, devuelve la plata en SumUp.", 409);
     }
     if (!await cambiarPedido(id, { pagado, estado, envio, igual: igual === true })) throw new Aviso("Ese pedido no existe.", 404);
+  },
+  async ruta({ fecha }) {
+    if (!esFecha(fecha)) throw new Aviso("Día no válido.");
+    const { ajustes } = await estado();
+    if (!envioActivo(ajustes)) throw new Aviso("Para ordenar la ruta, escribe tu punto de partida en Ajustes.", 409);
+    const ps = await paradas(fecha), con = ps.filter(p => p.direccion);
+    if (!con.length) throw new Aviso("Ese día no tiene entregas pendientes con dirección.", 409);
+    if (con.length > MAXIMO_PARADAS) throw new Aviso(`Google ordena hasta ${MAXIMO_PARADAS} entregas y quedan ${con.length}. Marca algunas como entregadas e inténtalo de nuevo.`, 409);
+    if (await excedido("ruta", "todos", 20, 1440)) throw new Aviso("Ya ordenaste la ruta muchas veces hoy. Inténtalo mañana.", 429);
+    let r;
+    try {
+      await Promise.all(con.filter(p => !p.punto).map(async p => {
+        p.punto = (await ubicar(p.direccion, p.comuna))?.latLng;
+        if (p.punto) await guardarPunto(p.id, p.punto);
+      }));
+      const van = con.filter(p => p.punto);
+      if (van.length) { r = await ordenar(ajustes.partida, van.map(p => p.punto)); r.orden = r.orden.map(i => van[i].id); }
+    } catch (e) { console.error("Ruta:", e.message); throw new Aviso("Google Maps no pudo ordenar la ruta. Inténtalo en un momento.", 502); }
+    if (!r) throw new Aviso("No encontramos ninguna de esas direcciones en el mapa. Revísalas antes de salir.", 409);
+    await guardarRuta(fecha, { ...r, fuera: ps.filter(p => !r.orden.includes(p.id)).map(p => p.id) });
   },
   async dia({ fecha, cupo }) {
     if (!esFecha(fecha) || !(cupo === null || (Number.isInteger(cupo) && cupo >= 0 && cupo <= 1000))) throw new Aviso("Revisa el máximo de ese día.");

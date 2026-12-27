@@ -37,13 +37,14 @@ globalThis.fetch = async (url, o) => {
   }
   if (google.falla) return new Response("", { status: 500 });
   if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna, types: ["locality", "political"] }, { long_name: "Coquimbo", types: ["administrative_area_level_1", "political"] }], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
+  if (u.host === "routes.googleapis.com" && /optimizeWaypointOrder/.test(o.body)) { const b = google.ruta = JSON.parse(o.body); return r({ routes: [{ distanceMeters: 18400, duration: "2700s", optimizedIntermediateWaypointIndex: b.intermediates.length > 1 ? b.intermediates.map((_, i) => i).reverse() : [-1] }] }); }
   if (u.host === "routes.googleapis.com") return r({ routes: [{ distanceMeters: google.metros }] });
   throw new Error("Salida inesperada: " + u.host);
 };
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -242,6 +243,38 @@ test("entrar con el código del correo muestra los datos guardados", async () =>
   assert.equal((await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo })).s, 401, "sirve una sola vez");
   assert.equal(await verCuenta(), null);
   assert.equal(await verCuenta(r.cookie.slice(0, -1) + (r.cookie.endsWith("0") ? "1" : "0")), null);
+});
+
+test("la referencia se guarda aparte, no cambia el envío y se borra con el cliente", async () => {
+  const c = await sesion(), { cotizacion } = await cotizar();
+  assert.equal((await enviar({ cotizacion, total: 15300, referencia: "  depto  302 " + "x".repeat(100) })).s, 201);
+  await enviar({ referencia: "de otra persona" });
+  const d = await accion({ accion: "ajustes", cambios: {} }, c), p = d.pedidos[0];
+  assert.equal(p.direccion, "Calle 1"); assert.ok(p.referencia.startsWith("depto 302")); assert.equal(p.referencia.length, 80);
+  assert.equal(d.clientes[0].referencia, p.referencia);
+  assert.equal((await db.leerCliente("ana@example.com")).referencia, p.referencia);
+  for (const x of d.pedidos) await accion({ accion: "pedido", id: x.id, estado: "entregado" }, c);
+  const r = await accion({ accion: "borrar_cliente", correo: "ana@example.com" }, c);
+  assert.deepEqual(r.pedidos.map(x => x.referencia), ["", ""]);
+});
+
+test("ordena la ruta del día y deja aparte las direcciones que no ubica", async () => {
+  const c = await sesion(), ruta = () => accion({ accion: "ruta", fecha: pasado }, c);
+  assert.equal((await accion({ accion: "ruta", fecha: pasado })).s, 401);
+  assert.equal((await ruta()).s, 409, "sin entregas");
+  await enviar(); await enviar(); await enviar({ pago: "Transferencia" });
+  await accion({ accion: "crear", pedido: pedido({ direccion: "", contacto: "" }) }, c);
+  let d = await ruta(); const ids = d.pedidos.map(p => p.id);
+  assert.equal(d.s, 200);
+  assert.deepEqual(d.rutas[pasado], { orden: ids.slice(0, 3).reverse(), fuera: [ids[3]], km: 18, minutos: 45 });
+  assert.deepEqual(google.ruta.origin, google.ruta.destination);
+  assert.ok(!("punto" in d.pedidos[0]));
+  /* la segunda vez no vuelve a buscar las direcciones, y lo entregado sale de la ruta */
+  google.tipos = null;
+  await accion({ accion: "pedido", id: ids[0], estado: "entregado" }, c); await accion({ accion: "pedido", id: ids[1], estado: "cancelado" }, c);
+  assert.deepEqual((await ruta()).rutas[pasado].orden, [ids[2]]);
+  google.falla = true; assert.equal((await ruta()).s, 502);
+  assert.deepEqual((await accion({ accion: "ajustes", cambios: {} }, c)).rutas[pasado].orden, [ids[2]], "si falla, queda la anterior");
 });
 
 test("no revela quién es cliente y limita los intentos", async () => {

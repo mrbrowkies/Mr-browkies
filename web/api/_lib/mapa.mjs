@@ -18,7 +18,7 @@ async function pedir(url, opciones = {}) {
 }
 
 /* null si no encuentra la dirección dentro de la comuna */
-async function ubicar(direccion, comuna) {
+export async function ubicar(direccion, comuna) {
   const q = new URLSearchParams({
     address: `${direccion}, ${comuna}, Región de Coquimbo, Chile`, components: "country:CL", region: "cl", language: "es", key: process.env.GOOGLE_MAPS_KEY,
   });
@@ -27,6 +27,22 @@ async function ubicar(direccion, comuna) {
   if (d.status !== "OK") throw new Error("Geocoding: " + d.status);
   const x = d.results.find(r => r.types.some(t => PRECISOS.includes(t)) && r.address_components.some(c => c.long_name === comuna && c.types.some(t => DE_COMUNA.includes(t))));
   return x ? { latLng: { latitude: x.geometry.location.lat, longitude: x.geometry.location.lng }, nombre: x.formatted_address.replace(/, Chile$/, "") } : null;
+}
+
+/* Google ordena hasta 25 paradas por consulta. Las primeras 5.000 del mes son gratis */
+export const MAXIMO_PARADAS = 25;
+
+/* La vuelta más corta: sale de la cocina, pasa por todos los puntos y regresa. Devuelve el orden, los km y los minutos manejando */
+export async function ordenar(partida, puntos) {
+  const cocina = { address: partida };
+  const d = await pedir("https://routes.googleapis.com/directions/v2:computeRoutes", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GOOGLE_MAPS_KEY, "x-goog-fieldmask": "routes.optimizedIntermediateWaypointIndex,routes.distanceMeters,routes.duration" },
+    body: JSON.stringify({ origin: cocina, destination: cocina, intermediates: puntos.map(latLng => ({ location: { latLng } })), travelMode: "DRIVE", optimizeWaypointOrder: true, regionCode: "CL" }),
+  });
+  const r = d.routes?.[0], orden = puntos.length === 1 ? [0] : r?.optimizedIntermediateWaypointIndex;
+  if (!r || orden?.length !== puntos.length || new Set(orden).size !== puntos.length || orden.some(i => !puntos[i])) throw new Error("Google Maps no entregó una ruta completa");
+  return { orden, km: Math.round((r.distanceMeters ?? 0) / 1000), minutos: Math.round((parseInt(r.duration, 10) || 0) / 60) };
 }
 
 /* { km, nombre } o null si no ubica la dirección */

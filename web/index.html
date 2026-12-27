@@ -475,6 +475,8 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <div class="ancho"><label for="direccion">Dirección</label>
             <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector" aria-describedby="envioNota">
             <p class="envio-nota" id="envioNota" role="status" hidden></p></div>
+            <div class="ancho"><label for="referencia">Depto, block o referencia (opcional)</label>
+            <input id="referencia" type="text" maxlength="80" autocomplete="address-line2" placeholder="Ej: depto 302, portón café"></div>
             <div><label for="nombre">Nombre</label>
             <input id="nombre" type="text" maxlength="60" autocomplete="name" placeholder="Tu nombre"></div>
             <div data-modo="web" hidden><label for="correo">Correo</label>
@@ -653,9 +655,9 @@ let modo="ig",dias=[],diasFirma="",fecha="",enviando=false,eligioIg=false;
 /* envío: `tramos` es null si se cobra aparte. `cot` es la respuesta para la dirección escrita */
 let tramos=null,cot=null;
 const cotizaciones=new Map();
-const datosCliente=["nombre","direccion","cuando"].map(id=>document.getElementById(id));
+const datosCliente=["nombre","direccion","cuando","referencia"].map(id=>document.getElementById(id));
 datosCliente.forEach(el=>el.addEventListener("input",render));
-const [nombre,direccion,cuando]=datosCliente;
+const [nombre,direccion,cuando,referencia]=datosCliente;
 
 const calc=()=>TIENDA.calcular(cart,cot?.precio);
 const gal=k=>k+(k===1?" galleta":" galletas");
@@ -712,7 +714,7 @@ function render(){
   document.getElementById("msg").value = okMin
     ? `¡Hola Mr Browkies! Quiero hacer este pedido:\n${lines.map(({p,q})=>`• ${q} × ${p.name} (${clp(q*p.price)})`).join("\n")}\n`+
       (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
-      `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: ${entrega.selectedOptions[0].text}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía: ${cuando.value.trim()}`
+      `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: ${entrega.selectedOptions[0].text}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${[direccion,referencia].map(e=>e.value.trim()).filter(Boolean).join(", ")}\nDía: ${cuando.value.trim()}`
     : "";
   decir("");pintarMix();
   if(typeof updateBar==="function")updateBar();
@@ -816,7 +818,8 @@ function ponerCuenta(c,pisar){
     $("cuentaForm").hidden=true;$("cuentaNombre").textContent=c.nombre.split(" ")[0];
     const vacia=!direccion.value;
     [[nombre,c.nombre],[contacto,c.contacto],[direccion,c.direccion]].forEach(([el,v])=>{if(pisar||!el.value)el.value=v});
-    if(pisar||vacia)entrega.value=c.comuna;
+    /* La referencia es de esa dirección: no se mezcla con otra ya escrita */
+    if(pisar||vacia){entrega.value=c.comuna;referencia.value=c.referencia}
     correo.value=c.correo;promos.checked=c.promos;cotizar();
   }
   try{c?localStorage.setItem("mrb-cuenta","1"):localStorage.removeItem("mrb-cuenta")}catch(e){}
@@ -835,7 +838,7 @@ $("cuentaForm").addEventListener("submit",async e=>{
 });
 $("cuentaSalir").addEventListener("click",async()=>{
   try{await pedirCuenta("DELETE")}catch(e){return}
-  ponerCuenta(null);[nombre,contacto,direccion,correo].forEach(el=>el.value="");promos.checked=false;$("cuentaAbrir").setAttribute("aria-expanded","false");cotizar();$("cuentaAbrir").focus();
+  ponerCuenta(null);[nombre,contacto,direccion,referencia,correo].forEach(el=>el.value="");promos.checked=false;$("cuentaAbrir").setAttribute("aria-expanded","false");cotizar();$("cuentaAbrir").focus();
 });
 document.querySelector('a[href="#privacidad"]').addEventListener("click",()=>{$("privacidad").open=true});
 let buscoCuenta=false;
@@ -901,7 +904,7 @@ confirmar.addEventListener("click",async()=>{
   }
   if(cot?.estado==="fuera"){avisarEn("direccion",`Por ahora repartimos hasta ${cot.maximo} km. Escríbenos por Instagram y vemos si podemos llegar.`);return}
   const {total}=calc();
-  const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),cotizacion:cot?.cotizacion,pago:pago.value};
+  const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),referencia:referencia.value.trim(),cotizacion:cot?.cotizacion,pago:pago.value};
   /* misma clave al reintentar el mismo pedido: así no se duplica */
   const firma=JSON.stringify(datos);
   if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
@@ -972,7 +975,7 @@ async function volverAlPedido(aviso){
   porPagar=null;intento={};try{localStorage.removeItem("mrb-pago")}catch(e){}
   verPagando(false);
   /* El navegador puede haber borrado lo que estaba escrito */
-  if(g.fecha){nombre.value=g.nombre;correo.value=g.correo;contacto.value=g.contacto;direccion.value=g.direccion;entrega.value=g.comuna;promos.checked=g.promos;fecha=g.fecha}
+  if(g.fecha){nombre.value=g.nombre;correo.value=g.correo;contacto.value=g.contacto;direccion.value=g.direccion;referencia.value=g.referencia||"";entrega.value=g.comuna;promos.checked=g.promos;fecha=g.fecha}
   await cargarDias();
   if(pago.querySelector('[value="Tarjeta"]'))pago.value="Tarjeta";
   await cotizar();render();decir(aviso,Boolean(aviso));

@@ -70,7 +70,7 @@ export function validarPedido(b, { manual = false, envio = null } = {}) {
   return {
     clave: b.clave, items, galletas: c.n, subtotal: c.sub, descuento: c.desc, envio, total: c.total,
     correo: correo ?? "", promos: !manual && b.promos === true,
-    nombre, contacto: contacto ?? "", direccion, comuna: b.comuna, pago: b.pago, fecha: b.fecha,
+    nombre, contacto: contacto ?? "", direccion, referencia: texto(b.referencia, 80), comuna: b.comuna, pago: b.pago, fecha: b.fecha,
   };
 }
 

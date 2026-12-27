@@ -71,6 +71,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - **Mascota:** Bruki, una galleta con sombrero. Por ahora no aparece en la página; se espera un mejor diseño.
 - **Estilo de la página:** limpia y blanca, sin amarillo, sin exceso de café y sin contornos en las galletas.
 - **Recuadros de la página:** todos con la misma esquina, sombra y espacio interior (`--r`, `--sombra` y `--pad` en `web/index.html`).
+- **Movimiento de la página:** corto y suave, y solo cuando ayuda a entender qué cambió (`--rebote` y `--suave` en `web/index.html`): los botones se hunden al apretar, los precios cuentan hasta su valor, el color del día se desliza, las líneas del pedido y las preguntas abren y cierran su espacio, y lo que se quita del pedido se puede deshacer. Nada que dependa del mouse. Si el celular tiene “reducir movimiento”, no se anima.
 - **Tono:** cercano y directo, tuteando, antojable. Hablar de "galletas" o "cookies" y de pedir "por interno".
 
 ## Proyecto

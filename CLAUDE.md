@@ -66,7 +66,9 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
   | Botones y acciones importantes ("Pedir", "Ver la carta") | Marrón Cacao, el rojizo del recuadro "MR." | `#5A231C` |
   | Texto y títulos | Marrón Espresso | `#291612` |
   | Etiquetas de precio y fondo de las fotos | Beige claro | `#F4E9D8` |
-  | Etiquetas de estado en el panel | Beige Galleta | `#F1E1B8` |
+  | Etiquetas del panel que no son de pago | Beige Galleta | `#F1E1B8` |
+
+  En el panel, la etiqueta de pago de cada pedido va en verde con ✓ si está pagado, en naranjo si falta pagar y en rojo si se pasó el plazo para transferir (`pago` en `web/panel/index.html`). Los tres colores son solo para eso.
 
   Los colores de la página mandan por sobre el manual de marca.
 - **Tipografías web:** Jost para títulos y Poppins para texto y etiquetas pequeñas. Son equivalentes cercanas a las del manual de marca.

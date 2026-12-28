@@ -58,10 +58,16 @@ header img{height:33px;width:auto;display:block}
 .comuna .suave{font-family:var(--body);font-weight:400;margin-left:4px}
 .ped .datos a{color:var(--brown);font-weight:600;white-space:nowrap}
 .ped .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.ped h3{font-size:1.25rem}
+.ped h3{font-size:1.25rem;min-width:0;overflow-wrap:anywhere}
+.ped .cab>:first-child{min-width:0}
+.ped .lado{text-align:right;flex:none}
 .ped .monto{text-align:right;font:800 1.25rem/1.15 var(--head);font-variant-numeric:tabular-nums}
 .estado{display:inline-block;font:600 .8rem/1 var(--body);padding:.45em .7em;border-radius:99px;background:var(--beige);margin-top:6px;white-space:nowrap}
 .estado.ok{background:var(--claro);color:var(--muted)}
+/* El pago: verde con ✓ si está listo, naranjo si falta, rojo si se pasó el plazo. Siempre con palabras, no solo el color */
+.estado.listo{background:#D9EEDC;color:#1B5530}
+.estado.falta{background:#FFDDB8;color:#733600}
+.estado.tarde{background:#A3211B;color:#fff}
 .ped .items{margin-top:8px;font-weight:500}
 .ped .datos{margin-top:3px;color:var(--muted);font-size:.94rem;overflow-wrap:anywhere}
 .acc{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
@@ -74,7 +80,7 @@ header img{height:33px;width:auto;display:block}
 .hoja .dir small{display:block;font:400 .94rem/1.4 var(--body);color:var(--muted)}
 .num{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;margin-right:.5em;border-radius:99px;background:var(--brown);color:#fff;font-size:1rem}
 .pasado .num{background:var(--claro);color:var(--muted)}
-.hoja .debe{margin-top:6px;font-weight:600;color:#A3211B}
+.hoja .debe{margin-top:6px;font-weight:600;color:#733600}
 .pasa h2::first-letter{text-transform:uppercase}.pasa h2{font-size:1.35rem}
 label{display:block;font-weight:600;font-size:.92rem;margin-top:14px}
 input,select,textarea{width:100%;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 16px/1.4 var(--body);padding:11px 12px}
@@ -394,11 +400,20 @@ const boton=p=>(t,x,c="liga")=>`<button type="button" class="${c}" data-id="${p.
 const deuda=p=>p.pagado&&p.recibido!==null?Math.max(0,p.total-p.recibido):0;
 const sumar=ps=>ps.reduce((s,p)=>{for(const id in p.items)s[id]=(s[id]||0)+p.items[id];return s},{});
 const lista=s=>`<ul>${TIENDA.PRODUCTS.filter(p=>s[p.id]).map(p=>`<li><b>${s[p.id]}</b> ${esc(p.name)}</li>`).join("")}</ul>`;
+function pago(p){
+  const e=(c,x)=>`<span class="estado ${c}">${x}</span>`,entregado=p.estado==="entregado";
+  if(p.estado==="cancelado")return e("ok","Cancelado");
+  if(deuda(p))return e("falta","Falta el envío");
+  if(p.pagado)return e("listo",entregado?"✓ Entregado y pagado":`✓ Pagado${p.pago==="Tarjeta"?" con tarjeta":""}`);
+  if(entregado)return e("falta","Entregado · sin pagar");
+  if(p.vence)return e("falta","Pagando con tarjeta");
+  if(atrasado(p))return e("tarde","Se pasó el plazo");
+  return e("falta",p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":"Falta transferencia");
+}
 function tarjeta(p){
   const debe=deuda(p);
   const pagando=p.estado==="activo"&&p.vence&&!p.pagado;
-  const est=pagando?'<span class="estado">Pagando con tarjeta</span>':p.estado!=="activo"?`<span class="estado ok">${p.estado==="cancelado"?"Cancelado":"Entregado"+(p.pagado?"":" · sin pagar")}</span>`
-    :debe?'<span class="estado">Falta el envío</span>':p.pagado?`<span class="estado ok">Pagado${p.pago==="Tarjeta"?" con tarjeta":""}</span>`:`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":atrasado(p)?"Se pasó el plazo":"Falta transferencia"}</span>`;
+  const est=pago(p);
   const items=TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ");
   const b=boton(p);
   const mapa=p.direccion?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Ver mapa</a>`:"";
@@ -426,7 +441,7 @@ function parada(p,n,conComuna){
     p.envio===null&&(envioActivo()?"Falta el valor del envío":"El envío se paga al recibir")].filter(Boolean).join(". ");
   const ir=p.direccion?`<a class="btn claro" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Cómo llegar</a>`:"";
   return `<article class="tarjeta ped${listo?" pasado":""}">
-    <div class="cab"><h3>${n?`<span class="num">${n}</span>`:""}${esc(p.nombre)}</h3><span class="suave">${esc(p.codigo)}</span></div>
+    <div class="cab"><h3>${n?`<span class="num">${n}</span>`:""}${esc(p.nombre)}</h3><div class="lado"><span class="suave">${esc(p.codigo)}</span><br>${pago(p)}</div></div>
     <p class="items">${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ")}</p>
     ${listo?"":`<p class="dir">${esc([p.direccion||"Sin dirección anotada",conComuna&&p.comuna].filter(Boolean).join(", "))}${p.referencia?`<small>${esc(p.referencia)}</small>`:""}</p>`}
     ${nota?`<p class="debe">${nota}</p>`:""}

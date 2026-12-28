@@ -33,7 +33,7 @@ export const enviarCodigo = (correo, codigo, respuestas) => sinFallar(enviar("em
 
 const detalle = p => TIENDA.PRODUCTS.filter(x => p.items[x.id]).map(x => `${p.items[x.id]} × ${x.name}`).join("\n");
 
-/* Te avisa que entró un pedido de la página, si está activado en Ajustes. Va al mismo correo de las respuestas.
+/* Te avisa que entró un pedido de la página, si está activado en Más, Pagos y correo. Va al mismo correo de las respuestas.
    No lleva nombre, contacto ni dirección: esos datos se ven en el panel. */
 export function enviarAviso(p, ajustes) {
   if (!hayCorreo() || !ajustes.respuestas || !ajustes.avisar) return;

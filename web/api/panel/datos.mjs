@@ -36,7 +36,7 @@ const ACCIONES = {
   async ruta({ fecha }) {
     if (!esFecha(fecha)) throw new Aviso("Día no válido.");
     const { ajustes } = await estado();
-    if (!envioActivo(ajustes)) throw new Aviso("Para ordenar la ruta, escribe tu punto de partida en Ajustes.", 409);
+    if (!envioActivo(ajustes)) throw new Aviso("Para ordenar la ruta, escribe tu punto de partida en Más, Envío y ruta.", 409);
     const ps = await paradas(fecha), con = ps.filter(p => p.direccion);
     if (!con.length) throw new Aviso("Ese día no tiene entregas pendientes con dirección.", 409);
     if (con.length > MAXIMO_PARADAS) throw new Aviso(`Google ordena hasta ${MAXIMO_PARADAS} entregas y quedan ${con.length}. Marca algunas como entregadas e inténtalo de nuevo.`, 409);

@@ -132,7 +132,7 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .mix h3{font-size:clamp(1.8rem,3vw,2.2rem)}
 .mix p{margin-top:6px}
 .mix-buy{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
-.mix-price{font:800 1.7rem/1 var(--f-head);font-variant-numeric:tabular-nums}
+.mix-price{font:800 1.4rem/1 var(--f-head);font-variant-numeric:tabular-nums}
 @media (max-width:760px){.mix{grid-template-columns:1fr;margin-top:16px}.mix-buy{gap:12px}}
 
 /* sections */
@@ -229,6 +229,10 @@ p{text-wrap:pretty}
 .vaciar{background:none;border:0;padding:15px 8px;font:600 .93rem/1 var(--f-body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar,.box .actions .enlace{margin:0 auto}}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+/* La ley pide que este aviso no sea más chico que los precios: el mayor es 1.4rem */
+.retracto{font:700 1.4rem/1.25 var(--f-head);margin:0 0 22px}
+.retracto small{display:block;font:400 .93rem/1.5 var(--f-body);color:var(--muted);margin-top:4px}
+.box .retracto{margin:18px 0 0}
 .falta{color:#A3211B;font-weight:600;font-size:.92rem;margin-top:6px}
 .box [aria-invalid=true]{border-color:#A3211B}
 .toast{font-size:.92rem;color:var(--brown);font-weight:600;min-height:1.4em;margin-top:10px}
@@ -342,6 +346,7 @@ details li b{color:var(--ink);font-weight:600}
 footer{background:var(--bg);border-top:1px solid var(--line);padding-block:40px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
 footer .logo{height:64px}
+footer .legal{display:inline-block;padding:12px 0}
 footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
 #listoTitulo:focus,#pagandoTitulo:focus,#tuPedido:focus{outline:none}#pagandoNota{margin-top:10px}
 </style>
@@ -386,6 +391,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         <li><b>10% dcto.</b> desde 6</li>
         <li><b>1 día antes</b> a cualquier hora</li>
       </ul>
+      <p class="retracto">Sin derecho a retracto: son alimentos frescos. <small>Igual puedes cancelar sin costo hasta el día anterior a la entrega. <a href="terminos/#cancelar">Ver las condiciones</a></small></p>
       <div class="menu" id="menu"></div>
       <div class="mix">
         <div>
@@ -508,6 +514,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <p class="nota" data-modo="web" hidden>Guardamos tus datos para entregar tu pedido y recordarlos la próxima vez. <a href="#privacidad">Qué hacemos con ellos</a>. Si tienes alguna alergia, escríbenos antes de pedir.</p>
           <details id="msgWrap" class="vermsg" hidden><summary>Ver el mensaje</summary>
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
+          <p class="retracto" data-modo="web" hidden>Sin derecho a retracto: son alimentos frescos. <small>Puedes cancelar sin costo hasta el día anterior a la entrega. Al confirmar aceptas los <a href="terminos/" target="_blank" rel="noopener">términos y condiciones</a>.</small></p>
           <div class="actions" data-modo="web" hidden>
             <button class="btn" id="confirmar" type="button">Confirmar pedido</button>
             <button class="enlace" type="button" data-cambiar="ig">Prefiero Instagram</button>
@@ -549,6 +556,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
       <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p></details>
+      <details><summary>¿Puedo cancelar o cambiar el día?</summary><p>Sí, hasta el día anterior a la entrega. Si cancelas, te devolvemos todo, incluido el envío. El mismo día ya no hay devolución, porque tus galletas ya están horneadas.</p><p>Si algo llega mal, equivocado o incompleto, escríbenos apenas lo notes, hasta 7 días después de recibirlo: te lo reponemos o te devolvemos el dinero, como prefieras. <a href="terminos/">Términos y condiciones</a></p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
       <details><summary>¿Cómo las caliento?</summary><p>Sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
@@ -573,7 +581,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
       <span class="ig-handle">@mr_browkies</span>
     </a>
-    <p>© <span id="year"></span> Mr Browkies</p>
+    <p>© <span id="year"></span> Mr Browkies · <a class="legal" href="terminos/">Términos y condiciones</a></p>
   </div>
 </footer>
 

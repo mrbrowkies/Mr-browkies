@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Términos y condiciones · Mr Browkies</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/img/isotipo-64.png">
+<link rel="apple-touch-icon" href="/img/isotipo-180.png">
+<meta name="description" content="Cómo funcionan los pedidos, el pago, las entregas, las cancelaciones y las devoluciones en Mr Browkies.">
+<link rel="canonical" href="https://www.mrbrowkies.com/terminos/">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@700;800&family=Poppins:wght@400;600&display=swap">
+<style>
+:root{--ink:#291612;--muted:#6E5A52;--brown:#5A231C;--line:#EFE5DA;--f-head:"Jost","Futura","Avenir Next","Segoe UI",sans-serif;--f-body:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:400 1rem/1.65 var(--f-body)}
+.wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:12px}
+header img{display:block;height:44px;width:auto}
+a{color:var(--brown);font-weight:600;text-underline-offset:3px}
+.volver{display:inline-flex;align-items:center;min-height:44px}
+:focus-visible{outline:3px solid var(--brown);outline-offset:3px;border-radius:8px}
+main{padding-block:40px 56px}
+h1,h2{font-family:var(--f-head);text-wrap:balance;margin:0}
+h1{font-size:clamp(2.1rem,7vw,3.2rem);line-height:1.05;font-weight:800}
+.fecha{color:var(--muted);font-size:.9rem;margin:10px 0 0}
+h2{font-size:1.4rem;line-height:1.2;font-weight:700}
+section{padding-top:32px;scroll-margin-top:8px}
+section p{margin:8px 0 0;color:var(--muted)}
+@media print{header .volver{display:none}section p{color:#000}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a href="/" aria-label="Mr Browkies, inicio"><img src="/img/logo-w.png" alt="Mr Browkies" width="1106" height="336"></a>
+  <a class="volver" href="/#pedir">Volver al pedido</a>
+</div></header>
+<main class="wrap">
+  <h1>Términos y condiciones</h1>
+  <p class="fecha" id="fecha"></p>
+  <div id="texto"></div>
+  <noscript><p>Activa JavaScript para leer los términos, o pídelos por Instagram: @mr_browkies.</p></noscript>
+</main>
+<script src="/datos.js"></script>
+<script src="/terminos/texto.js"></script>
+<script>
+document.getElementById("fecha").textContent="Actualizados el "+ACTUALIZADOS;
+document.getElementById("texto").append(...TERMINOS(TIENDA).map(({t,id,p},i)=>{
+  const s=document.createElement("section"),h=document.createElement("h2");
+  if(id)s.id=id;
+  h.textContent=`${i+1}. ${t}`;
+  s.append(h,...p.map(x=>{const e=document.createElement("p");e.textContent=x;return e}));
+  return s}));
+/* El texto recién se escribió: ahora sí se puede ir al punto del enlace */
+if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+</script>
+</body>
+</html>

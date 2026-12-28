@@ -234,7 +234,8 @@ const verCuenta = async cookie => (await (await cuenta.GET(new Request("http://x
 const codigoDe = async correo => { correos.length = 0; await conCuenta({ accion: "codigo", correo }); return (await buzon())[0].text.match(/\d{6}/)[0]; };
 
 test("entrar con el código del correo muestra los datos guardados", async () => {
-  await enviar(); assert.match((await buzon())[0].subject, /Recibimos tu pedido MB-/);
+  await enviar(); const [aviso] = await buzon(); assert.match(aviso.subject, /Recibimos tu pedido MB-/);
+  for (const c of [aviso.text, aviso.html]) for (const x of ["Sin derecho a retracto", "hasta 7 días", "SERNAC"]) assert.ok(c.includes(x), "copia de los términos: " + x);
   const codigo = await codigoDe("ana@example.com");
   assert.equal((await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo: codigo === "000000" ? "000001" : "000000" })).s, 401);
   const r = await conCuenta({ accion: "entrar", correo: "Ana@Example.com", codigo });

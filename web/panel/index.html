@@ -427,13 +427,14 @@ function abrirRuta(ps,num){
 function pintarHoja(){
   const van=D.pedidos.filter(p=>p.estado!=="cancelado"),ps=van.filter(p=>p.fecha===hoja);
   const dias=[...new Set([hoja,...van.filter(p=>p.fecha>=D.hoy||p.estado==="activo").map(p=>p.fecha)])].sort(),i=dias.indexOf(hoja);
+  const duracion=m=>m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"");
   const faltan=ps.filter(p=>p.estado==="activo"),listos=ps.filter(p=>p.estado==="entregado");
   const r=D.rutas[hoja],num=p=>r?r.orden.indexOf(p.id)+1:0;
   const enRuta=faltan.filter(num).sort((a,b)=>num(a)-num(b)),resto=faltan.filter(p=>!num(p));
   /* Un pedido que entró o se canceló después cambia la ruta */
   const cambio=r&&(resto.some(p=>!r.fuera.includes(p.id))||r.orden.some(id=>!ps.some(p=>p.id===id)));
   const fuera=r?resto.filter(p=>r.fuera.includes(p.id)):[];
-  const ruta=faltan.length&&envioActivo()?`${r?`<p class="suave" style="margin-top:8px">Ruta de ${r.km} km y ${r.minutos} min manejando, ida y vuelta, sin contar las paradas.</p>`:""}
+  const ruta=faltan.length&&envioActivo()?`${r?`<p class="suave" style="margin-top:8px">Ruta de ${r.km} km y ${duracion(r.minutos)} manejando, ida y vuelta, sin contar las paradas.</p>`:""}
     ${cambio?'<p class="debe">Cambiaron los pedidos de este día. Ordena la ruta de nuevo.</p>':""}
     ${r&&fuera.length?`<p class="debe" id="fueraRuta">${fuera.length===1?"1 entrega quedó":fuera.length+" entregas quedaron"} fuera de la ruta: ${esc(fuera.map(p=>p.nombre).join(", "))}. Google Maps no ${fuera.length===1?"la":"las"} incluye. Revisa ${fuera.length===1?"su dirección":"sus direcciones"} antes de salir.</p>`:""}
     <div class="acc">${enRuta.length?abrirRuta(enRuta,num):""}<button type="button" class="${r&&!cambio?"liga":"btn"}" id="ordenar">${r?"Ordenar de nuevo":"Ordenar la ruta"}</button></div>`:"";

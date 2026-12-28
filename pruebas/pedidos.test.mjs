@@ -761,6 +761,11 @@ test("el resumen junta la página, Instagram, SumUp y las apartadas", () => conV
     persona: { ventas: 2, monto: 5000, sabores: { oreo: 2 } }, salidas: { ventas: 0, monto: 0, sabores: { oreo: 3 } },
   });
   assert.deepEqual([d.monto, d.envios, d.sinSabor, d.sinMarcar, d.inicio], [30600, 4000, 1, 1, hoy]);
+  assert.deepEqual([d.dias, d.tramos], [[{ dia: hoy, monto: 30600, ventas: 4 }], [{ desde: hoy.slice(0, 8) + "01", monto: 30600, ventas: 4 }]]);
+  /* La evolución llena con cero las semanas sin ventas */
+  await sql.query("update pedidos set fecha = $1 where id = $2", [sumarDias(hoy, -21), ids[0]]);
+  const s = await ver("resumen=semana&fecha=" + hoy); assert.deepEqual(s.tramos.map(x => x.monto), [12800, 0, 0, 17800]); assert.equal(s.monto, 17800);
+  await sql.query("update pedidos set fecha = $1 where id = $2", [hoy, ids[0]]);
   assert.equal((await ver("resumen=siglo&fecha=" + hoy)).s, 400); assert.equal((await ver("resumen=mes&fecha=x")).s, 400);
   assert.equal((await panel.GET(new Request("http://x/api?resumen=mes&fecha=" + hoy))).status, 401);
 }));
@@ -784,7 +789,7 @@ test("las ventas de antes de conectar SumUp van al resumen una vez y no tocan el
   await otra();
   const d = await ver();
   assert.deepEqual([d.monto, d.canales.persona, d.antiguas, d.sinSabor, d.inicio], [168000, { ventas: 56, monto: 168000, sabores: { "bon-o-bon": 1 } }, 55, 0, null]);
-  assert.deepEqual(d.meses, [{ mes: fecha.slice(0, 7), monto: 168000 }]);
+  assert.deepEqual(d.dias, [{ dia: fecha, monto: 168000, ventas: 56 }]); assert.deepEqual(d.tramos[0], { desde: fecha.slice(0, 8) + "01", monto: 168000, ventas: 56 });
   const p = await get("");
   assert.deepEqual([p.ventas.length, p.stock["bon-o-bon"].disponible], [0, 500]);
   vender([["BON O BON", 1]]);

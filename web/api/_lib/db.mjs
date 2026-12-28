@@ -453,12 +453,12 @@ export async function resumirVentas(desde, hasta) {
   const canales = { pagina: pedidos("web"), instagram: pedidos("panel"), persona: canal({ ventas: ven[0].ventas, monto: ven[0].monto }, venS), salidas: canal({}, sal) };
   return { canales, monto: Object.values(canales).reduce((a, c) => a + c.monto, 0), envios: ped.reduce((a, p) => a + p.envios, 0), sinSabor: ven[0].sin_sabor, antiguas: ven[0].antiguas, sinMarcar: sin[0].n };
 }
-/* Lo vendido en cada mes desde esa fecha, con las mismas reglas del resumen */
-export async function ventasPorMes(desde, hasta) {
-  return (await (await base()).query(`select to_char(dia, 'YYYY-MM') as mes, sum(monto)::int as monto from (
-      select fecha as dia, subtotal - descuento as monto from pedidos where estado <> 'cancelado' and (pagado or estado = 'entregado')
-      union all select (vendida at time zone 'America/Santiago')::date, monto from ventas where medio <> 'Página' and (not ignorada or monto < 0)
-    ) v where dia between $1 and $2 group by 1 order by 1 desc`, [desde, hasta])).rows;
+/* Lo vendido cada día, con las mismas reglas del resumen. Los días sin ventas no vienen */
+export async function ventasPorDia(desde, hasta) {
+  return (await (await base()).query(`select dia::text as dia, sum(monto)::int as monto, sum(n)::int as ventas from (
+      select fecha as dia, subtotal - descuento as monto, 1 as n from pedidos where estado <> 'cancelado' and (pagado or estado = 'entregado')
+      union all select (vendida at time zone 'America/Santiago')::date, monto, case when ignorada then 0 else 1 end from ventas where medio <> 'Página' and (not ignorada or monto < 0)
+    ) v where dia between $1 and $2 group by 1 order by 1`, [desde, hasta])).rows;
 }
 /* Desde qué día se leen las ventas de SumUp. null si ya están también las anteriores */
 export async function inicioVentas() {

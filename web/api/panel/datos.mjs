@@ -1,5 +1,5 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
+import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
@@ -97,10 +97,18 @@ const ACCIONES = {
 
 async function resumen(tipo, fecha) {
   if (!["semana", "mes"].includes(tipo) || !esFecha(fecha)) throw new Aviso("Período no válido.");
-  const hoy = local(new Date()).fecha, p = periodo(tipo, fecha, hoy), [ahora, antes, inicio, meses] = await Promise.all([resumirVentas(p.desde, p.hasta), resumirVentas(p.antes.desde, p.antes.hasta), hayVentas() ? inicioVentas() : null,
-    tipo === "mes" ? ventasPorMes(sumarDias(hoy.slice(0, 8) + "01", -340).slice(0, 8) + "01", hoy) : []]);
+  const hoy = local(new Date()).fecha, p = periodo(tipo, fecha, hoy);
+  /* La evolución muestra 12 meses u 8 semanas, partiendo por la primera con ventas */
+  const parte = periodo(tipo, sumarDias(periodo(tipo, hoy, hoy).desde, tipo === "mes" ? -320 : -49), hoy).desde;
+  const [ahora, antes, inicio, dias] = await Promise.all([resumirVentas(p.desde, p.hasta), resumirVentas(p.antes.desde, p.antes.hasta), hayVentas() ? inicioVentas() : null, ventasPorDia(parte < p.desde ? parte : p.desde, hoy)]);
+  const tramos = [];
+  for (let d = parte; d <= hoy;) {
+    const { desde, fin } = periodo(tipo, d, hoy), suyos = dias.filter(x => x.dia >= desde && x.dia <= fin);
+    if (tramos.length || suyos.length) tramos.push({ desde, monto: suyos.reduce((a, x) => a + x.monto, 0), ventas: suyos.reduce((a, x) => a + x.ventas, 0) });
+    d = sumarDias(fin, 1);
+  }
   /* Solo se compara si el período anterior tiene las mismas fuentes */
-  return { tipo, ...p, ...ahora, inicio, meses, antes: antes.monto > 0 && !(inicio > p.antes.desde) ? antes.monto : null };
+  return { tipo, ...p, ...ahora, inicio, tramos, dias: dias.filter(x => x.dia >= p.desde && x.dia <= p.hasta), antes: antes.monto > 0 && !(inicio > p.antes.desde) ? antes.monto : null };
 }
 
 export const GET = ruta(async (request, contexto) => {

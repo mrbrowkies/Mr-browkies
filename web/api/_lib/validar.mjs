@@ -122,7 +122,7 @@ export function validarNovedad(b) {
   return { asunto, mensaje, clave: b.clave };
 }
 
-/* "78521861-2" o "78.521.861-2" → "78.521.861-2"; null si el dígito verificador no calza */
+/* "12345678-5" → "12.345.678-5"; null si el dígito verificador no calza */
 export function rutLimpio(v) {
   const [, n, d] = /^(\d{7,8})([\dk])$/.exec(v.toLowerCase().replace(/[.\s-]/g, "")) ?? [];
   if (!n) return null;

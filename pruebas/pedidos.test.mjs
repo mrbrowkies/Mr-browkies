@@ -199,6 +199,27 @@ test("el plazo para transferir corre solo cuando se puede pagar y nunca pasa de 
   assert.equal(new Date(t.tope).toLocaleTimeString("en-GB", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" }), "08:00");
 });
 
+test("el respaldo recupera todo en una base vacía y nunca pisa datos", async () => {
+  const c = await sesion(), bajar = async cookie => { const r = await panel.GET(new Request("http://x/api/panel/datos?respaldo=1", { headers: cookie ? { cookie } : {} })); return { s: r.status, r: await r.json() }; };
+  assert.equal((await bajar()).s, 401);
+  await enviar(); await enviar({ nombre: 'Ñuñez "Lalo"; =1+1', referencia: "depto 2" }); await accion({ accion: "dia", fecha: pasado, cupo: 50 }, c);
+  const { r } = await bajar(c), antes = await db.estado();
+  assert.ok(r.tablas.pedidos.length === 2 && !JSON.stringify(r).includes("firma") && !r.tablas.secretos && !r.tablas.codigos);
+  /* Todas las tablas están en el respaldo o se dejaron afuera a propósito */
+  const { rows } = await sql.query("select table_name as t from information_schema.tables where table_schema = 'public'");
+  assert.deepEqual(rows.map(x => x.t).filter(t => !r.tablas[t]).sort(), ["codigos", "intentos", "secretos"]);
+  await assert.rejects(db.restaurar(r), /ya tiene pedidos/);
+  const foto = async () => (await sql.query("select (select jsonb_agg(to_jsonb(p) order by id) from pedidos p) as p, (select jsonb_agg(to_jsonb(x)) from clientes x) as c")).rows[0], f = await foto();
+  await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, stock, clientes, novedades, stock_sumas, ventas, revisiones");
+  await assert.rejects(db.restaurar({ tablas: {} }), /no es un respaldo/);
+  delete r.tablas.pedidos[0].referencia; delete r.tablas.pedidos[1].plazo;
+  await db.restaurar(JSON.parse(JSON.stringify(r)));
+  assert.deepEqual((await foto()).c, f.c); assert.deepEqual((await db.estado()).stock, antes.stock); assert.deepEqual((await db.estado()).cupos, antes.cupos);
+  /* Los números siguen donde iban */
+  assert.equal((await enviar()).s, 201); assert.ok((await sql.query("select max(id) as m from pedidos")).rows[0].m > f.p[1].id);
+  assert.ok((await (await panel.GET(new Request("http://x/api/panel/datos", { headers: { cookie: c } }))).json()).respaldo === null, "la fecha del respaldo se anota después de armarlo");
+});
+
 test("los datos legales se validan y salen en los términos", async () => {
   const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { vendedor: v } }, c);
   assert.equal((await poner({ razon: "Prueba SpA", rut: "12.345.678-9" })).s, 400);

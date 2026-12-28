@@ -1,5 +1,5 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes } from "../_lib/db.mjs";
+import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
@@ -10,6 +10,7 @@ import { Aviso, validarAjustes, validarApartado, validarClave, validarEnvio, val
 const todo = async () => ({
   ...(await estado()), pedidos: await listarPedidos(), rutas: await listarRutas(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
   ventas: await listarVentas(), revision: hayVentas() ? await ultimaRevision("sumup") : null,
+  respaldo: await ultimoRespaldo(),
   envioAgotado: hayMapa() && await cuantosIntentos("envio_dia") > MAXIMO_DIARIO,
   conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago(), ventas: hayVentas() },
 });
@@ -98,6 +99,8 @@ async function resumen(tipo, fecha) {
 export const GET = ruta(async (request, contexto) => {
   exigirSesion(request);
   const q = new URL(request.url).searchParams;
+  if (q.has("respaldo")) { const r = await respaldar(); await anotarRespaldo(); return json(r); }
+  if (q.has("planilla")) return json({ tablas: { pedidos: (await respaldar()).tablas.pedidos } });
   if (q.has("resumen")) return json(await resumen(q.get("resumen"), q.get("fecha")));
   despues(contexto, Promise.all([revisarVencidos(), revisarVentas()]));
   return json(await todo());

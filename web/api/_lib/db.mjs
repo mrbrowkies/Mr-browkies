@@ -583,3 +583,38 @@ export async function soltarNovedad(clave) { await (await base()).query("delete 
 export async function ultimaNovedad() {
   return (await (await base()).query("select clave, asunto, mensaje, creado, enviadas, jsonb_array_length(faltan) as faltan from novedades order by creado desc limit 1")).rows[0] ?? null;
 }
+
+/* ---- respaldo ----
+   Copia de todo lo que no se puede volver a escribir. Quedan afuera los códigos de entrada, los intentos y la firma de las sesiones */
+const RESPALDO = ["ajustes", "dias", "stock", "stock_sumas", "apartados", "ventas", "revisiones", "pedidos", "clientes", "novedades", "rutas"];
+export async function respaldar() {
+  return transaccion(await base(), async c => {
+    /* Una sola foto: un pedido que entra justo ahora no queda a medias entre dos tablas */
+    await c.query("set transaction isolation level repeatable read");
+    const tablas = {};
+    for (const t of RESPALDO) tablas[t] = (await c.query(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') as filas from ${t} t`)).rows[0].filas;
+    return { negocio: "Mr. Browkies", version: 1, creado: new Date().toISOString(), tablas };
+  });
+}
+export async function anotarRespaldo() { await (await base()).query("insert into revisiones (clave, listo) values ('respaldo', now()) on conflict (clave) do update set listo = now()"); }
+export async function ultimoRespaldo() { return (await (await base()).query("select listo from revisiones where clave = 'respaldo'")).rows[0]?.listo ?? null; }
+
+/* Solo en una base sin pedidos ni clientes: nunca pisa datos. O entra todo o no entra nada */
+export async function restaurar(r) {
+  if (r?.negocio !== "Mr. Browkies" || r.version !== 1 || RESPALDO.some(t => !Array.isArray(r.tablas?.[t]))) throw new Error("Ese archivo no es un respaldo de Mr. Browkies.");
+  return transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    if ((await c.query("select 1 from pedidos union all select 1 from clientes limit 1")).rowCount) throw new Error("Esa base ya tiene pedidos o clientes. Usa una vacía.");
+    const cuantas = {};
+    for (const t of RESPALDO) {
+      const filas = r.tablas[t], suyas = (await c.query("select column_name as c from information_schema.columns where table_schema = current_schema() and table_name = $1", [t])).rows.map(x => x.c);
+      await c.query(`delete from ${t}`);
+      /* Las columnas que no trae un respaldo antiguo quedan con su valor de fábrica */
+      const cols = suyas.filter(x => filas.length && x in filas[0]).map(x => `"${x}"`).join(", ");
+      if (filas.length) await c.query(`insert into ${t} (${cols}) select ${cols} from jsonb_populate_recordset(null::${t}, $1::jsonb)`, [JSON.stringify(filas)]);
+      if (suyas.includes("id") && t !== "ventas") await c.query(`select setval(pg_get_serial_sequence('${t}', 'id'), coalesce(max(id), 0) + 1, false) from ${t}`);
+      cuantas[t] = filas.length;
+    }
+    return cuantas;
+  });
+}

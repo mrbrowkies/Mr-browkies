@@ -3,3 +3,5 @@ node_modules/
 .env*
 publica/
 .netlify/
+*respaldo*.json
+*pedidos*.csv

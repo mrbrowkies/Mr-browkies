@@ -247,6 +247,7 @@ dialog h2{font-size:1.5rem}
     <section data-v="envio" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Envío y ruta</h2><form class="tarjeta" id="ajEnvio" novalidate></form><div class="tarjeta" id="ajPrueba"></div></section>
     <section data-v="pagos" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Pagos y correo</h2><form class="tarjeta" id="ajPagos" novalidate></form></section>
     <section data-v="legal" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Datos legales</h2><form class="tarjeta" id="ajLegal" novalidate></form></section>
+    <section data-v="respaldo" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Respaldo</h2><div class="tarjeta" id="respaldo"></div></section>
     <section data-v="conexiones" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Conexiones</h2><div class="tarjeta" id="conexiones"></div></section>
   </main>
 </div>
@@ -294,7 +295,7 @@ async function api(ruta,metodo="GET",cuerpo){
   let r,d;
   try{r=await fetch("../api/panel/"+ruta,{method:metodo,cache:"no-store",headers:cuerpo?{"content-type":"application/json"}:{},body:cuerpo?JSON.stringify(cuerpo):undefined});d=await r.json()}
   catch(e){throw new Error("Sin conexión. Inténtalo de nuevo.")}
-  if(r.status===401&&ruta==="datos"){mostrarEntrar();throw new Error("Entra con tu clave.")}
+  if(r.status===401&&ruta.startsWith("datos")){mostrarEntrar();throw new Error("Entra con tu clave.")}
   if(!r.ok)throw new Error(d.error);
   return d;
 }
@@ -318,7 +319,7 @@ $("entrar").addEventListener("submit",async e=>{
 
 /* ---- secciones ---- */
 /* Las que no están en el menú cuelgan de una que sí */
-const DE={apartar:"stock",cupos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",legal:"mas",conexiones:"mas"};
+const DE={apartar:"stock",cupos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",legal:"mas",respaldo:"mas",conexiones:"mas"};
 let vista="pedidos";
 const guardarPaso=()=>history.pushState({vista,hoja},"");
 function mostrar(v){
@@ -357,6 +358,7 @@ function pintarMas(){
     ["envio","Envío y ruta",D.ajustes.partida?"Precios por distancia y punto de partida":"Falta tu punto de partida"],
     ["pagos","Pagos y correo","Datos para transferir y avisos"],
     ["legal","Datos legales",D.ajustes.vendedor.razon&&D.ajustes.vendedor.rut&&D.ajustes.vendedor.domicilio?"Salen en tus términos y condiciones":"Faltan tus datos en los términos"],
+    ["respaldo","Respaldo",D.respaldo?`Último: ${haceDias(D.respaldo)}`:"Todavía no guardas ninguno"],
     ["conexiones","Conexiones",faltan?faltan===1?"Falta 1 por conectar":`Faltan ${faltan} por conectar`:"Todo conectado"]]
     .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
   if(foco)$("menuMas").querySelector(`[data-ir="${foco}"]`).focus({preventScroll:true});
@@ -372,6 +374,7 @@ function contacto(p){
   return `<a class="btn claro" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(p.contacto.slice(1))}">Instagram</a>`;
 }
 const hace=t=>{const h=Math.floor((Date.now()-new Date(t))/36e5),d=Math.floor(h/24);return h<1?"recién":h<24?`hace ${h} h`:d===1?"hace 1 día":`hace ${d} días`};
+const haceDias=t=>{const h=hace(t);return h==="recién"?"hace un momento":h};
 const donde=p=>[p.direccion,p.referencia,p.comuna].filter(Boolean).join(", ");
 /* El plazo solo avisa: la página no sabe si la plata ya llegó a la cuenta */
 const horaPlazo=t=>{const d=new Date(t),z={timeZone:"America/Santiago"},h=d.toLocaleTimeString("es-CL",{...z,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}),f=d.toLocaleDateString("en-CA",z);
@@ -797,6 +800,11 @@ function pintarAjustes(){
     <label for="aDomicilio">Domicilio legal</label><input id="aDomicilio" maxlength="160" autocomplete="off" value="${esc(v.domicilio)}" placeholder="Calle, número y comuna">
     <label for="aRepresentante">Representante legal, si es una empresa</label><input id="aRepresentante" maxlength="120" autocomplete="off" value="${esc(v.representante)}" placeholder="Nombre y apellido">
     <div class="acc"><button class="btn">Guardar datos</button></div>`);
+  /* Mientras descarga no se redibuja, para no perder el botón */
+  if(!bajando)$("respaldo").innerHTML=`<p>Guarda una copia de tus pedidos, clientes, stock, ventas y ajustes, por si algún día falla la base de datos.</p>
+    <p class="suave" style="margin-top:8px">${D.respaldo?`Último respaldo: ${haceDias(D.respaldo)}. `:"Todavía no guardas ninguno. "}Te recomendamos uno por semana, después del reparto.</p>
+    <div class="acc"><button type="button" class="btn" data-bajar="copia">Descargar respaldo</button><button type="button" class="btn claro" data-bajar="planilla">Planilla de pedidos</button></div>
+    <p class="suave" style="margin-top:12px">El respaldo sirve para recuperar todo. La planilla es para mirar los pedidos en Excel o Numbers. Los dos llevan datos de tus clientes: guárdalos en un lugar privado y no los compartas.</p>`;
   const c=D.conexiones;
   $("conexiones").innerHTML=[["Google Maps, para el envío y la ruta",c.mapa],["Correo, para códigos, avisos y novedades",c.correo],["SumUp, para pagar con tarjeta",c.tarjeta],["SumUp, para tus ventas en persona",c.ventas]]
     .map(([n,si])=>`<p class="con"><span>${n}</span><b>${si?"Lista":"Falta"}</b></p>`).join("");
@@ -818,6 +826,27 @@ for(const id in LEER){
 $("ajEnvio").addEventListener("click",e=>{
   if(e.target.id==="masTramo"){sucios.add("ajEnvio");$("aTramos").insertAdjacentHTML("beforeend",filaTramo());$("aTramos").lastElementChild.querySelector("input").focus()}
   else if(e.target.closest("[data-quitar]")){sucios.add("ajEnvio");e.target.closest(".tramo").remove();$("masTramo").focus()}
+});
+/* Excel en español separa con punto y coma. Lo que empieza con =, +, - o @ lleva un apóstrofo: así no lo toma como fórmula */
+const celda=v=>{let t=String(v??"");if(typeof v==="string"&&/^[=+\-@\t\r]/.test(t))t="'"+t;return /[;"\n\r]/.test(t)?`"${t.replace(/"/g,'""')}"`:t};
+const planilla=t=>"\ufeff"+[["Código","Entrega","Estado","Pagado","Medio de pago","Origen",...TIENDA.PRODUCTS.map(p=>p.name),"Galletas","Descuento","Envío","Total","Nombre","Contacto","Correo","Dirección","Referencia","Comuna","Pedido el"],
+  ...[...t.pedidos].sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.id-b.id).map(p=>[p.codigo,p.fecha,p.estado,p.pagado?"sí":"no",p.pago,p.origen==="web"?"Página":"Panel",...TIENDA.PRODUCTS.map(x=>p.items[x.id]||0),p.galletas,p.descuento,p.envio,p.total,p.nombre,p.contacto,p.correo,p.direccion,p.referencia,p.comuna,new Date(p.creado).toLocaleString("sv-SE",{timeZone:"America/Santiago"}).slice(0,16)])]
+  .map(f=>f.map(celda).join(";")).join("\r\n");
+let bajando=false;
+$("respaldo").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-bajar]");if(!b||bajando)return;
+  const copia=b.dataset.bajar==="copia";
+  bajando=true;b.disabled=true;b.textContent="Preparando…";
+  let aviso;
+  try{
+    const r=await api("datos?"+(copia?"respaldo=1":"planilla=1"));
+    const u=URL.createObjectURL(new Blob([copia?JSON.stringify(r):planilla(r.tablas)],{type:copia?"application/json":"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");a.href=u;a.download=`mr-browkies-${copia?"respaldo":"pedidos"}-${D.hoy}.${copia?"json":"csv"}`;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+    if(copia)D.respaldo=new Date().toISOString();
+    aviso=copia?"Respaldo listo. Guárdalo en un lugar privado.":"Planilla lista.";
+  }catch(e){aviso=e.message}
+  bajando=false;pintarAjustes();pintarMas();avisar(aviso);
 });
 $("ajPrueba").addEventListener("click",e=>{if(e.target.id==="prueba")probarRuta()});
 $("salir").addEventListener("click",async()=>{try{await api("entrar","DELETE");D=null;sucios.clear();mostrar("pedidos");mostrarEntrar()}catch(e){avisar(e.message)}});

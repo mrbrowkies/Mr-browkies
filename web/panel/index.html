@@ -243,6 +243,11 @@ dialog h2{font-size:1.5rem}
       <h2 class="sec">Tus clientes</h2>
       <label for="cliBuscar" style="margin-top:8px">Buscar por nombre, correo o dirección</label><input id="cliBuscar" type="search" autocomplete="off">
       <div id="cliLista"></div>
+      <form class="tarjeta" id="cliMano" novalidate><h3>Pedidos por Instagram</h3>
+        <p class="suave" style="margin-top:6px">Quien pidió por Instagram no tiene ficha. Si te pide ver o borrar sus datos, búscalo por su contacto. Tienes 2 días hábiles para responder.</p>
+        <label for="cliContacto">Su Instagram o celular</label><input id="cliContacto" autocomplete="off" autocapitalize="none" maxlength="60">
+        <p class="error" id="cliError" role="alert"></p>
+        <div class="acc"><button class="btn claro">Buscar</button></div><div id="cliHallado" aria-live="polite"></div></form>
     </section>
     <section data-v="envio" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Envío y ruta</h2><form class="tarjeta" id="ajEnvio" novalidate></form><div class="tarjeta" id="ajPrueba"></div></section>
     <section data-v="pagos" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Pagos y correo</h2><form class="tarjeta" id="ajPagos" novalidate></form></section>
@@ -525,7 +530,7 @@ function pintarClientes(){
     ${c.promos?'<span class="estado">Recibe novedades</span>':""}
     <p class="datos">${esc(c.correo)}${c.contacto?" · "+esc(c.contacto):""}<br>${esc(donde(c))}</p>
     <p style="margin-top:8px">${c.pedidos?`<b>${c.pedidos===1?"1 pedido":c.pedidos+" pedidos"}</b> · ${clp(c.gastado)} · favorita: ${esc(TIENDA.PRODUCTS.find(p=>p.id===c.favorita)?.name??"")}<br><span class="suave">Última entrega: ${larga(c.ultimo)}</span>`:'<span class="suave">Sin pedidos vigentes</span>'}</p>
-    <button type="button" class="liga" data-borrar="${esc(c.correo)}">Borrar sus datos</button></article>`).join("")
+    <button type="button" class="liga" data-copiar="${esc(c.correo)}">Copiar sus datos</button> <button type="button" class="liga" data-borrar="${esc(c.correo)}">Borrar sus datos</button></article>`).join("")
     ||`<div class="tarjeta"><p class="suave">${D.clientes.length?"Nadie coincide con esa búsqueda.":"Aquí aparecerá cada persona que haga un pedido en la página."}</p></div>`;
 }
 $("cliBuscar").addEventListener("input",pintarClientes);
@@ -536,7 +541,40 @@ function seguro(b,texto,volver){
   setTimeout(()=>{if(b.isConnected&&b.dataset.seguro){delete b.dataset.seguro;volver()}},5000);
   return false;
 }
+/* Texto simple con todo lo guardado, para mandárselo a quien lo pida */
+const textoDatos=({ficha:f,pedidos})=>["Datos que tiene Mr. Browkies",
+  ...(f?["",`Nombre: ${f.nombre}`,`Correo: ${f.correo}`,`Contacto: ${f.contacto}`,`Dirección: ${donde(f)}`,`Recibe novedades: ${f.promos?"sí":"no"}`]:[]),
+  "",pedidos.length?"Pedidos:":"Sin pedidos.",...pedidos.map(p=>`${p.codigo} · entrega ${p.fecha} · ${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${x.name}`).join(", ")} · ${clp(p.total)} · ${p.pago} · ${p.estado} · ${[p.nombre,p.contacto,donde(p)].filter(Boolean).join(", ")}`),
+  "","Los usamos para entregarte y recordarlos la próxima vez. Detalle: www.mrbrowkies.com/privacidad"].join("\n");
+/* En iPhone solo se puede copiar justo al tocar: por eso el texto se trae primero y se copia con otro toque */
+const traidos={};
+async function copiarDatos(b,ruta){
+  if(traidos[ruta]){
+    try{await navigator.clipboard.writeText(traidos[ruta]);avisar("Copiado. Pégalo en el mensaje.")}catch(e){avisar("No se pudo copiar. Inténtalo de nuevo.")}
+    delete traidos[ruta];b.textContent="Copiar sus datos";return;
+  }
+  b.disabled=true;
+  try{traidos[ruta]=textoDatos(await api("datos?"+ruta));b.textContent="Listo. Toca otra vez para copiar"}catch(e){avisar(e.message)}
+  b.disabled=false;
+}
+let hallado="";
+$("cliMano").addEventListener("submit",async e=>{
+  e.preventDefault();$("cliError").textContent="";$("cliHallado").replaceChildren();
+  try{
+    hallado=$("cliContacto").value.trim();
+    const n=(await api("datos?contacto="+encodeURIComponent(hallado))).pedidos.length;
+    $("cliHallado").innerHTML=n?`<p style="margin-top:14px">Hay ${n===1?"1 pedido anotado":n+" pedidos anotados"} con ese contacto.</p><div class="acc"><button type="button" class="liga" data-mano="copiar">Copiar sus datos</button><button type="button" class="liga" data-mano="borrar">Borrar sus datos</button></div>`
+      :'<p class="suave" style="margin-top:14px">No hay pedidos anotados con ese contacto. Si pidió en la página, búscalo arriba.</p>';
+  }catch(x){$("cliError").textContent=x.message}
+});
+$("cliHallado").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-mano]");if(!b)return;
+  if(b.dataset.mano==="copiar")return copiarDatos(b,"contacto="+encodeURIComponent(hallado));
+  if(seguro(b,"¿Seguro? Toca otra vez para borrar",()=>b.textContent="Borrar sus datos")&&await hacer("borrar_contacto",{contacto:hallado},"Datos borrados.")){$("cliHallado").replaceChildren();$("cliContacto").value=""}
+  else if(!b.dataset.seguro)b.textContent="Borrar sus datos";
+});
 $("cliLista").addEventListener("click",e=>{
+  const k=e.target.closest("[data-copiar]");if(k)return copiarDatos(k,"ficha="+encodeURIComponent(k.dataset.copiar));
   const b=e.target.closest("[data-borrar]");
   if(b&&seguro(b,"¿Seguro? Toca otra vez para borrar",()=>b.textContent="Borrar sus datos"))hacer("borrar_cliente",{correo:b.dataset.borrar},"Datos borrados.");
 });

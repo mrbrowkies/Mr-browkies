@@ -1,11 +1,17 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarCliente, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
+import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
 import { hayVentas, revisarVentas } from "../_lib/ventas.mjs";
-import { Aviso, validarAjustes, validarApartado, validarClave, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
+import { Aviso, contactoLimpio, correoLimpio, validarAjustes, validarApartado, validarClave, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
+
+function contactoExigido(v) {
+  const c = contactoLimpio(v);
+  if (!c) throw new Aviso("Escribe su Instagram (@usuario) o su celular (9 1234 5678).");
+  return c;
+}
 
 const todo = async () => ({
   ...(await estado()), pedidos: await listarPedidos(), rutas: await listarRutas(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
@@ -77,6 +83,7 @@ const ACCIONES = {
     await corregirVenta(id, { items: sabores, ignorada });
   },
   async borrar_cliente({ correo }) { await borrarCliente(String(correo)); },
+  async borrar_contacto({ contacto }) { await borrarContacto(contactoExigido(contacto)); },
   async novedad(b) {
     const n = validarNovedad(b);
     if (!hayCorreo()) throw new Aviso("Falta conectar el correo en el hosting (RESEND_API_KEY y CORREO_DESDE).", 503);
@@ -101,6 +108,8 @@ export const GET = ruta(async (request, contexto) => {
   const q = new URL(request.url).searchParams;
   if (q.has("respaldo")) { const r = await respaldar(); await anotarRespaldo(); return json(r); }
   if (q.has("planilla")) return json({ tablas: { pedidos: (await respaldar()).tablas.pedidos } });
+  if (q.has("ficha")) return json(await datosDe({ correo: correoLimpio(q.get("ficha")) ?? "" }));
+  if (q.has("contacto")) return json(await datosDe({ contacto: contactoExigido(q.get("contacto")) }));
   if (q.has("resumen")) return json(await resumen(q.get("resumen"), q.get("fecha")));
   despues(contexto, Promise.all([revisarVencidos(), revisarVentas()]));
   return json(await todo());

@@ -100,7 +100,7 @@ const TABLAS = `
   /* Depto, block o seña para encontrar la casa. Va aparte de la dirección para no confundir al mapa */
   alter table pedidos add column if not exists referencia text not null default '';
   alter table clientes add column if not exists referencia text not null default '';
-  /* Ubicación de cada entrega, para ordenar la ruta sin volver a buscarla. Se borra cuando pasa el día */
+  /* Ubicación de cada entrega, para ordenar la ruta sin volver a buscarla. Se borra al entregar o cancelar, y si no, cuando pasa el día */
   alter table pedidos add column if not exists punto jsonb;
   /* Hasta cuándo puede transferir quien pidió en la página. Al pasar, el panel avisa: no se cancela solo */
   alter table pedidos add column if not exists plazo timestamptz;
@@ -268,6 +268,7 @@ export async function cambiarPedido(id, { pagado, estado, envio, igual }) {
     }
     const r = await c.query(
       `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio),
+         punto = case when coalesce($3, estado) = 'activo' then punto end,
          vence = case when $2::boolean is null and $3::text is null then vence end,
          recibido = case when $2 then subtotal - descuento + coalesce($4, envio, 0) when not $2 then null
            else coalesce(recibido, case when pagado then total end) end,
@@ -537,6 +538,24 @@ export async function borrarCliente(correo) {
     if (!(await c.query("delete from clientes where correo = $1", [correo])).rowCount) throw new Aviso("Ese cliente no existe.", 404);
     await c.query("update novedades set faltan = faltan - $1::text", [correo]);
     await c.query("update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null, correo = '' where correo = $1", [correo]);
+  });
+}
+
+/* Lo que se sabe de alguien, para entregárselo si lo pide. Con ficha se busca por correo; los pedidos anotados a mano, por contacto */
+const SUYOS = "(($1 <> '' and correo = $1) or ($2 <> '' and correo = '' and contacto = $2))";
+export async function datosDe({ correo = "", contacto = "" }) {
+  const b = await base();
+  return { ficha: correo ? await leerCliente(correo) : null, pedidos: (await b.query(
+    `select codigo, creado, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, estado from pedidos where ${SUYOS} order by fecha, id`, [correo, contacto])).rows };
+}
+/* Lo mismo que borrarCliente, para quien pidió por Instagram y no tiene ficha */
+export async function borrarContacto(contacto) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    if ((await c.query(`select 1 from pedidos where ${SUYOS} and estado = 'activo'`, ["", contacto])).rowCount)
+      throw new Aviso("Tiene un pedido pendiente. Entrégalo o cancélalo antes de borrar sus datos.", 409);
+    if (!(await c.query(`update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null where ${SUYOS}`, ["", contacto])).rowCount)
+      throw new Aviso("No hay pedidos anotados con ese contacto.", 404);
   });
 }
 

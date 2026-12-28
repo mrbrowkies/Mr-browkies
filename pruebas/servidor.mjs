@@ -6,7 +6,7 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
-const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain", ".xml": "text/xml" };
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain", ".xml": "text/xml" };
 const RUTAS = ["/api/disponibilidad", "/api/pedidos", "/api/envio", "/api/pago", "/api/cuenta", "/api/baja", "/api/panel/entrar", "/api/panel/datos"];
 const puerto = Number(process.argv[2] ?? 3000);
 

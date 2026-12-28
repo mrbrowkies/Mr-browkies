@@ -220,6 +220,28 @@ test("el respaldo recupera todo en una base vacía y nunca pisa datos", async ()
   assert.ok((await (await panel.GET(new Request("http://x/api/panel/datos", { headers: { cookie: c } }))).json()).respaldo === null, "la fecha del respaldo se anota después de armarlo");
 });
 
+test("se entregan y se borran los datos de quien lo pide, con o sin ficha", async () => {
+  const c = await sesion(), ver = async (q, cookie = c) => { const r = await panel.GET(new Request("http://x/api/panel/datos?" + q, { headers: { cookie } })); return { s: r.status, ...await r.json() }; };
+  assert.equal((await ver("ficha=ana@example.com", "")).s, 401); assert.equal((await ver("contacto=@ana_mano", "")).s, 401);
+  await enviar(); await accion({ accion: "crear", pedido: pedido({ correo: "", contacto: "@ana_mano", nombre: "Ana M" }) }, c); await accion({ accion: "crear", pedido: pedido({ correo: "", contacto: "" }) }, c);
+  let r = await ver("ficha=ANA@example.com"); assert.equal(r.ficha.correo, "ana@example.com"); assert.equal(r.pedidos.length, 1);
+  /* Nada vacío ni mal escrito puede traer los pedidos de otros */
+  for (const q of ["ficha=", "ficha=x"]) { r = await ver(q); assert.equal(r.ficha, null); assert.equal(r.pedidos.length, 0); }
+  assert.equal((await ver("contacto=")).s, 400); assert.equal((await accion({ accion: "borrar_contacto", contacto: "" }, c)).s, 400);
+  r = await ver("contacto=" + encodeURIComponent("@ana_mano")); assert.equal(r.pedidos.length, 1); assert.equal(r.pedidos[0].nombre, "Ana M");
+  const borrar = () => accion({ accion: "borrar_contacto", contacto: "@ana_mano" }, c);
+  assert.equal((await borrar()).s, 409, "tiene uno pendiente");
+  const { id } = (await sql.query("select id from pedidos where contacto = '@ana_mano'")).rows[0];
+  await db.guardarPunto(id, { latitude: 1, longitude: 1 }); await accion({ accion: "pedido", id, estado: "entregado", pagado: true }, c);
+  assert.equal((await sql.query("select punto from pedidos where id = $1", [id])).rows[0].punto, null, "la ubicación se borra al entregar");
+  assert.equal((await borrar()).s, 200);
+  const { rows } = await sql.query("select nombre, contacto, direccion, total from pedidos order by id");
+  assert.deepEqual(rows.map(x => x.nombre), ["Ana", "Cliente borrado", "Ana"]); assert.equal(rows[1].direccion, ""); assert.equal(rows[1].total, 12800);
+  assert.equal((await borrar()).s, 404);
+  /* Quien tiene ficha se borra desde su ficha: por contacto no se tocan sus pedidos */
+  assert.equal((await accion({ accion: "borrar_contacto", contacto: "9 1234 5678" }, c)).s, 404);
+});
+
 test("los datos legales se validan y salen en los términos", async () => {
   const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { vendedor: v } }, c);
   assert.equal((await poner({ razon: "Prueba SpA", rut: "12.345.678-9" })).s, 400);

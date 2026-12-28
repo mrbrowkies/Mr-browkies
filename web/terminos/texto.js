@@ -38,7 +38,7 @@ const TERMINOS = (T, v) => [
     `Todas las galletas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos. Todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir.`,
     `Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Se hacen a mano, así que pueden variar un poco en forma y tamaño.`]},
   {t: "Tus datos", p: [
-    `Usamos tu nombre, correo, contacto y dirección para entregarte y para recordarlos la próxima vez. No los vendemos. Las promociones te llegan solo si marcas la casilla. Para ver, corregir o borrar tus datos, escríbenos por Instagram.`]},
+    `Usamos tu nombre, correo, contacto y dirección para entregarte y para recordarlos la próxima vez. No los vendemos. Las promociones te llegan solo si marcas la casilla. Para ver, corregir o borrar tus datos, escríbenos por Instagram. El detalle está en la política de privacidad, en www.mrbrowkies.com/privacidad.`]},
   {t: "Cambios y tus derechos", p: [
     `Si cambiamos estos términos, tu pedido sigue con los que estaban publicados cuando lo confirmaste.`,
     `Nada de lo que dice aquí limita los derechos que te da la ley del consumidor. Si no logramos resolver un problema, puedes reclamar en el SERNAC.`]}

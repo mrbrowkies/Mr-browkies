@@ -16,6 +16,8 @@ export const GET = ruta(async (request, contexto) => {
     tramos: envioActivo(ajustes) ? ajustes.tramos : null,
     cuentas: hayCorreo(),
     tarjeta: hayPago(),
+    /* Horas para transferir */
+    plazo: ajustes.transferencia ? ajustes.plazo : null,
     /* Público: sale en los términos y condiciones */
     vendedor: ajustes.vendedor,
     dias: dias.filter(d => d.abierto).map(({ fecha, libre, cupo }) => ({ fecha, libre, cerrado: !cupo })),

@@ -177,6 +177,28 @@ test("panel: cancelar libera cupo, cerrar un día lo bloquea y se anotan pedidos
   assert.equal((await accion({ accion: "constructor" }, c)).s, 400);
 });
 
+test("el plazo para transferir corre solo cuando se puede pagar y nunca pasa de las 08:00 de la entrega", async () => {
+  const c = await sesion(), ajustar = cambios => accion({ accion: "ajustes", cambios }, c), leer = async () => (await sql.query("select *, extract(epoch from plazo - creado) / 3600 as horas from pedidos order by id desc limit 1")).rows[0];
+  let r = await enviar(); assert.equal(r.hasta, ""); assert.equal((await leer()).plazo, null, "sin datos para transferir");
+  for (const mal of [0, 13, 2.5, "3"]) assert.equal((await ajustar({ plazo: mal })).s, 400);
+  await ajustar({ transferencia: "Banco X" });
+  assert.equal((await enviar()).hasta, "", "falta calcular el envío");
+  await ajustar({ partida: "" }); correos.length = 0;
+  r = await enviar(); assert.match(r.hasta, /^las? \d\d:\d\d del [a-zé]+ \d+$/); assert.equal(Math.round((await leer()).horas), 3);
+  assert.ok((await buzon())[0].text.includes(`Tienes hasta ${r.hasta} para transferir`));
+  /* A mano no corre */
+  await accion({ accion: "crear", pedido: pedido() }, c); assert.equal((await leer()).plazo, null);
+  /* No se cancela solo, y al reactivar parte de nuevo */
+  await enviar(); const { id } = await leer();
+  await sql.query("update pedidos set plazo = now() - interval '1 day' where id = $1", [id]);
+  r = await accion({ accion: "ajustes", cambios: { plazo: 1 } }, c); assert.equal(r.pedidos.find(p => p.id === id).estado, "activo");
+  await accion({ accion: "pedido", id, estado: "cancelado" }, c); await accion({ accion: "pedido", id, estado: "activo" }, c);
+  assert.ok((await leer()).plazo > new Date());
+  /* El tope: con la entrega ya encima, manda la hora de hornear */
+  const { rows: [t] } = await sql.query("select least(now() + interval '99 hours', ($1::date + time '08:00') at time zone 'America/Santiago') as tope", [pasado]);
+  assert.equal(new Date(t.tope).toLocaleTimeString("en-GB", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" }), "08:00");
+});
+
 test("los datos legales se validan y salen en los términos", async () => {
   const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { vendedor: v } }, c);
   assert.equal((await poner({ razon: "Prueba SpA", rut: "12.345.678-9" })).s, 400);

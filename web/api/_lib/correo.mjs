@@ -3,7 +3,7 @@ import TIENDA from "../../datos.js";
 import TEXTOS from "../../terminos/texto.js";
 import { partesBaja } from "./firma.mjs";
 import { envioActivo } from "./mapa.mjs";
-import { formatoDia } from "./texto.mjs";
+import { formatoDia, formatoPlazo } from "./texto.mjs";
 
 /* Correos con Resend. Necesita RESEND_API_KEY y CORREO_DESDE, por ejemplo: Mr. Browkies <hola@mrbrowkies.com> */
 export const hayCorreo = () => Boolean(process.env.RESEND_API_KEY && process.env.CORREO_DESDE);
@@ -58,7 +58,7 @@ export function enviarConfirmacion(p, ajustes) {
   const pago = p.pago === "Tarjeta" ? "Ya pagaste con tarjeta." : p.pago === "Efectivo" ? "Pagas en efectivo al recibir."
     /* Lo mismo que dice la página al terminar */
     : p.envio === null && envioActivo(ajustes) ? "Espera nuestro mensaje con el valor del envío para transferir todo junto." + (ajustes.transferencia ? ` Ahí escribe ${p.codigo} en el mensaje. Estos son los datos:\n${ajustes.transferencia}` : "")
-    : ajustes.transferencia ? `Paga por transferencia y escribe ${p.codigo} en el mensaje:\n${ajustes.transferencia}` : "Te escribiremos con los datos para transferir.";
+    : ajustes.transferencia ? `${p.plazo ? `Tienes hasta ${formatoPlazo(p.plazo)} para transferir. Escribe` : "Paga por transferencia y escribe"} ${p.codigo} en el mensaje:\n${ajustes.transferencia}` : "Te escribiremos con los datos para transferir.";
   const cuerpo = `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\nPuedes cancelar o cambiar el día hasta el día anterior a la entrega. Sin derecho a retracto: son alimentos frescos.\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, copia = terminos(ajustes);
   const correo = armar(p.correo, `Recibimos tu pedido ${p.codigo}`, cuerpo, ajustes.respuestas, `<p style="white-space:pre-line;border-top:1px solid #EFE5DA;margin-top:28px;padding-top:20px;font-size:13px;color:#6E5A52">${esc(copia)}</p>`);
   return sinFallar(enviar("emails", { ...correo, text: `${cuerpo}\n\n${copia}` }, "pedido-" + p.codigo));

@@ -492,7 +492,8 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <div><label for="pago">Medio de pago</label>
             <select id="pago">
               <option value="Transferencia">Transferencia</option>
-            </select></div>
+            </select>
+            <p class="nota" id="plazoNota" hidden></p></div>
             <div class="ancho"><label for="direccion">Dirección</label>
             <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector" aria-describedby="envioNota">
             <p class="envio-nota" id="envioNota" role="status" hidden></p></div>
@@ -553,7 +554,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en el pedido y lo ves antes de confirmar. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
-      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p></details>
+      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p><p id="faqPlazo" hidden></p></details>
       <details><summary>¿Puedo cancelar o cambiar el día?</summary><p>Sí, hasta el día anterior a la entrega. Si cancelas, te devolvemos todo, incluido el envío. El mismo día ya no hay devolución, porque tus galletas ya están horneadas.</p><p>Si algo llega mal, equivocado o incompleto, escríbenos apenas lo notes, hasta 7 días después de recibirlo: te lo reponemos o te devolvemos el dinero, como prefieras. <a href="terminos/">Términos y condiciones</a></p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
@@ -723,7 +724,7 @@ function pintarMix(){
 const entrega=document.getElementById("entrega");
 entrega.addEventListener("change",()=>{render();cotizar()});
 const pago=document.getElementById("pago");
-pago.addEventListener("change",render);
+pago.addEventListener("change",()=>{ponerPlazo();render()});
 /* stock de cada sabor; sin servidor no hay tope */
 let stock=null;
 const tope=id=>stock?stock[id]??0:Infinity;
@@ -861,12 +862,19 @@ function ponerModo(m){
   render();
 }
 /* La tarjeta se paga al confirmar en la página, así que por Instagram no se ofrece */
-let tarjeta=false;
+let tarjeta=false,plazo=null;
+const horas=()=>plazo===1?"1 hora":plazo+" horas";
+function ponerPlazo(){
+  $("plazoNota").hidden=!plazo||modo!=="web"||pago.value!=="Transferencia";
+  $("plazoNota").textContent=`Tienes ${horas()} para transferir después de confirmar.`;
+}
 function ponerTarjeta(){
   const hay=pago.querySelector('[value="Tarjeta"]'),va=tarjeta&&modo==="web";
   if(va&&!hay)pago.add(new Option("Tarjeta de débito o crédito","Tarjeta"));
   if(!va&&hay)hay.remove();
   $("faqTarjeta").hidden=!tarjeta;
+  $("faqPlazo").hidden=!plazo;$("faqPlazo").textContent=`Si pagas por transferencia, tienes ${horas()} para hacerla. Te decimos la hora exacta al confirmar.`;
+  ponerPlazo();
 }
 const textoConfirmar=()=>pago.value==="Tarjeta"?"Ir a pagar":"Confirmar pedido";
 const marca=document.createElement("div");marca.className="marca";
@@ -988,7 +996,7 @@ async function cargarDias(){
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     stock=d.stock;
-    ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;ponerTarjeta();
+    ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();
     const menos=[];
     PRODUCTS.forEach(p=>{
       const q=tope(p.id),c=$("c-"+p.id);
@@ -1065,7 +1073,7 @@ function mostrarListo(d,enfocar){
   $("listoCuenta").hidden=!transfiere||!cuenta;$("listoCuenta").textContent=cuenta;
   $("listoNota").textContent=(d.envioPorConfirmar?"Te escribiremos con el valor del envío. "+(transfiere?"Espera nuestro mensaje para transferir todo junto. ":""):d.envio==null?"El envío lo pagas al recibir. ":"")
     +(!transfiere?"Te escribiremos para coordinar la entrega."
-    :cuenta?`Escribe ${d.codigo} en el mensaje de la transferencia. Al recibirla, te escribimos para confirmar.`:"Te escribiremos con los datos para transferir.")
+    :cuenta?`${d.hasta?`Tienes hasta ${d.hasta} para transferir. `:""}Escribe ${d.codigo} en el mensaje de la transferencia. Al recibirla, te escribimos para confirmar.`:"Te escribiremos con los datos para transferir.")
     +(d.copia?" Te enviamos una copia a tu correo.":"");
   $("copiarCuenta").hidden=!transfiere||!cuenta;
   $("copiarCuenta").onclick=()=>{const ok=()=>$("listoToast").textContent="Datos copiados.",no=()=>$("listoToast").textContent="No se pudo copiar. Mantén presionado el texto para seleccionarlo.";

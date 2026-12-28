@@ -144,6 +144,7 @@ export function validarAjustes(b) {
     if (!r.dias_reparto.length) throw new Aviso("Elige al menos un día de reparto.");
   }
   if ("transferencia" in b) r.transferencia = (typeof b.transferencia === "string" ? b.transferencia : "").trim().slice(0, 600);
+  if ("plazo" in b) r.plazo = entero(b.plazo, 1, 12, "el plazo para transferir");
   if ("respuestas" in b) {
     r.respuestas = texto(b.respuestas, 120) && correoLimpio(b.respuestas);
     if (r.respuestas === null) throw new Aviso("Revisa el correo para las respuestas.");

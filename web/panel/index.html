@@ -366,13 +366,18 @@ function pintarMas(){
 function contacto(p){
   if(!p.contacto)return "";
   if(p.contacto[0]==="+"){
-    const t=`¡Hola ${p.nombre}! Te escribimos de Mr. Browkies por tu pedido ${p.codigo}.`;
+    const t=`¡Hola ${p.nombre}! Te escribimos de Mr. Browkies por tu pedido ${p.codigo}.${atrasado(p)?` Todavía no vemos tu transferencia de ${clp(p.total)}. ¿Pudiste hacerla?`:""}`;
     return `<a class="btn claro" target="_blank" rel="noopener" href="https://wa.me/${p.contacto.slice(1)}?text=${encodeURIComponent(t)}">WhatsApp</a>`;
   }
   return `<a class="btn claro" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(p.contacto.slice(1))}">Instagram</a>`;
 }
 const hace=t=>{const h=Math.floor((Date.now()-new Date(t))/36e5),d=Math.floor(h/24);return h<1?"recién":h<24?`hace ${h} h`:d===1?"hace 1 día":`hace ${d} días`};
 const donde=p=>[p.direccion,p.referencia,p.comuna].filter(Boolean).join(", ");
+/* El plazo solo avisa: la página no sabe si la plata ya llegó a la cuenta */
+const horaPlazo=t=>{const d=new Date(t),z={timeZone:"America/Santiago"},h=d.toLocaleTimeString("es-CL",{...z,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}),f=d.toLocaleDateString("en-CA",z);
+  return `${h.startsWith("01")?"la":"las"} ${h}${f===D.hoy?" de hoy":` del ${d.toLocaleDateString("es-CL",{...z,weekday:"long"})} ${Number(f.slice(8))}`}`};
+const conPlazo=p=>p.plazo&&p.estado==="activo"&&!p.pagado;
+const atrasado=p=>conPlazo(p)&&new Date(p.plazo)<Date.now();
 const sinPagar=p=>!p.pagado&&p.pago!=="Efectivo";
 /* Sabores que ya no alcanzan para volver a tomar un pedido cancelado */
 const noAlcanza=p=>TIENDA.PRODUCTS.filter(x=>(p.items[x.id]||0)>D.stock[x.id].disponible);
@@ -384,7 +389,7 @@ function tarjeta(p){
   const debe=deuda(p);
   const pagando=p.estado==="activo"&&p.vence&&!p.pagado;
   const est=pagando?'<span class="estado">Pagando con tarjeta</span>':p.estado!=="activo"?`<span class="estado ok">${p.estado==="cancelado"?"Cancelado":"Entregado"+(p.pagado?"":" · sin pagar")}</span>`
-    :debe?'<span class="estado">Falta el envío</span>':p.pagado?`<span class="estado ok">Pagado${p.pago==="Tarjeta"?" con tarjeta":""}</span>`:`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":"Falta transferencia"}</span>`;
+    :debe?'<span class="estado">Falta el envío</span>':p.pagado?`<span class="estado ok">Pagado${p.pago==="Tarjeta"?" con tarjeta":""}</span>`:`<span class="estado">${p.pago==="Efectivo"?"Paga en efectivo":p.pago==="Tarjeta"?"Falta el pago":atrasado(p)?"Se pasó el plazo":"Falta transferencia"}</span>`;
   const items=TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${esc(x.name)}`).join(" · ");
   const b=boton(p);
   const mapa=p.direccion?` <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Ver mapa</a>`:"";
@@ -394,6 +399,7 @@ function tarjeta(p){
     <p class="items">${items}</p>
     <p class="suave">${p.origen==="panel"?"Anotado por ti · ":""}${p.envio===null?(envioActivo()?"Falta el valor del envío":"Envío por pagar al recibir"):`Envío incluido: ${clp(p.envio)}`}</p>
     <p class="datos">${esc(donde(p))}${mapa}${p.contacto?"<br>"+esc(p.contacto):""}</p>
+    ${conPlazo(p)?`<p class="${atrasado(p)?"error":"suave"}">${atrasado(p)?`Tenía hasta ${horaPlazo(p.plazo)} para transferir. Revisa tu cuenta antes de cancelar.`:`Tiene hasta ${horaPlazo(p.plazo)} para transferir.`}</p>`:""}
     ${debe&&p.estado!=="cancelado"?`<p class="error">Ya recibiste ${clp(p.recibido)}. Falta que te paguen ${clp(debe)} del envío.</p>`:""}
     ${p.estado==="activo"&&!pagando&&p.envio===null&&envioActivo()?`<form class="poner" data-envio="${p.id}" novalidate><label>Valor del envío ($)<input type="number" inputmode="numeric" min="0" max="50000" step="100"></label><button class="btn claro">Sumar</button></form>`:""}
     ${p.estado==="cancelado"&&p.pagado&&p.pago==="Tarjeta"?'<p class="error">Devuelve la plata desde SumUp: cancelar aquí no la devuelve.</p>':p.estado==="cancelado"&&p.pagado?`<p class="error">Ya te habían pagado ${clp(p.recibido??p.total)}. Acuérdate de devolverlos.</p>`:""}
@@ -464,6 +470,8 @@ function pintarPedidos(){
   }
   if(!activos.length)h=`<div class="tarjeta" style="margin-top:24px"><h2>No hay pedidos pendientes</h2><p class="suave" style="margin-top:6px">Los nuevos aparecen aquí solos. Si te llega uno por Instagram, usa “Anotar pedido”.</p></div>`;
   if(otros.length)h+=`<button type="button" class="liga" id="pasados" style="margin-top:24px" aria-expanded="${verPasados}">${verPasados?"Ocultar":"Ver"} entregados y cancelados (${otros.length})</button>${verPasados?otros.map(p=>`<p class="suave" style="margin-top:16px">${larga(p.fecha)}</p>${tarjeta(p)}`).join(""):""}`;
+  const tarde=activos.filter(atrasado);
+  if(tarde.length)h=`<p class="error" id="tarde" style="margin-top:20px">${tarde.length===1?"1 pedido pasó":tarde.length+" pedidos pasaron"} el plazo para transferir: ${esc(tarde.map(p=>`${p.nombre} (${p.codigo})`).join(", "))}. ${tarde.length===1?"Sus galletas siguen reservadas.":"Esas galletas siguen reservadas."}</p>`+h;
   if(D.envioAgotado)h=`<p class="error" style="margin-top:20px">Hoy se acabaron los cálculos de envío: los pedidos nuevos quedan con el envío por confirmar. Vuelve solo en unas horas.</p>`+h;
   $("pedidos").innerHTML=h;
 }
@@ -775,6 +783,8 @@ function pintarAjustes(){
     <div class="acc"><button class="btn">Guardar envío</button></div>`);
   poner("ajPagos",`<label for="aBanco" style="margin-top:0">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
     <p class="suave" style="margin-top:6px">Los ve el cliente solo después de confirmar un pedido con transferencia.</p>
+    <label for="aPlazo">¿Cuánto tiempo das para transferir?</label><select id="aPlazo">${[1,2,3,4,6,8,12].map(n=>`<option value="${n}"${n===a.plazo?" selected":""}>${n===1?"1 hora":n+" horas"}</option>`).join("")}</select>
+    <p class="suave" style="margin-top:6px">Si se pasa, el pedido sale en rojo y tú decides. No se cancela solo. Un cambio vale para los pedidos nuevos.</p>
     <fieldset class="grupo"><h3>Correo</h3>
     <label for="aRespuestas">¿Dónde quieres recibir las respuestas?</label><input id="aRespuestas" type="email" maxlength="120" autocomplete="off" value="${esc(a.respuestas)}" placeholder="nombre@correo.cl">
     <p class="suave" style="margin-top:6px">Si un cliente responde un correo de la página, llega aquí. Quien responda verá esta dirección.</p>
@@ -797,7 +807,7 @@ function pintarAjustes(){
 const LEER={
   ajDias:()=>({cupo_dia:$("aCupo").value===""?null:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value))}),
   ajEnvio:()=>({partida:$("aPartida").value,tramos:[...document.querySelectorAll("#aTramos .tramo")].map(f=>[...f.querySelectorAll("input")].map(i=>i.value)).filter(([k,p])=>k||p).map(([k,p])=>({hasta:Number(k),precio:p===""?null:Number(p)}))}),
-  ajPagos:()=>({transferencia:$("aBanco").value,respuestas:$("aRespuestas").value,avisar:$("aAvisar").checked}),
+  ajPagos:()=>({transferencia:$("aBanco").value,plazo:Number($("aPlazo").value),respuestas:$("aRespuestas").value,avisar:$("aAvisar").checked}),
   ajLegal:()=>({vendedor:{razon:$("aRazon").value,rut:$("aRut").value,domicilio:$("aDomicilio").value,representante:$("aRepresentante").value}}),
 };
 for(const id in LEER){

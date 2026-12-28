@@ -5,12 +5,14 @@ import { correoSesion, leerEnvio } from "./_lib/firma.mjs";
 import { envioActivo } from "./_lib/mapa.mjs";
 import { despues, huella, json, leer, ruta } from "./_lib/http.mjs";
 import { abrirPago, hayPago, revisarVencidos, venceReserva } from "./_lib/pago.mjs";
+import { formatoPlazo } from "./_lib/texto.mjs";
 import { Aviso, validarPedido } from "./_lib/validar.mjs";
 
 /* Lo que ve el cliente al terminar */
-export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago }, ajustes) => ({
+export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago, plazo }, ajustes) => ({
   codigo, fecha, salida: ajustes.salida, galletas, envio, total, pago, copia: hayCorreo(),
   envioPorConfirmar: envio === null && envioActivo(ajustes), transferencia: pago === "Transferencia" ? ajustes.transferencia : "",
+  hasta: plazo && pago === "Transferencia" ? formatoPlazo(plazo) : "",
 });
 
 export const POST = ruta(async (request, contexto) => {
@@ -22,7 +24,9 @@ export const POST = ruta(async (request, contexto) => {
   if (await excedido("pedido", huella(request), 15, 60))
     throw new Aviso("Recibimos muchos pedidos seguidos desde tu conexión. Escríbenos por Instagram.", 429);
   despues(contexto, revisarVencidos());
-  const { pedido, ajustes, nuevo } = await crearPedido(datos, { verificado: await correoSesion(request) === datos.correo, vence: conTarjeta ? venceReserva() : null });
+  const { pedido, ajustes, nuevo } = await crearPedido(datos, { verificado: await correoSesion(request) === datos.correo, vence: conTarjeta ? venceReserva() : null,
+    /* El plazo corre solo si ya sabe cuánto transferir y a qué cuenta */
+    conPlazo: a => datos.pago === "Transferencia" && Boolean(a.transferencia) && !(datos.envio === null && envioActivo(a)) });
   if (conTarjeta && !pedido.pagado) {
     if (pedido.estado !== "activo") throw new Aviso("Ese pago ya no está disponible. Confirma de nuevo.", 409);
     /* Los avisos salen cuando SumUp confirma el pago */

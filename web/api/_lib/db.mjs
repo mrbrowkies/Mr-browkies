@@ -10,7 +10,7 @@ const url = () => process.env.DATABASE_URL || process.env.POSTGRES_URL;
 export const hayBase = () => Boolean(url());
 
 /* Valores iniciales; después mandan los que guardes en el panel */
-const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "", respuestas: "", avisar: true, partida: "", vendedor: { razon: "", rut: "", domicilio: "", representante: "" }, tramos: TIENDA.TRAMOS };
+const AJUSTES = { cupo_dia: 120, salida: TIENDA.SALIDA, dias_reparto: TIENDA.REPARTO, pausados: [], transferencia: "", plazo: 3, respuestas: "", avisar: true, partida: "", vendedor: { razon: "", rut: "", domicilio: "", representante: "" }, tramos: TIENDA.TRAMOS };
 
 const TABLAS = `
   create table if not exists ajustes (clave text primary key, valor jsonb not null);
@@ -102,6 +102,8 @@ const TABLAS = `
   alter table clientes add column if not exists referencia text not null default '';
   /* Ubicación de cada entrega, para ordenar la ruta sin volver a buscarla. Se borra cuando pasa el día */
   alter table pedidos add column if not exists punto jsonb;
+  /* Hasta cuándo puede transferir quien pidió en la página. Al pasar, el panel avisa: no se cancela solo */
+  alter table pedidos add column if not exists plazo timestamptz;
   /* La ruta de cada día: los pedidos en orden y los que no se pudieron ubicar */
   create table if not exists rutas (fecha date primary key, orden jsonb not null, fuera jsonb not null, km int not null, minutos int not null);
   create table if not exists secretos (clave text primary key, valor text not null);`;
@@ -193,8 +195,11 @@ export async function estado(ahora = new Date()) { return leerEstado(await base(
 const LETRAS = "ACDEFGHJKLMNPQRTUVWXY34679";
 const codigoNuevo = () => "MB-" + Array.from({ length: 5 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
 
+/* Las horas que se dan para transferir, sin pasar de las 08:00 del día de la entrega: a esa hora se hornea */
+const limite = (horas, fecha) => `least(now() + make_interval(hours => ${horas}::int), (${fecha}::date + time '08:00') at time zone 'America/Santiago')`;
+
 /* El candado hace que los pedidos entren de a uno: dos personas no pueden tomar la misma galleta */
-export async function crearPedido(p, { manual = false, verificado = false, vence = null, ahora = new Date() } = {}) {
+export async function crearPedido(p, { manual = false, verificado = false, vence = null, conPlazo = () => false, ahora = new Date() } = {}) {
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     const { ajustes, dias, venta } = await leerEstado(c, ahora);
@@ -205,10 +210,10 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning *, fecha::text as fecha`,
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia, plazo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18, case when $19::int is not null then ${limite("$19", "$4")} end) returning *, fecha::text as fecha`,
       [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
-        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia]);
+        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia, conPlazo(ajustes) ? ajustes.plazo : null]);
     if (p.correo) await guardarCliente(c, p, verificado);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
@@ -216,7 +221,7 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence, plazo
      from pedidos where fecha >= $1 or estado = 'activo' order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
@@ -255,6 +260,11 @@ export async function cambiarPedido(id, { pagado, estado, envio, igual }) {
         if (p.fecha >= e.hoy && (e.ocupadas[p.fecha] ?? 0) + p.galletas > cupo)
           throw new Aviso(cupo ? `Con ese pedido, el día pasa el máximo de ${cupo} galletas. Toca “Reactivar” otra vez para dejarlo igual.` : "Ese día está cerrado. Toca “Reactivar” otra vez para dejarlo igual.", 409);
       }
+    }
+    /* Al reactivar uno cancelado, el plazo para transferir parte de nuevo */
+    if (estado === "activo") {
+      const { ajustes } = await leerEstado(c, new Date());
+      await c.query(`update pedidos set plazo = greatest(${limite("$2", "fecha")}, now() + interval '1 hour') where id = $1 and estado = 'cancelado' and plazo is not null`, [id, ajustes.plazo]);
     }
     const r = await c.query(
       `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio),

@@ -14,7 +14,8 @@ const TERMINOS = (T, v) => [
     `Antes de confirmar ves el detalle, el envío y el total. Al terminar te mostramos el número de tu pedido y te enviamos la confirmación por correo, con una copia de estos términos.`]},
   {t: "Precio y pago", p: [
     `Los precios están en pesos chilenos. Vale el precio que viste al confirmar, aunque después cambie.`,
-    `Pagas con los medios que aparecen al pedir. Si es por transferencia, escribe el número de tu pedido en el mensaje. Si es con tarjeta, pagas en el sitio de SumUp y nosotros no vemos sus datos: tienes 15 minutos y, si no terminas, el pedido no se hace y no se cobra.`]},
+    `Pagas con los medios que aparecen al pedir. Si es con tarjeta, pagas en el sitio de SumUp y nosotros no vemos sus datos: tienes 15 minutos y, si no terminas, el pedido no se hace y no se cobra.`,
+    `Si es por transferencia, escribe el número de tu pedido en el mensaje. Tienes un plazo para transferir: lo ves antes de confirmar y te decimos la hora exacta al terminar y en el correo. Si se pasa y no hemos recibido el pago, podemos cancelar el pedido para que esas galletas vuelvan a la venta. Si ya habías transferido, te devolvemos todo.`]},
   {t: "Entrega", p: [
     `Entregamos en Coquimbo y La Serena el día que elegiste, en un solo recorrido por la tarde. La hora de salida está en la página; no agendamos una hora exacta.`,
     `El envío depende de la distancia y se suma al total. Si no podemos calcularlo al momento, te escribimos con el valor antes de la entrega.`,

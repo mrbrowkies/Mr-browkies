@@ -50,7 +50,7 @@ export function enviarAviso(p, ajustes) {
 }
 
 /* La ley pide que la confirmación lleve una copia completa de los términos, no solo el enlace */
-const terminos = () => `Términos y condiciones (actualizados el ${TEXTOS.ACTUALIZADOS})\n\n` + TEXTOS.TERMINOS(TIENDA).map((s, i) => `${i + 1}. ${s.t}\n${s.p.join("\n")}`).join("\n\n");
+const terminos = ajustes => `Términos y condiciones (actualizados el ${TEXTOS.ACTUALIZADOS})\n\n` + TEXTOS.TERMINOS(TIENDA, ajustes.vendedor).map((s, i) => `${i + 1}. ${s.t}\n${s.p.join("\n")}`).join("\n\n");
 
 export function enviarConfirmacion(p, ajustes) {
   if (!hayCorreo() || !p.correo) return;
@@ -59,7 +59,7 @@ export function enviarConfirmacion(p, ajustes) {
     /* Lo mismo que dice la página al terminar */
     : p.envio === null && envioActivo(ajustes) ? "Espera nuestro mensaje con el valor del envío para transferir todo junto." + (ajustes.transferencia ? ` Ahí escribe ${p.codigo} en el mensaje. Estos son los datos:\n${ajustes.transferencia}` : "")
     : ajustes.transferencia ? `Paga por transferencia y escribe ${p.codigo} en el mensaje:\n${ajustes.transferencia}` : "Te escribiremos con los datos para transferir.";
-  const cuerpo = `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\nPuedes cancelar o cambiar el día hasta el día anterior a la entrega. Sin derecho a retracto: son alimentos frescos.\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, copia = terminos();
+  const cuerpo = `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\nPuedes cancelar o cambiar el día hasta el día anterior a la entrega. Sin derecho a retracto: son alimentos frescos.\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, copia = terminos(ajustes);
   const correo = armar(p.correo, `Recibimos tu pedido ${p.codigo}`, cuerpo, ajustes.respuestas, `<p style="white-space:pre-line;border-top:1px solid #EFE5DA;margin-top:28px;padding-top:20px;font-size:13px;color:#6E5A52">${esc(copia)}</p>`);
   return sinFallar(enviar("emails", { ...correo, text: `${cuerpo}\n\n${copia}` }, "pedido-" + p.codigo));
 }

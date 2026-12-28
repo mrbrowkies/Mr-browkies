@@ -122,6 +122,14 @@ export function validarNovedad(b) {
   return { asunto, mensaje, clave: b.clave };
 }
 
+/* "78521861-2" o "78.521.861-2" → "78.521.861-2"; null si el dígito verificador no calza */
+export function rutLimpio(v) {
+  const [, n, d] = /^(\d{7,8})([\dk])$/.exec(v.toLowerCase().replace(/[.\s-]/g, "")) ?? [];
+  if (!n) return null;
+  const resto = 11 - [...n].reverse().reduce((a, c, i) => a + c * (i % 6 + 2), 0) % 11;
+  return d === (resto === 11 ? "0" : resto === 10 ? "k" : String(resto)) ? n.replace(/\B(?=(\d{3})+$)/g, ".") + "-" + d.toUpperCase() : null;
+}
+
 export function validarAjustes(b) {
   const entero = (v, min, max, que) => {
     if (!Number.isInteger(v) || v < min || v > max) throw new Aviso(`Revisa ${que}.`);
@@ -142,6 +150,11 @@ export function validarAjustes(b) {
   }
   if ("avisar" in b) r.avisar = b.avisar === true;
   if ("partida" in b) r.partida = texto(b.partida, 160);
+  if ("vendedor" in b) {
+    const v = b.vendedor ?? {}, rut = texto(v.rut, 20);
+    r.vendedor = { razon: texto(v.razon, 120), rut: rut && rutLimpio(rut), domicilio: texto(v.domicilio, 160), representante: texto(v.representante, 120) };
+    if (r.vendedor.rut === null) throw new Aviso("Revisa el RUT: el dígito verificador no calza.");
+  }
   if ("tramos" in b) {
     if (!Array.isArray(b.tramos) || !b.tramos.length || b.tramos.length > 10) throw new Aviso("Escribe entre 1 y 10 tramos de envío.");
     r.tramos = b.tramos.map(t => {

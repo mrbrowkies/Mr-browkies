@@ -2,9 +2,12 @@
    Los usan la página de términos y el correo de confirmación, que lleva una copia completa.
    Al cambiar algo, poner la fecha nueva en ACTUALIZADOS. */
 const ACTUALIZADOS = "28 de diciembre de 2026";
-const TERMINOS = T => [
+/* `v`: datos de quien vende, que se escriben en el panel (Más, Datos legales). Solo salen los que estén puestos */
+const VENDEDOR = v => [v?.razon && `Razón social: ${v.razon}`, v?.rut && `RUT: ${v.rut}`, v?.domicilio && `Domicilio legal: ${v.domicilio}`, v?.representante && `Representante legal: ${v.representante}`].filter(Boolean);
+const TERMINOS = (T, v) => [
   {t: "Quiénes somos", p: [
     `Somos Mr. Browkies y hacemos galletas estilo New York rellenas en Coquimbo, Chile. Vendemos solo por internet, sin local a público.`,
+    ...VENDEDOR(v),
     `Estos términos valen para los pedidos que haces en esta página. Nos puedes escribir por interno en Instagram (@${T.IG}) o respondiendo el correo de tu pedido. Nosotros te escribimos al correo o al contacto que dejaste.`]},
   {t: "Tu pedido", p: [
     `Puedes pedir entre ${T.MINIMO} y ${T.MAXIMO} galletas, como mínimo el día anterior a la entrega y hasta las 23:59. Desde ${T.DESC_DESDE} galletas tienes un ${Math.round(T.DESC * 100)}% de descuento, que no se aplica al envío.`,

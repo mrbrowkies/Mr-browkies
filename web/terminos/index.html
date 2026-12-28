@@ -48,14 +48,17 @@ section p{margin:8px 0 0;color:var(--muted)}
 <script src="/terminos/texto.js"></script>
 <script>
 document.getElementById("fecha").textContent="Actualizados el "+ACTUALIZADOS;
-document.getElementById("texto").append(...TERMINOS(TIENDA).map(({t,id,p},i)=>{
+const pintar=v=>document.getElementById("texto").replaceChildren(...TERMINOS(TIENDA,v).map(({t,id,p},i)=>{
   const s=document.createElement("section"),h=document.createElement("h2");
   if(id)s.id=id;
   h.textContent=`${i+1}. ${t}`;
   s.append(h,...p.map(x=>{const e=document.createElement("p");e.textContent=x;return e}));
   return s}));
 /* El texto recién se escribió: ahora sí se puede ir al punto del enlace */
-if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+const ir=()=>{if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView()};
+pintar();ir();
+/* Los datos de quien vende vienen del panel. Si no responde, queda el resto del texto */
+fetch("/api/disponibilidad").then(r=>r.ok?r.json():{}).then(d=>{if(d.vendedor&&VENDEDOR(d.vendedor).length){const y=scrollY;pintar(d.vendedor);if(!y||location.hash)ir()}}).catch(()=>{});
 </script>
 </body>
 </html>

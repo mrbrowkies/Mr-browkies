@@ -177,6 +177,16 @@ test("panel: cancelar libera cupo, cerrar un día lo bloquea y se anotan pedidos
   assert.equal((await accion({ accion: "constructor" }, c)).s, 400);
 });
 
+test("los datos legales se validan y salen en los términos", async () => {
+  const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { vendedor: v } }, c);
+  assert.equal((await poner({ razon: "Prueba SpA", rut: "12.345.678-9" })).s, 400);
+  assert.equal((await poner({ razon: " Prueba  SpA ", rut: "123456785", domicilio: "Calle 1, Coquimbo" })).s, 200);
+  const { vendedor } = await (await disponibilidad(new Request("http://x"))).json();
+  assert.deepEqual(vendedor, { razon: "Prueba SpA", rut: "12.345.678-5", domicilio: "Calle 1, Coquimbo", representante: "" });
+  correos.length = 0; await enviar();
+  const [m] = await buzon(); assert.ok(m.text.includes("RUT: 12.345.678-5") && !m.text.includes("Representante"));
+});
+
 /* ---- envío por distancia ---- */
 const cotizar = async (x = {}) => (await envio(req({ direccion: "Calle 1", comuna: "La Serena", ...x }))).json();
 

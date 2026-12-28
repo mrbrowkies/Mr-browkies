@@ -246,6 +246,7 @@ dialog h2{font-size:1.5rem}
     </section>
     <section data-v="envio" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Envío y ruta</h2><form class="tarjeta" id="ajEnvio" novalidate></form><div class="tarjeta" id="ajPrueba"></div></section>
     <section data-v="pagos" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Pagos y correo</h2><form class="tarjeta" id="ajPagos" novalidate></form></section>
+    <section data-v="legal" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Datos legales</h2><form class="tarjeta" id="ajLegal" novalidate></form></section>
     <section data-v="conexiones" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Conexiones</h2><div class="tarjeta" id="conexiones"></div></section>
   </main>
 </div>
@@ -317,7 +318,7 @@ $("entrar").addEventListener("submit",async e=>{
 
 /* ---- secciones ---- */
 /* Las que no están en el menú cuelgan de una que sí */
-const DE={apartar:"stock",cupos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",conexiones:"mas"};
+const DE={apartar:"stock",cupos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",legal:"mas",conexiones:"mas"};
 let vista="pedidos";
 const guardarPaso=()=>history.pushState({vista,hoja},"");
 function mostrar(v){
@@ -355,6 +356,7 @@ function pintarMas(){
     ["novedades","Enviar novedades",D.novedad?.faltan?"La última quedó a medias":acepta===1?"1 persona acepta recibirlas":acepta?acepta+" personas aceptan recibirlas":"Todavía nadie acepta recibirlas"],
     ["envio","Envío y ruta",D.ajustes.partida?"Precios por distancia y punto de partida":"Falta tu punto de partida"],
     ["pagos","Pagos y correo","Datos para transferir y avisos"],
+    ["legal","Datos legales",D.ajustes.vendedor.razon&&D.ajustes.vendedor.rut&&D.ajustes.vendedor.domicilio?"Salen en tus términos y condiciones":"Faltan tus datos en los términos"],
     ["conexiones","Conexiones",faltan?faltan===1?"Falta 1 por conectar":`Faltan ${faltan} por conectar`:"Todo conectado"]]
     .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
   if(foco)$("menuMas").querySelector(`[data-ir="${foco}"]`).focus({preventScroll:true});
@@ -778,6 +780,13 @@ function pintarAjustes(){
     <p class="suave" style="margin-top:6px">Si un cliente responde un correo de la página, llega aquí. Quien responda verá esta dirección.</p>
     <label class="sabor" style="margin-top:8px">Avisarme a este correo cada vez que entre un pedido<input type="checkbox" role="switch" id="aAvisar"${a.avisar?" checked":""}></label></fieldset>
     <div class="acc"><button class="btn">Guardar</button></div>`);
+  const v=a.vendedor;
+  poner("ajLegal",`<p class="suave">Todo lo que escribas aquí es público: sale en los <a href="/terminos/" style="color:inherit" target="_blank" rel="noopener">términos y condiciones</a> y en el correo de cada pedido.</p>
+    <label for="aRazon">Razón social</label><input id="aRazon" maxlength="120" autocomplete="off" value="${esc(v.razon)}">
+    <label for="aRut">RUT</label><input id="aRut" maxlength="20" autocomplete="off" value="${esc(v.rut)}" placeholder="12.345.678-5">
+    <label for="aDomicilio">Domicilio legal</label><input id="aDomicilio" maxlength="160" autocomplete="off" value="${esc(v.domicilio)}" placeholder="Calle, número y comuna">
+    <label for="aRepresentante">Representante legal, si es una empresa</label><input id="aRepresentante" maxlength="120" autocomplete="off" value="${esc(v.representante)}" placeholder="Nombre y apellido">
+    <div class="acc"><button class="btn">Guardar datos</button></div>`);
   const c=D.conexiones;
   $("conexiones").innerHTML=[["Google Maps, para el envío y la ruta",c.mapa],["Correo, para códigos, avisos y novedades",c.correo],["SumUp, para pagar con tarjeta",c.tarjeta],["SumUp, para tus ventas en persona",c.ventas]]
     .map(([n,si])=>`<p class="con"><span>${n}</span><b>${si?"Lista":"Falta"}</b></p>`).join("");
@@ -789,6 +798,7 @@ const LEER={
   ajDias:()=>({cupo_dia:$("aCupo").value===""?null:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value))}),
   ajEnvio:()=>({partida:$("aPartida").value,tramos:[...document.querySelectorAll("#aTramos .tramo")].map(f=>[...f.querySelectorAll("input")].map(i=>i.value)).filter(([k,p])=>k||p).map(([k,p])=>({hasta:Number(k),precio:p===""?null:Number(p)}))}),
   ajPagos:()=>({transferencia:$("aBanco").value,respuestas:$("aRespuestas").value,avisar:$("aAvisar").checked}),
+  ajLegal:()=>({vendedor:{razon:$("aRazon").value,rut:$("aRut").value,domicilio:$("aDomicilio").value,representante:$("aRepresentante").value}}),
 };
 for(const id in LEER){
   $(id).addEventListener("input",()=>sucios.add(id));

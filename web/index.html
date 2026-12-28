@@ -230,9 +230,8 @@ p{text-wrap:pretty}
 @media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar,.box .actions .enlace{margin:0 auto}}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 /* La ley pide que este aviso no sea más chico que los precios: el mayor es 1.4rem */
-.retracto{font:700 1.4rem/1.25 var(--f-head);margin:0 0 22px}
+.retracto{font:700 1.4rem/1.25 var(--f-head);margin:18px 0 0}
 .retracto small{display:block;font:400 .93rem/1.5 var(--f-body);color:var(--muted);margin-top:4px}
-.box .retracto{margin:18px 0 0}
 .falta{color:#A3211B;font-weight:600;font-size:.92rem;margin-top:6px}
 .box [aria-invalid=true]{border-color:#A3211B}
 .toast{font-size:.92rem;color:var(--brown);font-weight:600;min-height:1.4em;margin-top:10px}
@@ -391,7 +390,6 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         <li><b>10% dcto.</b> desde 6</li>
         <li><b>1 día antes</b> a cualquier hora</li>
       </ul>
-      <p class="retracto">Sin derecho a retracto: son alimentos frescos. <small>Igual puedes cancelar sin costo hasta el día anterior a la entrega. <a href="terminos/#cancelar">Ver las condiciones</a></small></p>
       <div class="menu" id="menu"></div>
       <div class="mix">
         <div>
@@ -514,7 +512,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <p class="nota" data-modo="web" hidden>Guardamos tus datos para entregar tu pedido y recordarlos la próxima vez. <a href="#privacidad">Qué hacemos con ellos</a>. Si tienes alguna alergia, escríbenos antes de pedir.</p>
           <details id="msgWrap" class="vermsg" hidden><summary>Ver el mensaje</summary>
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
-          <p class="retracto" data-modo="web" hidden>Sin derecho a retracto: son alimentos frescos. <small>Puedes cancelar sin costo hasta el día anterior a la entrega. Al confirmar aceptas los <a href="terminos/" target="_blank" rel="noopener">términos y condiciones</a>.</small></p>
+          <p class="retracto">Sin derecho a retracto: son alimentos frescos. <small>Puedes cancelar sin costo hasta el día anterior a la entrega. <span data-modo="web" hidden>Al confirmar</span><span data-modo="ig">Al pedir</span> aceptas los <a href="terminos/" target="_blank" rel="noopener">términos y condiciones</a>.</small></p>
           <div class="actions" data-modo="web" hidden>
             <button class="btn" id="confirmar" type="button">Confirmar pedido</button>
             <button class="enlace" type="button" data-cambiar="ig">Prefiero Instagram</button>

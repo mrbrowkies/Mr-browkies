@@ -3,7 +3,7 @@ import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, bo
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
-import { anularPago, hayPago, revisarVencidos } from "../_lib/pago.mjs";
+import { anularPago, hayPago, pagoDePrueba, revisarVencidos } from "../_lib/pago.mjs";
 import { hayVentas, revisarVentas } from "../_lib/ventas.mjs";
 import { Aviso, contactoLimpio, correoLimpio, validarAjustes, validarApartado, validarClave, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
@@ -18,7 +18,7 @@ const todo = async () => ({
   ventas: await listarVentas(), revision: hayVentas() ? await ultimaRevision("sumup") : null,
   respaldo: await ultimoRespaldo(),
   envioAgotado: hayMapa() && await cuantosIntentos("envio_dia") > MAXIMO_DIARIO,
-  conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago(), ventas: hayVentas() },
+  conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago(), prueba: pagoDePrueba(), ventas: hayVentas() },
 });
 
 const ACCIONES = {

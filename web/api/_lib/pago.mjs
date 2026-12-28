@@ -4,6 +4,8 @@ import { Aviso } from "./validar.mjs";
 
 /* Pago con tarjeta en la página de SumUp. Necesita SUMUP_API_KEY (la privada) y SUMUP_COMERCIO (el código de la cuenta).
    El cliente paga allá: los datos de la tarjeta nunca pasan por aquí. */
+/* Con la cuenta de pruebas los pedidos quedan pagados sin cobrarse. Se nota porque no es la misma cuenta de las ventas en persona, que es la real */
+export const pagoDePrueba = () => Boolean(hayPago() && process.env.SUMUP_VENTAS_COMERCIO && process.env.SUMUP_COMERCIO !== process.env.SUMUP_VENTAS_COMERCIO);
 export const hayPago = () => Boolean(process.env.SUMUP_API_KEY && process.env.SUMUP_COMERCIO);
 
 /* Minutos para pagar. Las galletas se reservan un poco más, por si el pago parte justo al final. */

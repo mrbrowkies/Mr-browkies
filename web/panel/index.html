@@ -282,7 +282,7 @@ dialog h2{font-size:1.5rem}
     <section data-v="pagos" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Pagos y correo</h2><form class="tarjeta" id="ajPagos" novalidate></form></section>
     <section data-v="legal" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Datos legales</h2><form class="tarjeta" id="ajLegal" novalidate></form></section>
     <section data-v="respaldo" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Respaldo</h2><div class="tarjeta" id="respaldo"></div></section>
-    <section data-v="conexiones" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Conexiones</h2><div class="tarjeta" id="conexiones"></div></section>
+    <section data-v="conexiones" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><h2 class="sec">Conexiones</h2><div class="tarjeta" id="conexiones"></div><div class="tarjeta" id="abrir"></div></section>
   </main>
 </div>
 
@@ -318,6 +318,16 @@ const gal=n=>n+(n===1?" galleta":" galletas");
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const larga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
 const km=n=>String(n).replace(".",",")+" km";
+/* Lo que tiene que estar antes de vender: [qué, está, dónde se completa, por qué] */
+const paraAbrir=()=>{const c=D.conexiones,a=D.ajustes,v=a.vendedor;return[
+  ["Conexiones",c.mapa&&c.correo&&c.tarjeta&&c.ventas,"","Mira arriba cuál falta."],
+  ["Cobro real con tarjeta",c.tarjeta&&!c.prueba,"","SumUp está en modo de prueba: los pedidos quedan pagados, pero no se cobra nada."],
+  ["Datos legales",v.razon&&v.rut&&v.domicilio,"legal","Salen en los términos y en el correo de confirmación."],
+  ["Datos para transferir",a.transferencia,"pagos","Sin ellos, tus clientes no saben adónde pagar."],
+  ["Correo para las respuestas",a.respuestas,"pagos","Ahí te llegan los avisos de pedidos nuevos."],
+  ["Punto de partida",a.partida,"envio","Se usa para calcular el envío."],
+  ["Galletas a la venta",TIENDA.PRODUCTS.some(p=>D.stock[p.id].disponible>0),"stock","La página vende solo lo que anotes en Stock."],
+  ["Sin entregas de prueba",!dePrueba().length,"envio","Quítalas al final de Envío y ruta."]]};
 const envioActivo=()=>D.conexiones.mapa&&Boolean(D.ajustes.partida);
 const hh=h=>String(h).padStart(2,"0")+":00";
 let D=null,verPasados=false,hoja="",ocupado=false;
@@ -384,7 +394,7 @@ addEventListener("popstate",e=>{
   hoja=e.state.hoja||"";pintarPedidos();mostrar(e.state.vista);
 });
 function pintarMas(){
-  const c=D.conexiones,faltan=[c.mapa,c.correo,c.tarjeta,c.ventas].filter(x=>!x).length,n=D.clientes.length,acepta=D.clientes.filter(x=>x.promos).length;
+  const faltan=paraAbrir().filter(x=>!x[1]).length,n=D.clientes.length,acepta=D.clientes.filter(x=>x.promos).length;
   const foco=$("menuMas").contains(document.activeElement)?document.activeElement.dataset.ir:"";
   $("menuMas").innerHTML=[["cupos","Días de reparto",TIENDA.nombrarDias(D.ajustes.dias_reparto)+`, desde las ${hh(D.ajustes.salida)}`],
     ["clientes","Clientes",n?n===1?"1 cliente":n+" clientes":"Todavía no hay"],
@@ -393,7 +403,7 @@ function pintarMas(){
     ["pagos","Pagos y correo","Datos para transferir y avisos"],
     ["legal","Datos legales",D.ajustes.vendedor.razon&&D.ajustes.vendedor.rut&&D.ajustes.vendedor.domicilio?"Salen en tus términos y condiciones":"Faltan tus datos en los términos"],
     ["respaldo","Respaldo",D.respaldo?`Último: ${haceDias(D.respaldo)}`:"Todavía no guardas ninguno"],
-    ["conexiones","Conexiones",faltan?faltan===1?"Falta 1 por conectar":`Faltan ${faltan} por conectar`:"Todo conectado"]]
+    ["conexiones","Conexiones",faltan?`${faltan===1?"Falta 1 cosa":`Faltan ${faltan} cosas`} antes de abrir`:"Todo listo para vender"]]
     .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
   if(foco)$("menuMas").querySelector(`[data-ir="${foco}"]`).focus({preventScroll:true});
 }
@@ -860,26 +870,16 @@ $("apLista").addEventListener("click",e=>{
 
 /* ---- ajustes ---- */
 const filaTramo=t=>`<div class="tramo"><input type="number" inputmode="decimal" min="0.1" max="200" step="any" value="${t?.hasta??""}" aria-label="Hasta cuántos kilómetros"><input type="number" inputmode="numeric" min="0" max="50000" step="100" value="${t?.precio??""}" aria-label="Precio del tramo"><button type="button" data-quitar aria-label="Quitar tramo">×</button></div>`;
-/* ---- entregas de prueba, para ver cómo se ordena la ruta (quitar antes del lanzamiento) ----
-   Son edificios públicos y comercios, desordenados a propósito. */
-const PRUEBA=[["Centro de La Serena","Arturo Prat 451","La Serena"],["La Cantera","Avenida La Cantera","Coquimbo"],["Las Compañías","Cruz Grande 2505","La Serena"],["Centro de Coquimbo","Bilbao 348","Coquimbo"],
-  ["Mall Plaza","Alberto Solari 1400","La Serena"],["Tierras Blancas","Linares 915","Coquimbo"],["Sindempart","El Sauce 981","Coquimbo"]];
+/* ---- entregas de prueba que hayan quedado cargadas: se quitan todas juntas ---- */
 const dePrueba=()=>D.pedidos.filter(p=>p.origen==="panel"&&p.nombre.startsWith("PRUEBA ")&&p.estado!=="cancelado");
-async function probarRuta(){
+async function quitarPrueba(){
   if(ocupado)return;
-  const hay=dePrueba(),fecha=(D.dias.find((d,i)=>i&&d.cupo)||D.dias[1]).fecha;
-  ocupado=true;$("prueba").disabled=true;$("prueba").textContent=hay.length?"Quitando…":"Cargando…";
+  ocupado=true;$("prueba").disabled=true;$("prueba").textContent="Quitando…";
   let error="";
-  try{
-    if(hay.length)for(const p of hay)D=await api("datos","POST",{accion:"pedido",id:p.id,estado:"cancelado"});
-    else for(const [i,[lugar,direccion,comuna]] of PRUEBA.entries())
-      D=await api("datos","POST",{accion:"crear",pedido:{clave:claveNueva(),items:{[TIENDA.PRODUCTS[i%TIENDA.PRODUCTS.length].id]:1},fecha,nombre:"PRUEBA "+lugar,contacto:"",correo:"",comuna,direccion,referencia:"",pago:"Transferencia",envio:null}});
-  }catch(e){error=e.message}
+  try{for(const p of dePrueba())D=await api("datos","POST",{accion:"pedido",id:p.id,estado:"cancelado"})}catch(e){error=e.message}
   ocupado=false;
   if(!D)return;
-  hoja=hay.length||error?"":fecha;pintar();
-  if(!hay.length&&!error){mostrar("pedidos");guardarPaso()}
-  avisar(error||(hay.length?"Entregas de prueba quitadas.":"Listo. Ahora toca “Ordenar la ruta”."));
+  hoja="";pintar();avisar(error||"Entregas de prueba quitadas.");
 }
 /* Cada formulario se guarda aparte. Mientras tenga cambios sin guardar, la actualización automática no lo toca */
 const sucios=new Set();
@@ -920,11 +920,14 @@ function pintarAjustes(){
     <div class="acc"><button type="button" class="btn" data-bajar="copia">Descargar respaldo</button><button type="button" class="btn claro" data-bajar="planilla">Planilla de pedidos</button></div>
     <p class="suave" style="margin-top:12px">El respaldo sirve para recuperar todo. La planilla es para mirar los pedidos en Excel o Numbers. Los dos llevan datos de tus clientes: guárdalos en un lugar privado y no los compartas.</p>`;
   const c=D.conexiones;
-  $("conexiones").innerHTML=[["Google Maps, para el envío y la ruta",c.mapa],["Correo, para códigos, avisos y novedades",c.correo],["SumUp, para pagar con tarjeta",c.tarjeta],["SumUp, para tus ventas en persona",c.ventas]]
-    .map(([n,si])=>`<p class="con"><span>${n}</span><b>${si?"Lista":"Falta"}</b></p>`).join("");
-  const hay=dePrueba().length;
-  $("ajPrueba").innerHTML=`<h3>Probar la ruta</h3><p class="suave">${hay?"Hay entregas de prueba cargadas. Al quitarlas, sus galletas vuelven a la venta.":`Carga ${PRUEBA.length} entregas de prueba en lugares conocidos de Coquimbo y La Serena, con 1 galleta cada una. Se quitan todas juntas desde aquí.`}</p>
-    <div class="acc"><button type="button" class="btn claro" id="prueba">${hay?"Quitar entregas de prueba":"Cargar entregas de prueba"}</button></div>`;
+  $("conexiones").innerHTML=[["Google Maps, para el envío y la ruta",c.mapa],["Correo, para códigos, avisos y novedades",c.correo],["SumUp, para pagar con tarjeta",c.tarjeta,c.prueba],["SumUp, para tus ventas en persona",c.ventas]]
+    .map(([n,si,prueba])=>`<p class="con"><span>${n}</span><b>${prueba?"De prueba":si?"Lista":"Falta"}</b></p>`).join("");
+  const hay=dePrueba().length,faltan=paraAbrir().filter(x=>!x[1]);
+  $("abrir").innerHTML=`<h3>Antes de abrir</h3>${paraAbrir().map(([n,si,ir,nota])=>`<div class="con"><span>${n}${si||!nota?"":`<br><span class="suave">${nota}</span>`}</span>${si?"<b>✓ Listo</b>":ir?`<button type="button" class="liga" data-ir="${ir}">Completar</button>`:"<b>Falta</b>"}</div>`).join("")}
+    ${faltan.length?"":'<p class="suave" style="margin-top:12px">Tu panel tiene todo para empezar a vender.</p>'}`;
+  $("ajPrueba").hidden=!hay;
+  $("ajPrueba").innerHTML=hay?`<h3>Entregas de prueba</h3><p class="suave">Hay entregas de prueba cargadas. Al quitarlas, sus galletas vuelven a la venta.</p>
+    <div class="acc"><button type="button" class="btn claro" id="prueba">Quitar entregas de prueba</button></div>`:"";
 }
 const LEER={
   ajDias:()=>({cupo_dia:$("aCupo").value===""?null:Number($("aCupo").value),salida:Number($("aSalida").value),dias_reparto:[...document.querySelectorAll(".semana input:checked")].map(i=>Number(i.value))}),
@@ -962,7 +965,7 @@ $("respaldo").addEventListener("click",async e=>{
   }catch(e){aviso=e.message}
   bajando=false;pintarAjustes();pintarMas();avisar(aviso);
 });
-$("ajPrueba").addEventListener("click",e=>{if(e.target.id==="prueba")probarRuta()});
+$("ajPrueba").addEventListener("click",e=>{if(e.target.id==="prueba")quitarPrueba()});
 $("salir").addEventListener("click",async()=>{try{await api("entrar","DELETE");D=null;sucios.clear();mostrar("pedidos");mostrarEntrar()}catch(e){avisar(e.message)}});
 
 function pintar(){

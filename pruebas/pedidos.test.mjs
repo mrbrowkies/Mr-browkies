@@ -242,6 +242,29 @@ test("se entregan y se borran los datos de quien lo pide, con o sin ficha", asyn
   assert.equal((await accion({ accion: "borrar_contacto", contacto: "9 1234 5678" }, c)).s, 404);
 });
 
+test("a los 2 años sin pedir se borran los datos, pero no las ventas ni a quien sigue pidiendo", async () => {
+  const c = await sesion(), mano = x => accion({ accion: "crear", pedido: pedido({ correo: "", ...x }) }, c);
+  for (const correo of ["vieja@example.com", "vuelve@example.com", "debe@example.com", "limite@example.com"]) await enviar({ correo, contacto: "@" + correo.split("@")[0], promos: true });
+  await enviar({ correo: "vuelve@example.com", contacto: "@vuelve" });
+  await mano({ contacto: "@mano_vieja" }); await mano({ contacto: "@mano_vuelve" }); await mano({ contacto: "@mano_vuelve" }); await mano({ contacto: "" }); await mano({ contacto: "" });
+  const ids = (await sql.query("select id from pedidos order by id")).rows.map(x => x.id), hoy = local(new Date()).fecha;
+  await sql.query("update pedidos set estado = 'entregado', fecha = $1::date - interval '2 years' - interval '1 day'", [hoy]);
+  await sql.query("update clientes set creado = now() - interval '3 years'");
+  await sql.query("update pedidos set fecha = $1 where id = any($2)", [hoy, [ids[4], ids[7], ids[9]]]);
+  await sql.query("update pedidos set estado = 'activo' where id = $1", [ids[2]]);
+  await sql.query("update pedidos set fecha = $1::date - interval '2 years' where id = $2", [hoy, ids[3]]);
+  const total = async () => (await sql.query("select sum(total)::int as t from pedidos")).rows[0].t, antes = await total();
+  await sql.query("delete from revisiones where clave = 'antiguos'");
+  assert.equal(await db.borrarAntiguos(), 4);
+  const borrados = (await sql.query("select id, contacto, correo, direccion from pedidos where nombre = 'Cliente borrado' order by id")).rows;
+  assert.deepEqual(borrados.map(x => x.id), [ids[0], ids[5], ids[8]]); assert.ok(borrados.every(x => !x.contacto && !x.correo && !x.direccion));
+  assert.deepEqual((await sql.query("select correo from clientes order by correo")).rows.map(x => x.correo), ["debe@example.com", "limite@example.com", "vuelve@example.com"]);
+  assert.equal(await total(), antes);
+  /* Una vez al día */
+  await sql.query("update pedidos set fecha = $1::date - interval '3 years' where id = $2", [hoy, ids[3]]);
+  assert.equal(await db.borrarAntiguos(), 0); assert.equal(await db.borrarAntiguos(new Date(Date.now() + 25 * 36e5)), 2);
+});
+
 test("los datos legales se validan y salen en los términos", async () => {
   const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { vendedor: v } }, c);
   assert.equal((await poner({ razon: "Prueba SpA", rut: "12.345.678-9" })).s, 400);
@@ -755,7 +778,7 @@ test("las ventas de antes de conectar SumUp van al resumen una vez y no tocan el
   const get = async q => { const tareas = [], r = await panel.GET(new Request("http://x/api" + q, { headers: { cookie: c } }), { waitUntil: t => tareas.push(t) }); await Promise.all(tareas); return r.json(); };
   for (let i = 0; i < 55; i++) vender([["Monto personalizado", 1, "CUSTOM"]], ayer);
   vender([["BON O BON", 1]], ayer);
-  const ver = () => get(`?resumen=mes&fecha=${fecha}`), listas = async () => { for (let i = 0; i < 100; i++) { if ((await sql.query("select historia from revisiones")).rows[0]?.historia) return; await new Promise(ok => setTimeout(ok, 20)); } assert.fail("no terminó"); };
+  const ver = () => get(`?resumen=mes&fecha=${fecha}`), listas = async () => { for (let i = 0; i < 100; i++) { if ((await sql.query("select historia from revisiones where clave = 'sumup'")).rows[0]?.historia) return; await new Promise(ok => setTimeout(ok, 20)); } assert.fail("no terminó"); };
   await get(""); await listas();
   const otra = async () => { await sql.query("update revisiones set intento = null, historia = false"); await get(""); await listas(); };
   await otra();

@@ -24,7 +24,7 @@ const PRIVACIDAD = (T, v) => [
     `SumUp cobra con tarjeta. De nosotros recibe el número de tu pedido, la cantidad de galletas y el total.`,
     `Si nos escribes por Instagram o WhatsApp, esa conversación queda también en esos servicios. Algunos de todos estos servicios guardan la información fuera de Chile.`]},
   {t: "Cuánto tiempo los guardamos", p: [
-    `Tu ficha y tus pedidos quedan guardados hasta que nos pidas borrarlos.`,
+    `Si pasan 2 años desde tu última entrega sin que vuelvas a pedir, borramos tu nombre, correo, contacto y dirección. Si quieres que los borremos antes, nos escribes.`,
     `La ubicación en el mapa que usamos para ordenar el reparto se borra después de la entrega.`]},
   {t: "Qué queda en tu teléfono o computador", p: [
     `La página recuerda ahí tu carrito y tu último pedido, y una clave para reconocerte si entraste con tu código. No usamos publicidad ni seguimiento. Lo puedes borrar desde tu navegador.`]},

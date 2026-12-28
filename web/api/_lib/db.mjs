@@ -559,6 +559,27 @@ export async function borrarContacto(contacto) {
   });
 }
 
+/* Una vez al día borra los datos de quien no pide hace 2 años, contados desde su última entrega. Las ventas quedan, sin nombre.
+   Cada persona se reconoce por su correo o, si se anotó a mano, por su contacto. Con un pedido pendiente no se toca nada */
+export async function borrarAntiguos(ahora = new Date()) {
+  const hoy = local(ahora).fecha, quien = "coalesce(nullif(correo, ''), nullif(contacto, ''), 'pedido ' || id)";
+  return transaccion(await base(), async c => {
+    const toca = await c.query(`insert into revisiones (clave, listo) values ('antiguos', $1)
+      on conflict (clave) do update set listo = excluded.listo where revisiones.listo < excluded.listo - interval '1 day' returning 1`, [ahora]);
+    if (!toca.rowCount) return 0;
+    await c.query("select pg_advisory_xact_lock(727002)");
+    const vigentes = `(select ${quien} from pedidos where estado = 'activo' or fecha >= $1::date - interval '2 years')`;
+    const fuera = (await c.query(`delete from clientes where creado < $1::date - interval '2 years' and correo not in ${vigentes} returning correo`, [hoy])).rows.map(x => x.correo);
+    if (fuera.length) {
+      await c.query("delete from codigos where correo = any($1)", [fuera]);
+      await c.query("update novedades set faltan = faltan - $1::text[]", [fuera]);
+    }
+    const r = await c.query(`update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null, correo = ''
+      where nombre <> 'Cliente borrado' and ${quien} not in ${vigentes}`, [hoy]);
+    return r.rowCount + fuera.length;
+  });
+}
+
 export async function quitarPromos(correo) {
   await (await base()).query("update clientes set promos = false, baja = now() where correo = $1", [correo]);
 }

@@ -1,5 +1,5 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
+import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorMes, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
@@ -111,7 +111,7 @@ export const GET = ruta(async (request, contexto) => {
   if (q.has("ficha")) return json(await datosDe({ correo: correoLimpio(q.get("ficha")) ?? "" }));
   if (q.has("contacto")) return json(await datosDe({ contacto: contactoExigido(q.get("contacto")) }));
   if (q.has("resumen")) return json(await resumen(q.get("resumen"), q.get("fecha")));
-  despues(contexto, Promise.all([revisarVencidos(), revisarVentas()]));
+  despues(contexto, Promise.all([revisarVencidos(), revisarVentas(), borrarAntiguos().catch(e => console.error("Datos antiguos:", e.message))]));
   return json(await todo());
 });
 

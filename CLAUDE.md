@@ -77,7 +77,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
   - `web/img/logo-w.png`: original sobre fondo blanco, el que usa la página.
   - `web/img/logo-correo.png`: el mismo, en un recuadro blanco redondeado, para que se lea en los correos con modo oscuro. Los correos lo cargan desde www.mrbrowkies.com.
   - `marca/logo-cafe.png` y `marca/logo-crema.png`: versiones con fondo transparente.
-- **Isotipo:** `web/img/isotipo-64.png` y `web/img/isotipo-180.png`, para íconos.
+- **Isotipo:** `web/img/icono-pestana.png` (esquinas redondeadas y transparentes, para la pestaña del navegador) y `web/img/isotipo-180.png` (cuadrado a propósito: el iPhone le redondea las esquinas solo).
 - **Mascota:** Bruki, una galleta con sombrero. Por ahora no aparece en la página; se espera un mejor diseño.
 - **Estilo de la página:** limpia y blanca, sin amarillo, sin exceso de café y sin contornos en las galletas.
 - **Recuadros de la página:** todos con la misma esquina, sombra y espacio interior (`--r`, `--sombra` y `--pad` en `web/index.html`).

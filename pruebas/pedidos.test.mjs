@@ -12,11 +12,13 @@ const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
 const db = await import("../web/api/_lib/db.mjs");
 const { GET: disponibilidad } = await import("../web/api/disponibilidad.mjs");
 const { POST: pedir } = await import("../web/api/pedidos.mjs");
-const { POST: entrar } = await import("../web/api/panel/entrar.mjs");
+const { POST: entrar, DELETE: salir } = await import("../web/api/panel/entrar.mjs");
+const { red } = await import("../web/api/_lib/http.mjs");
 const panel = await import("../web/api/panel/datos.mjs");
 const { POST: envio } = await import("../web/api/envio.mjs");
 const cuenta = await import("../web/api/cuenta.mjs");
 const baja = await import("../web/api/baja.mjs");
+const alta = await import("../web/api/alta.mjs");
 const pago = await import("../web/api/pago.mjs");
 
 /* Google Maps y Resend de mentira: ninguna prueba sale a internet */
@@ -52,6 +54,12 @@ const pasado = sumarDias(local(new Date()).fecha, 2);
 let k = 0;
 const pedido = (x = {}) => ({ clave: `prueba-${Date.now()}-${k++}`.padEnd(20, "0"), items: { clasica: 4 }, total: 12800, nombre: "Ana", correo: "ana@example.com", contacto: "9 1234 5678", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", fecha: pasado, ...x });
 const enviar = async (x, ip = "1.1.1.1") => { const r = await pedir(req(pedido(x), { "x-real-ip": ip })); return { s: r.status, ...(await r.json()) }; };
+/* Abre el enlace que llega en el último correo del pedido y confirma que quiere novedades */
+const enlaceAlta = () => correos.findLast(c => /\/api\/alta/.test(c.text))?.text.match(/https:\S+\/api\/alta\S+/)[0];
+const confirmar = async () => { for (let i = 0; i < 100 && !enlaceAlta(); i++) await new Promise(ok => setTimeout(ok, 10)); return (await alta.POST(new Request(enlaceAlta(), { method: "POST" }))).status; };
+/* Otra persona cada vez: la misma puede tener solo 2 pedidos sin pagar */
+let persona = 0;
+const alguien = () => ({ correo: `persona${++persona}@example.com`, contacto: "@persona" + persona });
 const sesion = async () => (await entrar(req({ clave: "clave-de-prueba-123" }))).headers.get("set-cookie").split(";")[0];
 const accion = async (b, cookie) => { const r = await panel.POST(req(b, cookie ? { cookie } : {})); return { s: r.status, ...(await r.json()) }; };
 const venta = async () => (await (await disponibilidad(new Request("http://x"))).json()).stock;
@@ -96,7 +104,7 @@ test("un pedido descuenta cupo y recibe código", async () => {
 });
 
 test("30 personas a la vez no pasan el cupo", async () => {
-  const rs = await Promise.all(Array.from({ length: 30 }, (_, i) => enviar({}, "2.2.2." + i)));
+  const rs = await Promise.all(Array.from({ length: 30 }, (_, i) => enviar(alguien(), "2.2.2." + i)));
   assert.equal(rs.filter(r => r.s === 201).length, 6);
   assert.equal(rs.filter(r => r.s === 409).length, 24);
   assert.equal(await libre(), 0);
@@ -105,7 +113,7 @@ test("30 personas a la vez no pasan el cupo", async () => {
 test("nunca se vende más stock del que hay, aunque pidan 30 a la vez", async () => {
   await db.guardarAjustes({ cupo_dia: 1000 });
   await db.cambiarStock("contar", { clasica: 10 });
-  const rs = await Promise.all(Array.from({ length: 30 }, (_, i) => enviar({}, "3.3.3." + i)));
+  const rs = await Promise.all(Array.from({ length: 30 }, (_, i) => enviar(alguien(), "3.3.3." + i)));
   assert.equal(rs.filter(r => r.s === 201).length, 2);
   assert.equal((await venta()).clasica, 2);
   assert.match(rs.find(r => r.s === 409).error, /De Clásica quedan 2/);
@@ -184,12 +192,12 @@ test("el plazo para transferir corre solo cuando se puede pagar y nunca pasa de 
   await ajustar({ transferencia: "Banco X" });
   assert.equal((await enviar()).hasta, "", "falta calcular el envío");
   await ajustar({ partida: "" }); correos.length = 0;
-  r = await enviar(); assert.match(r.hasta, /^las? \d\d:\d\d del [a-zé]+ \d+$/); assert.equal(Math.round((await leer()).horas), 3);
+  r = await enviar(alguien()); assert.match(r.hasta, /^las? \d\d:\d\d del [a-zé]+ \d+$/); assert.equal(Math.round((await leer()).horas), 3);
   assert.ok((await buzon())[0].text.includes(`Tienes hasta ${r.hasta} para transferir`));
   /* A mano no corre */
   await accion({ accion: "crear", pedido: pedido() }, c); assert.equal((await leer()).plazo, null);
   /* No se cancela solo, y al reactivar parte de nuevo */
-  await enviar(); const { id } = await leer();
+  await enviar(alguien()); const { id } = await leer();
   await sql.query("update pedidos set plazo = now() - interval '1 day' where id = $1", [id]);
   r = await accion({ accion: "ajustes", cambios: { plazo: 1 } }, c); assert.equal(r.pedidos.find(p => p.id === id).estado, "activo");
   await accion({ accion: "pedido", id, estado: "cancelado" }, c); await accion({ accion: "pedido", id, estado: "activo" }, c);
@@ -216,7 +224,7 @@ test("el respaldo recupera todo en una base vacía y nunca pisa datos", async ()
   await db.restaurar(JSON.parse(JSON.stringify(r)));
   assert.deepEqual((await foto()).c, f.c); assert.deepEqual((await db.estado()).stock, antes.stock); assert.deepEqual((await db.estado()).cupos, antes.cupos);
   /* Los números siguen donde iban */
-  assert.equal((await enviar()).s, 201); assert.ok((await sql.query("select max(id) as m from pedidos")).rows[0].m > f.p[1].id);
+  assert.equal((await enviar(alguien())).s, 201); assert.ok((await sql.query("select max(id) as m from pedidos")).rows[0].m > f.p[1].id);
   assert.ok((await (await panel.GET(new Request("http://x/api/panel/datos", { headers: { cookie: c } }))).json()).respaldo === null, "la fecha del respaldo se anota después de armarlo");
 });
 
@@ -361,7 +369,7 @@ test("ordena la ruta del día y deja aparte las direcciones que no ubica", async
   const c = await sesion(), ruta = () => accion({ accion: "ruta", fecha: pasado }, c);
   assert.equal((await accion({ accion: "ruta", fecha: pasado })).s, 401);
   assert.equal((await ruta()).s, 409, "sin entregas");
-  await enviar(); await enviar(); await enviar({ pago: "Transferencia" });
+  await enviar(); await enviar(); await enviar({ pago: "Transferencia", ...alguien() });
   await accion({ accion: "crear", pedido: pedido({ direccion: "", contacto: "" }) }, c);
   let d = await ruta(); const ids = d.pedidos.map(p => p.id);
   assert.equal(d.s, 200);
@@ -392,6 +400,7 @@ test("solo quien entró puede cambiar la ficha", async () => {
   await enviar();
   await enviar({ nombre: "Impostor", direccion: "Otra 9" });
   assert.equal((await db.leerCliente("ana@example.com")).nombre, "Ana");
+  await sql.query("update pedidos set pagado = true");
   const { cookie } = await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo: await codigoDe("ana@example.com") });
   await pedir(req(pedido({ nombre: "Ana María", direccion: "Nueva 5" }), { cookie }));
   assert.equal((await db.leerCliente("ana@example.com")).direccion, "Nueva 5");
@@ -400,7 +409,7 @@ test("solo quien entró puede cambiar la ficha", async () => {
 });
 
 test("las novedades llegan solo a quien aceptó, y se puede dar de baja", async () => {
-  await enviar({ promos: true }); await enviar({ correo: "beto@example.com" }); await buzon(2);
+  correos.length = 0; await enviar({ promos: true }); await enviar({ correo: "beto@example.com", contacto: "@beto" }); await buzon(2); await confirmar();
   const c = await sesion(), nov = { accion: "novedad", asunto: "Sabor nuevo", mensaje: "Hola <b>", clave: "n".repeat(20) };
   correos.length = 0;
   assert.equal((await accion(nov, c)).novedad.enviadas, 1);
@@ -418,7 +427,7 @@ test("las novedades llegan solo a quien aceptó, y se puede dar de baja", async 
 
 test("las respuestas de los clientes llegan al correo elegido en el panel", async () => {
   const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { respuestas: v, avisar: false } }, c);
-  correos.length = 0; await enviar({ promos: true });
+  correos.length = 0; await enviar({ promos: true }); await confirmar();
   assert.ok(!("reply_to" in (await buzon())[0]), "sin elegir, no cambia nada");
   assert.equal((await poner("no es un correo")).s, 400);
   assert.equal((await poner(" Dulce@Example.com ")).ajustes.respuestas, "dulce@example.com");
@@ -675,11 +684,24 @@ test("una novedad a medias sigue con los que faltan y no se repite", async () =>
   assert.equal((await accion(b, cookie)).s, 409);
 });
 
-test("un pedido sin verificar no vuelve a suscribir a quien se dio de baja", async () => {
-  await enviar({ promos: true });
-  await db.quitarPromos("ana@example.com");
-  await enviar({ promos: true });
-  assert.equal((await db.leerCliente("ana@example.com")).promos, false);
+test("nadie queda inscrito en las novedades hasta que lo confirma desde su correo", async () => {
+  const promos = async () => (await db.leerCliente("ana@example.com")).promos;
+  correos.length = 0; const p = await enviar({ promos: true });
+  assert.equal(p.confirmarNovedades, true); assert.equal(await promos(), false);
+  await buzon(); const url = enlaceAlta(); assert.ok(correos[0].html.includes("Confirmar que las quiero"));
+  assert.equal((await alta.GET(new Request(url))).status, 200); assert.equal(await promos(), false, "abrir el enlace no basta");
+  assert.equal((await alta.POST(new Request(url.slice(0, -1) + "x", { method: "POST" }))).status, 400);
+  assert.equal((await alta.POST(new Request(url.replace("/alta", "/baja"), { method: "POST" }))).status, 200, "cada enlace sirve para lo suyo");
+  assert.equal((await baja.POST(new Request(url.replace("/alta", "/baja"), { method: "POST" }))).status, 400);
+  assert.equal(await promos(), true);
+  /* ya inscrito: no se le vuelve a pedir, y sin la casilla no se da de baja */
+  correos.length = 0; assert.equal((await enviar({ promos: true })).confirmarNovedades, false); await buzon(); assert.equal(enlaceAlta(), undefined); assert.equal(await promos(), true);
+  /* después de darse de baja, un pedido solo no lo reinscribe */
+  await sql.query("delete from pedidos"); await db.quitarPromos("ana@example.com"); correos.length = 0;
+  await enviar({ promos: true }); assert.equal(await promos(), false); await confirmar(); assert.equal(await promos(), true);
+  /* quien entró con su código no necesita confirmar */
+  await db.quitarPromos("ana@example.com"); const { cookie } = await conCuenta({ accion: "entrar", correo: "ana@example.com", codigo: await codigoDe("ana@example.com") });
+  await pedir(req(pedido({ promos: true }), { cookie })); assert.equal(await promos(), true);
 });
 
 /* ---- ventas en persona ---- */
@@ -744,7 +766,7 @@ test("el resumen junta la página, Instagram, SumUp y las apartadas", () => conV
   const ver = async (q = `resumen=mes&fecha=${hoy}`) => { const r = await panel.GET(new Request("http://x/api?" + q, { headers: { cookie: c } })); return { s: r.status, ...(await r.json()) }; };
   await accion({ accion: "ventas" }, c);
   let d = await ver(); assert.deepEqual([d.monto, d.antes, d.sinMarcar], [0, null, 0]);
-  for (let i = 0; i < 4; i++) await enviar();
+  for (let i = 0; i < 4; i++) await enviar(alguien());
   await sql.query("update pedidos set fecha = $1, envio = 2000, total = total + 2000", [hoy]);
   const ids = (await sql.query("select id from pedidos order by id")).rows.map(r => r.id);
   await sql.query("update pedidos set pagado = true where id = $1", [ids[0]]);
@@ -831,14 +853,6 @@ test("reactivar avisa si ya no quedan galletas y lo viejo pendiente no desaparec
   assert.equal((await db.listarPedidos()).length, 2); await sql.query("update pedidos set estado = 'entregado'"); assert.equal((await db.listarPedidos()).length, 0);
 });
 
-test("sumarse a las novedades en otro pedido, salvo tras darse de baja", async () => {
-  const promos = async () => (await db.leerCliente("ana@example.com")).promos;
-  await enviar(); assert.equal(await promos(), false);
-  await enviar({ promos: true }); assert.equal(await promos(), true);
-  await enviar(); assert.equal(await promos(), true, "otro pedido sin la casilla no da de baja");
-  await db.quitarPromos("ana@example.com"); await enviar({ promos: true }); assert.equal(await promos(), false);
-});
-
 test("sin el valor del envío, el correo pide esperar antes de transferir", async () => {
   await db.guardarAjustes({ transferencia: "Banco X 123" });
   await enviar(); await buzon();
@@ -877,9 +891,59 @@ test("cada pedido de la página avisa a tu correo una sola vez y sin datos del c
   const a = avisos()[0]; assert.match(a.subject, /^Pedido nuevo: \d+ galletas para el /); assert.match(a.text, /× Clásica/); assert.match(a.text, /falta la transferencia/); assert.match(a.text, /no se pudo calcular el envío/); assert.match(a.text, /\/panel\//);
   for (const x of [p.nombre, p.contacto, p.direccion, p.correo]) assert.ok(!a.html.includes(x) && !a.text.includes(x), x);
   correos.length = 0; await accion({ accion: "crear", pedido: pedido({}) }, c); await espera(); assert.equal(avisos().length, 0, "los que anotas tú no avisan");
-  correos.length = 0; const q = await conTarjeta(); await espera(); assert.equal(avisos().length, 0, "con tarjeta, solo cuando paga");
+  correos.length = 0; const q = await conTarjeta(alguien()); await espera(); assert.equal(avisos().length, 0, "con tarjeta, solo cuando paga");
   q.cobro.status = "PAID"; await volver(q.clave); await espera(); assert.equal(avisos().length, 1); assert.match(avisos()[0].text, /ya pagó con tarjeta/);
   correos.length = 0;
   assert.equal((await poner({ avisar: false })).ajustes.avisar, false);
-  await enviar(); await espera(); assert.equal(avisos().length, 0);
+  assert.equal((await enviar(alguien())).s, 201); await espera(); assert.equal(avisos().length, 0);
+});
+
+test("nadie se queda con todo el stock sin pagar", async () => {
+  await db.guardarAjustes({ cupo_dia: 1000 });
+  assert.equal((await enviar()).s, 201); assert.equal((await enviar()).s, 201);
+  const r = await enviar(); assert.equal(r.s, 409); assert.match(r.error, /2 pedidos sin pagar/);
+  assert.equal((await enviar({ correo: "otra@example.com" })).s, 409, "mismo contacto");
+  assert.equal((await enviar({ contacto: "@otra" })).s, 409, "mismo correo");
+  const c = await sesion(), id = (await sql.query("select id from pedidos order by id limit 1")).rows[0].id;
+  assert.equal((await accion({ accion: "crear", pedido: pedido() }, c)).s, 200, "en el panel no hay límite");
+  await accion({ accion: "pedido", id, pagado: true }, c);
+  assert.equal((await sql.query("select conexion from pedidos where id = $1", [id])).rows[0].conexion, null);
+  assert.equal((await enviar()).s, 201, "al pagar uno puede hacer otro");
+  /* con datos distintos, desde la misma conexión: 60 galletas */
+  const n = i => enviar({ items: { clasica: 20 }, total: 57600, correo: `x${i}@example.com`, contacto: "@x" + i }, "7.7.7.7");
+  assert.deepEqual((await Promise.all([1, 2, 3, 4, 5].map(n))).map(x => x.s).sort(), [201, 201, 201, 409, 409]);
+  assert.equal((await enviar({ correo: "z@example.com", contacto: "@zz" }, "7.7.7.8")).s, 201);
+});
+
+test("una red IPv6 cuenta como un solo visitante", () => {
+  for (const [ip, esperada] of [["2001:db8:5:5::1", "2001:db8:5:5"], ["2001:0DB8:5:5:a:b:c:d", "2001:db8:5:5"], ["2001:db8::1", "2001:db8:0:0"], ["::1", "0:0:0:0"], ["::ffff:1.2.3.4", "1.2.3.4"], ["1.2.3.4", "1.2.3.4"], ["desconocida", "desconocida"]])
+    assert.equal(red(ip), esperada);
+});
+
+test("cerrar sesión en el panel invalida también las copias", async () => {
+  const a = await sesion(), b = await sesion(), entra = async c => (await panel.GET(new Request("http://x", { headers: { cookie: c } }))).status;
+  await salir(new Request("http://x", { method: "DELETE" })); assert.equal(await entra(a), 200, "sin sesión no se le cierra a nadie");
+  await salir(new Request("http://x", { method: "DELETE", headers: { cookie: a } }));
+  assert.equal(await entra(a), 401); assert.equal(await entra(b), 401); assert.equal(await entra(await sesion()), 200);
+});
+
+test("los códigos tienen un tope diario entre todos y el panel avisa si un correo no sale", async () => {
+  correos.length = 0; await enviar(); await buzon(); const c = await sesion(), ver = async () => (await accion({ accion: "ajustes", cambios: {} }, c)).correoFalla;
+  assert.equal(await ver(), false);
+  await sql.query("insert into intentos (tipo, quien) select 'codigo_dia', 'todos' from generate_series(1, 30)");
+  const pide = correo => conCuenta({ accion: "codigo", correo });
+  assert.deepEqual(await pide("ana@example.com"), await pide("nadie@example.com")); assert.equal((await pide("ana@example.com")).s, 503);
+  resend.tope = 0; await enviar({ correo: "beto@example.com", contacto: "@beto" }); await new Promise(ok => setTimeout(ok, 80)); resend.tope = Infinity;
+  assert.equal(await ver(), true);
+});
+
+test("volver al pedido después de pagar no lo da por perdido, y lo que nunca se pagó se borra", async () => {
+  const p = await conTarjeta(); p.cobro.status = "PAID"; await aviso({ id: p.cobro.id });
+  assert.equal((await (await aviso({ accion: "soltar", clave: p.clave })).json()).resultado, "pagado");
+  const q = await conTarjeta({ correo: "beto@example.com", contacto: "@beto" }); await aviso({ accion: "soltar", clave: q.clave });
+  await enviar({ correo: "caro@example.com", contacto: "@caro" });
+  await db.borrarAntiguos(); assert.equal((await sql.query("select 1 from pedidos")).rowCount, 3);
+  await sql.query("update pedidos set creado = now() - interval '3 days'"); await db.borrarAntiguos(new Date(Date.now() + 25 * 36e5));
+  assert.deepEqual((await sql.query("select correo from pedidos order by id")).rows.map(x => x.correo), ["ana@example.com", "caro@example.com"]);
+  assert.deepEqual((await sql.query("select correo from clientes order by 1")).rows.map(x => x.correo), ["ana@example.com", "caro@example.com"]);
 });

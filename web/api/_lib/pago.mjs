@@ -85,7 +85,8 @@ export async function revisarPago(p) {
 
 /* Cierra el cobro antes de devolver las galletas. Si alcanzó a pagarse, el pedido queda pagado. */
 export async function anularPago(p) {
-  if (p.cobro && !p.pagado) {
+  if (p.pagado) return "pagado";
+  if (p.cobro) {
     try { await sumup("DELETE", "/" + encodeURIComponent(p.cobro)); }
     catch { if (await confirmarSiPago(p, await consultar(p.cobro))) return "pagado"; }
   }

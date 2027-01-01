@@ -1,7 +1,7 @@
 /* ====== Política de privacidad: cambia aquí ======
    Tiene que decir lo que la página hace de verdad. Si se guarda un dato nuevo o se suma un servicio, cambiarla y poner la fecha.
    VENDEDOR viene de terminos/texto.js */
-const PRIVACIDAD_FECHA = "28 de diciembre de 2026";
+const PRIVACIDAD_FECHA = "1 de enero de 2027";
 const PRIVACIDAD = (T, v) => [
   {t: "Quién guarda tus datos", p: [
     `Mr. Browkies, en Coquimbo, Chile.`,
@@ -10,11 +10,12 @@ const PRIVACIDAD = (T, v) => [
   {t: "Qué guardamos", p: [
     `Cuando pides en la página: tu nombre, correo, celular o Instagram, dirección, comuna, la referencia para encontrarte si la escribes, y tus pedidos.`,
     `Si pides por Instagram, anotamos a mano lo que necesitamos para entregarte.`,
+    `Para frenar abusos guardamos una marca de tu conexión a internet, hecha a partir de tu dirección IP. La IP misma no la guardamos.`,
     `No guardamos los datos de tu tarjeta: los escribes en el sitio de SumUp y nosotros no los vemos.`]},
   {t: "Para qué los usamos", p: [
     `Para preparar, cobrar y entregar tu pedido, escribirte si hace falta y responder si algo sale mal.`,
     `Para recordar tus datos la próxima vez. Los ves solo después de escribir el código que te llega al correo.`,
-    `Para enviarte novedades, solo si marcas la casilla. Cada correo trae un enlace para dejar de recibirlas.`,
+    `Para enviarte novedades, solo si marcas la casilla y lo confirmas desde tu correo. Cada correo trae un enlace para dejar de recibirlas.`,
     `Los usamos porque tú lo autorizas al confirmar tu pedido. Puedes retirar esa autorización cuando quieras, sin efecto en lo que ya hicimos.`]},
   {t: "Quién más los recibe", p: [
     `No vendemos tus datos ni los publicamos. Usamos estos servicios para que la página funcione, y cada uno recibe solo lo necesario:`,
@@ -25,6 +26,8 @@ const PRIVACIDAD = (T, v) => [
     `Si nos escribes por Instagram o WhatsApp, esa conversación queda también en esos servicios. Algunos de todos estos servicios guardan la información fuera de Chile.`]},
   {t: "Cuánto tiempo los guardamos", p: [
     `Si pasan 2 años desde tu última entrega sin que vuelvas a pedir, borramos tu nombre, correo, contacto y dirección. Si quieres que los borremos antes, nos escribes.`,
+    `Si partes un pago con tarjeta y no lo terminas, ese pedido se borra a los pocos días.`,
+    `La marca de tu conexión se borra al día siguiente. Si tienes un pedido sin pagar, la guardamos hasta que lo pagues o pase la entrega.`,
     `La ubicación en el mapa que usamos para ordenar el reparto se borra después de la entrega.`]},
   {t: "Qué queda en tu teléfono o computador", p: [
     `La página recuerda ahí tu carrito y tu último pedido, y una clave para reconocerte si entraste con tu código. No usamos publicidad ni seguimiento. Lo puedes borrar desde tu navegador.`]},

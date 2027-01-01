@@ -12,7 +12,7 @@ export const POST = ruta(async request => {
   if (!envioActivo(ajustes)) return json({ estado: "sin_mapa" });
   /* Por visitante, para que nadie agote solo las del día */
   const quien = huella(request);
-  if (await excedido("envio", quien, 15, 60) || await excedido("envio_quien", quien, 40, 1440)) throw new Aviso("Hiciste muchas consultas seguidas. Espera un momento.", 429);
+  if (await excedido("envio", quien, 15, 60) || await excedido("envio_quien", quien, 25, 1440)) throw new Aviso("Hiciste muchas consultas seguidas. Espera un momento.", 429);
   if (await excedido("envio_dia", "todos", MAXIMO_DIARIO, 1440)) return json({ estado: "sin_mapa" });
   let m;
   try { m = await medir(ajustes.partida, lugar); }

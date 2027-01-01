@@ -1,9 +1,12 @@
 import { randomInt } from "node:crypto";
 import { enviarCodigo, hayCorreo } from "./_lib/correo.mjs";
-import { estado, excedido, guardarCodigo, leerCliente, usarCodigo } from "./_lib/db.mjs";
+import { cuantosIntentos, estado, excedido, guardarCodigo, leerCliente, usarCodigo } from "./_lib/db.mjs";
 import { cookieCuenta, correoSesion, firmar } from "./_lib/firma.mjs";
 import { despues, huella, json, leer, ruta } from "./_lib/http.mjs";
 import { Aviso, correoLimpio } from "./_lib/validar.mjs";
+
+/* Códigos al día entre todos: el plan gratis de Resend tiene un tope diario y los correos de los pedidos van primero */
+const CODIGOS_DIA = 30;
 
 /* Entrar sin contraseña: llega un código al correo. Los datos solo se muestran después de escribirlo. */
 export const GET = ruta(async request => {
@@ -19,9 +22,11 @@ export const POST = ruta(async (request, contexto) => {
     if (!hayCorreo()) throw new Aviso("Por ahora no podemos enviarte el código. Completa tus datos para pedir.", 503);
     if (await excedido("codigo", huella(request), 10, 60) || await excedido("codigo_correo", quien, 3, 15))
       throw new Aviso("Pediste varios códigos seguidos. Espera 15 minutos.", 429);
+    if (await cuantosIntentos("codigo_dia") >= CODIGOS_DIA) throw new Aviso("Hoy no podemos enviar más códigos. Completa tus datos para pedir.", 503);
     /* La respuesta es igual exista o no la cuenta, para no revelar quién es cliente */
     despues(contexto, (async () => {
       if (!await leerCliente(correo)) return;
+      await excedido("codigo_dia", "todos", CODIGOS_DIA, 1440);
       const codigo = String(randomInt(1e6)).padStart(6, "0");
       await guardarCodigo(correo, await firmar("codigo", correo, codigo));
       await enviarCodigo(correo, codigo, (await estado()).ajustes.respuestas);

@@ -9,8 +9,8 @@ import { formatoPlazo } from "./_lib/texto.mjs";
 import { Aviso, validarPedido } from "./_lib/validar.mjs";
 
 /* Lo que ve el cliente al terminar */
-export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago, plazo }, ajustes) => ({
-  codigo, fecha, salida: ajustes.salida, galletas, envio, total, pago, copia: hayCorreo(),
+export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago, plazo, promos }, ajustes) => ({
+  codigo, fecha, salida: ajustes.salida, galletas, envio, total, pago, copia: hayCorreo(), confirmarNovedades: hayCorreo() && promos,
   envioPorConfirmar: envio === null && envioActivo(ajustes), transferencia: pago === "Transferencia" ? ajustes.transferencia : "",
   hasta: plazo && pago === "Transferencia" ? formatoPlazo(plazo) : "",
 });
@@ -21,10 +21,11 @@ export const POST = ruta(async (request, contexto) => {
   if (conTarjeta && !hayPago()) throw new Aviso("Por ahora no recibimos tarjetas en la página. Elige otro medio de pago.", 409);
   if (conTarjeta && datos.envio === null && envioActivo((await estado()).ajustes))
     throw new Aviso("Para pagar con tarjeta necesitamos calcular tu envío. Revisa la dirección o elige transferencia.", 409, "direccion");
-  if (await excedido("pedido", huella(request), 15, 60))
+  const conexion = huella(request);
+  if (await excedido("pedido", conexion, 15, 60))
     throw new Aviso("Recibimos muchos pedidos seguidos desde tu conexión. Escríbenos por Instagram.", 429);
   despues(contexto, revisarVencidos());
-  const { pedido, ajustes, nuevo } = await crearPedido(datos, { verificado: await correoSesion(request) === datos.correo, vence: conTarjeta ? venceReserva() : null,
+  const { pedido, ajustes, nuevo } = await crearPedido(datos, { conexion, verificado: await correoSesion(request) === datos.correo, vence: conTarjeta ? venceReserva() : null,
     /* El plazo corre solo si ya sabe cuánto transferir y a qué cuenta */
     conPlazo: a => datos.pago === "Transferencia" && Boolean(a.transferencia) && !(datos.envio === null && envioActivo(a)) });
   if (conTarjeta && !pedido.pagado) {

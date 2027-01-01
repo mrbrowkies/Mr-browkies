@@ -1,7 +1,7 @@
 /* ====== Términos y condiciones: cambia aquí ======
    Los usan la página de términos y el correo de confirmación, que lleva una copia completa.
    Al cambiar algo, poner la fecha nueva en ACTUALIZADOS. */
-const ACTUALIZADOS = "28 de diciembre de 2026";
+const ACTUALIZADOS = "1 de enero de 2027";
 /* `v`: datos de quien vende, que se escriben en el panel (Más, Datos legales). Solo salen los que estén puestos */
 const VENDEDOR = v => [v?.razon && `Razón social: ${v.razon}`, v?.rut && `RUT: ${v.rut}`, v?.domicilio && `Domicilio legal: ${v.domicilio}`, v?.representante && `Representante legal: ${v.representante}`].filter(Boolean);
 const TERMINOS = (T, v) => [
@@ -11,6 +11,7 @@ const TERMINOS = (T, v) => [
     `Estos términos valen para los pedidos que haces en esta página. Nos puedes escribir por interno en Instagram (@${T.IG}) o respondiendo el correo de tu pedido. Nosotros te escribimos al correo o al contacto que dejaste.`]},
   {t: "Tu pedido", p: [
     `Puedes pedir entre ${T.MINIMO} y ${T.MAXIMO} galletas, como mínimo el día anterior a la entrega y hasta las 23:59. Desde ${T.DESC_DESDE} galletas tienes un ${Math.round(T.DESC * 100)}% de descuento, que no se aplica al envío.`,
+    `Puedes tener hasta 2 pedidos sin pagar a la vez. Para hacer otro, primero paga uno o escríbenos por Instagram. También hay un máximo de galletas sin pagar por conexión a internet, para que nadie se quede con todas.`,
     `Antes de confirmar ves el detalle, el envío y el total. Al terminar te mostramos el número de tu pedido y te enviamos la confirmación por correo, con una copia de estos términos.`]},
   {t: "Precio y pago", p: [
     `Los precios están en pesos chilenos. Vale el precio que viste al confirmar, aunque después cambie.`,
@@ -38,7 +39,7 @@ const TERMINOS = (T, v) => [
     `Todas las galletas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos. Todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir.`,
     `Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Se hacen a mano, así que pueden variar un poco en forma y tamaño.`]},
   {t: "Tus datos", p: [
-    `Usamos tu nombre, correo, contacto y dirección para entregarte y para recordarlos la próxima vez. No los vendemos. Las promociones te llegan solo si marcas la casilla. Para ver, corregir o borrar tus datos, escríbenos por Instagram. El detalle está en la política de privacidad, en www.mrbrowkies.com/privacidad.`]},
+    `Usamos tu nombre, correo, contacto y dirección para entregarte y para recordarlos la próxima vez. No los vendemos. Las promociones te llegan solo si marcas la casilla y lo confirmas desde tu correo. Para ver, corregir o borrar tus datos, escríbenos por Instagram. El detalle está en la política de privacidad, en www.mrbrowkies.com/privacidad.`]},
   {t: "Cambios y tus derechos", p: [
     `Si cambiamos estos términos, tu pedido sigue con los que estaban publicados cuando lo confirmaste.`,
     `Nada de lo que dice aquí limita los derechos que te da la ley del consumidor. Si no logramos resolver un problema, puedes reclamar en el SERNAC.`]}

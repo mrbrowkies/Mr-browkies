@@ -37,9 +37,9 @@ export async function correoSesion(request) {
   return f && Number(vence) > Date.now() && igual(f, await firmar("cuenta", correo, Number(vence))) ? correo : null;
 }
 
-/* ---- Enlace para dejar de recibir novedades ---- */
-export const partesBaja = async correo => `c=${aTexto(correo)}&f=${await firmar("baja", correo)}`;
-export async function leerBaja(url) {
+/* ---- Enlaces de los correos: "alta" confirma que quiere novedades y "baja" las corta ---- */
+export const partesEnlace = async (uso, correo) => `c=${aTexto(correo)}&f=${await firmar(uso, correo)}`;
+export async function leerEnlace(uso, url) {
   const q = new URL(url).searchParams, correo = deTexto(q.get("c"));
-  return correo && igual(q.get("f") ?? "", await firmar("baja", correo)) ? correo : null;
+  return correo && igual(q.get("f") ?? "", await firmar(uso, correo)) ? correo : null;
 }

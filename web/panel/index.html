@@ -255,7 +255,7 @@ dialog h2{font-size:1.5rem}
       <div id="apLista"></div>
     </section>
     <section data-v="mas" id="mas" hidden><h2 class="sec" style="margin-top:18px">Más</h2><div class="tarjeta menu" id="menuMas"></div>
-      <button type="button" class="liga" id="salir" style="margin-top:12px">Cerrar sesión</button></section>
+      <button type="button" class="liga" id="salir" style="margin-top:12px">Cerrar sesión en todos mis dispositivos</button></section>
     <section data-v="cupos" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button><div id="cupos"></div><form class="tarjeta" id="ajDias" novalidate></form></section>
     <section data-v="novedades" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button>
       <h2 class="sec">Enviar novedades</h2><p class="suave" id="novResumen"></p>
@@ -528,6 +528,7 @@ function pintarPedidos(){
   if(otros.length)h+=`<button type="button" class="liga" id="pasados" style="margin-top:24px" aria-expanded="${verPasados}">${verPasados?"Ocultar":"Ver"} entregados y cancelados (${otros.length})</button>${verPasados?otros.map(p=>`<p class="suave" style="margin-top:16px">${larga(p.fecha)}</p>${tarjeta(p)}`).join(""):""}`;
   const tarde=activos.filter(atrasado);
   if(tarde.length)h=`<p class="error" id="tarde" style="margin-top:20px">${tarde.length===1?"1 pedido pasó":tarde.length+" pedidos pasaron"} el plazo para transferir: ${esc(tarde.map(p=>`${p.nombre} (${p.codigo})`).join(", "))}. ${tarde.length===1?"Sus galletas siguen reservadas.":"Esas galletas siguen reservadas."}</p>`+h;
+  if(D.correoFalla)h=`<p class="error" style="margin-top:20px">En las últimas 24 horas no salió algún correo. Puede que Resend haya llegado a su límite del día: revisa los pedidos nuevos y, si hace falta, escríbeles.</p>`+h;
   if(D.envioAgotado)h=`<p class="error" style="margin-top:20px">Hoy se acabaron los cálculos de envío: los pedidos nuevos quedan con el envío por confirmar. Vuelve solo en unas horas.</p>`+h;
   $("pedidos").innerHTML=h;
 }

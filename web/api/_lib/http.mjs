@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
-import { hayBase } from "./db.mjs";
+import { hayBase, rondaPanel } from "./db.mjs";
 import { Aviso } from "./validar.mjs";
 
 export const json = (datos, estado = 200, extra = {}) =>
@@ -29,10 +29,18 @@ export const ruta = fn => async (request, contexto) => {
 export const despues = (contexto, promesa) =>
   typeof contexto?.waitUntil === "function" ? contexto.waitUntil(promesa) : waitUntil(promesa);
 
+/* Una conexión IPv6 de casa trae millones de direcciones: se cuenta la red (los primeros 4 grupos), no cada una */
+export const red = ip => {
+  if (!ip.includes(":")) return ip;
+  if (ip.includes(".")) return ip.split(":").pop();
+  const [a, b] = ip.toLowerCase().split("::").map(x => x ? x.split(":") : []);
+  const grupos = b ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return grupos.slice(0, 4).map(x => x.replace(/^0+(?=.)/, "")).join(":");
+};
 /* No se guarda la IP, solo una huella para limitar abusos */
 export const huella = request => {
   const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  return createHash("sha256").update("mrb:" + (process.env.PANEL_CLAVE ?? "") + ip).digest("hex").slice(0, 32);
+  return createHash("sha256").update("mrb:" + (process.env.PANEL_CLAVE ?? "") + red(ip)).digest("hex").slice(0, 32);
 };
 
 /* ---- Sesión del panel ---- */
@@ -41,20 +49,21 @@ export const igual = (a, b) => {
   const h = x => createHash("sha256").update(x).digest();
   return timingSafeEqual(h(a), h(b));
 };
-const firma = vence => createHmac("sha256", "mrb-panel:" + process.env.PANEL_CLAVE).update(String(vence)).digest("hex");
+/* La ronda cambia al cerrar sesión: desde ahí no sirve ninguna cookie anterior, tampoco una copiada */
+const firma = async vence => createHmac("sha256", "mrb-panel:" + process.env.PANEL_CLAVE).update(vence + await rondaPanel()).digest("hex");
 
 export function exigirClave() {
   if ((process.env.PANEL_CLAVE ?? "").length < 10)
     throw new Aviso("Falta configurar PANEL_CLAVE en el hosting, con al menos 10 caracteres.", 503);
 }
 export const claveCorrecta = c => typeof c === "string" && igual(c, process.env.PANEL_CLAVE);
-export function cookieSesion(abrir) {
+export async function cookieSesion(abrir) {
   const vence = Date.now() + DIAS * 864e5;
-  return `${COOKIE}=${abrir ? `${vence}.${firma(vence)}` : ""}; Path=/api/panel; HttpOnly; Secure; SameSite=Strict; Max-Age=${abrir ? DIAS * 86400 : 0}`;
+  return `${COOKIE}=${abrir ? `${vence}.${await firma(vence)}` : ""}; Path=/api/panel; HttpOnly; Secure; SameSite=Strict; Max-Age=${abrir ? DIAS * 86400 : 0}`;
 }
-export function exigirSesion(request) {
+export async function exigirSesion(request) {
   exigirClave();
   const v = (request.headers.get("cookie") ?? "").split(/;\s*/).find(c => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1) ?? "";
   const [vence, f] = v.split(".");
-  if (!f || !(Number(vence) > Date.now()) || !igual(f, firma(vence))) throw new Aviso("Entra con tu clave.", 401);
+  if (!f || !(Number(vence) > Date.now()) || !igual(f, await firma(vence))) throw new Aviso("Entra con tu clave.", 401);
 }

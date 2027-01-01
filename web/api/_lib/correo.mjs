@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import TIENDA from "../../datos.js";
 import TEXTOS from "../../terminos/texto.js";
-import { partesBaja } from "./firma.mjs";
+import { anotarFallaCorreo } from "./db.mjs";
+import { partesEnlace } from "./firma.mjs";
 import { envioActivo } from "./mapa.mjs";
 import { formatoDia, formatoPlazo } from "./texto.mjs";
 
@@ -26,8 +27,11 @@ const armar = (para, subject, text, respuestas, pie = "") => ({
   html: `<div style="max-width:520px;margin:0 auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#291612"><img src="${SITIO}/img/logo-correo.png" alt="Mr. Browkies" height="64"><p style="white-space:pre-line">${esc(text)}</p>${pie}</div>`,
 });
 
-/* Los correos de un pedido no deben hacerlo fallar */
-const sinFallar = async p => { try { await p; } catch (e) { console.error("No se pudo enviar el correo:", e.message); } };
+/* Los correos de un pedido no deben hacerlo fallar: queda anotado y el panel lo avisa */
+const sinFallar = async p => {
+  try { await p; }
+  catch (e) { console.error("No se pudo enviar el correo:", e.message); await anotarFallaCorreo().catch(() => {}); }
+};
 
 export const enviarCodigo = (correo, codigo, respuestas) => sinFallar(enviar("emails", armar(correo, `${codigo} es tu código de Mr. Browkies`,
   `Tu código para entrar es ${codigo}.\n\nDura 10 minutos y sirve una sola vez. Si no lo pediste, ignora este correo.`, respuestas)));
@@ -52,7 +56,7 @@ export function enviarAviso(p, ajustes) {
 /* La ley pide que la confirmación lleve una copia completa de los términos, no solo el enlace */
 const terminos = ajustes => `Términos y condiciones (actualizados el ${TEXTOS.ACTUALIZADOS})\n\n` + TEXTOS.TERMINOS(TIENDA, ajustes.vendedor).map((s, i) => `${i + 1}. ${s.t}\n${s.p.join("\n")}`).join("\n\n");
 
-export function enviarConfirmacion(p, ajustes) {
+export async function enviarConfirmacion(p, ajustes) {
   if (!hayCorreo() || !p.correo) return;
   const lineas = detalle(p);
   const pago = p.pago === "Tarjeta" ? "Ya pagaste con tarjeta." : p.pago === "Efectivo" ? "Pagas en efectivo al recibir."
@@ -60,8 +64,10 @@ export function enviarConfirmacion(p, ajustes) {
     : p.envio === null && envioActivo(ajustes) ? "Espera nuestro mensaje con el valor del envío para transferir todo junto." + (ajustes.transferencia ? ` Ahí escribe ${p.codigo} en el mensaje. Estos son los datos:\n${ajustes.transferencia}` : "")
     : ajustes.transferencia ? `${p.plazo ? `Tienes hasta ${formatoPlazo(p.plazo)} para transferir. Escribe` : "Paga por transferencia y escribe"} ${p.codigo} en el mensaje:\n${ajustes.transferencia}` : "Te escribiremos con los datos para transferir.";
   const cuerpo = `¡Gracias por tu pedido!\n\n${lineas}\n\nEnvío: ${p.envio !== null ? clp(p.envio) : envioActivo(ajustes) ? "por confirmar, te escribiremos con el valor" : "lo pagas al recibir"}\nTotal: ${clp(p.total)}${p.envio === null ? " + envío" : ""}\nEntrega: ${formatoDia(p.fecha)}, desde las ${String(ajustes.salida).padStart(2, "0")}:00\n\n${pago}\n\nPuedes cancelar o cambiar el día hasta el día anterior a la entrega. Sin derecho a retracto: son alimentos frescos.\n\n¿Dudas? Escríbenos en Instagram: @${TIENDA.IG}`, copia = terminos(ajustes);
-  const correo = armar(p.correo, `Recibimos tu pedido ${p.codigo}`, cuerpo, ajustes.respuestas, `<p style="white-space:pre-line;border-top:1px solid #EFE5DA;margin-top:28px;padding-top:20px;font-size:13px;color:#6E5A52">${esc(copia)}</p>`);
-  return sinFallar(enviar("emails", { ...correo, text: `${cuerpo}\n\n${copia}` }, "pedido-" + p.codigo));
+  /* Cualquiera puede escribir un correo ajeno en el pedido: las novedades parten cuando lo confirma desde su correo */
+  const alta = p.promos && `${process.env.URL || SITIO}/api/alta?${await partesEnlace("alta", p.correo)}`;
+  const correo = armar(p.correo, `Recibimos tu pedido ${p.codigo}`, cuerpo, ajustes.respuestas, (alta ? `<p>Marcaste que quieres recibir novedades. <a href="${esc(alta)}" style="color:#5A231C;font-weight:bold">Confirmar que las quiero</a></p>` : "") + `<p style="white-space:pre-line;border-top:1px solid #EFE5DA;margin-top:28px;padding-top:20px;font-size:13px;color:#6E5A52">${esc(copia)}</p>`);
+  return sinFallar(enviar("emails", { ...correo, text: `${cuerpo}${alta ? `\n\nMarcaste que quieres recibir novedades. Para confirmarlo, abre este enlace: ${alta}` : ""}\n\n${copia}` }, "pedido-" + p.codigo));
 }
 
 /* Devuelve a cuántas personas se envió; si una tanda falla, se detiene ahí. `alEnviar` anota cada tanda */
@@ -69,7 +75,7 @@ export async function enviarNovedad({ clave, asunto, mensaje }, correos, respues
   let enviadas = 0;
   for (let i = 0; i < correos.length; i += POR_TANDA) {
     const tanda = await Promise.all(correos.slice(i, i + POR_TANDA).map(async correo => {
-      const baja = `${SITIO}/api/baja?${await partesBaja(correo)}`;
+      const baja = `${SITIO}/api/baja?${await partesEnlace("baja", correo)}`;
       return {
         ...armar(correo, asunto, `${mensaje}\n\nMr. Browkies · ${SITIO}\nRecibes esto porque pediste novedades. Para dejar de recibirlas: ${baja}`, respuestas),
         html: armar(correo, asunto, mensaje, respuestas, `<p style="font-size:13px;color:#6E5A52">Mr. Browkies · <a href="${SITIO}">mrbrowkies.com</a><br>Recibes esto porque pediste novedades. <a href="${esc(baja)}">Dejar de recibirlas</a></p>`).html,

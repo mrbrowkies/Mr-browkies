@@ -1,5 +1,5 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
+import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, correoConFallas, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
@@ -18,6 +18,7 @@ const todo = async () => ({
   ventas: await listarVentas(), revision: hayVentas() ? await ultimaRevision("sumup") : null,
   respaldo: await ultimoRespaldo(),
   envioAgotado: hayMapa() && await cuantosIntentos("envio_dia") > MAXIMO_DIARIO,
+  correoFalla: hayCorreo() && await correoConFallas(),
   conexiones: { mapa: hayMapa(), correo: hayCorreo(), tarjeta: hayPago(), prueba: pagoDePrueba(), ventas: hayVentas() },
 });
 
@@ -112,7 +113,7 @@ async function resumen(tipo, fecha) {
 }
 
 export const GET = ruta(async (request, contexto) => {
-  exigirSesion(request);
+  await exigirSesion(request);
   const q = new URL(request.url).searchParams;
   if (q.has("respaldo")) { const r = await respaldar(); await anotarRespaldo(); return json(r); }
   if (q.has("planilla")) return json({ tablas: { pedidos: (await respaldar()).tablas.pedidos } });
@@ -124,7 +125,7 @@ export const GET = ruta(async (request, contexto) => {
 });
 
 export const POST = ruta(async request => {
-  exigirSesion(request);
+  await exigirSesion(request);
   const b = await leer(request);
   if (!Object.hasOwn(ACCIONES, b?.accion ?? "")) throw new Aviso("Acción no válida.");
   await ACCIONES[b.accion](b);

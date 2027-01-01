@@ -296,6 +296,29 @@ export async function cambiarPedido(id, { pagado, estado, envio, igual }) {
   });
 }
 
+/* Corrige un pedido pendiente sin perder su código ni lo que ya pagaron. Si las galletas no cambian, conserva el precio con que se pidió.
+   Si la dirección cambia, su lugar en la ruta ya no sirve */
+export async function corregirPedido(id, p) {
+  return transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    const a = (await c.query("select *, fecha::text as fecha from pedidos where id = $1", [id])).rows[0];
+    if (!a) throw new Aviso("Ese pedido no existe.", 404);
+    if (a.estado !== "activo") throw new Aviso("Solo se corrigen los pedidos pendientes. Vuelve a dejarlo pendiente primero.", 409);
+    if (a.vence && !a.pagado) throw new Aviso("Están pagando ese pedido con tarjeta. Cuando termine, podrás corregirlo.", 409);
+    const iguales = TIENDA.PRODUCTS.every(x => (a.items[x.id] ?? 0) === (p.items[x.id] ?? 0));
+    const subtotal = iguales ? a.subtotal : p.subtotal, descuento = iguales ? a.descuento : p.descuento;
+    const movio = a.direccion !== p.direccion || a.comuna !== p.comuna, pago = a.pago === "Tarjeta" ? a.pago : p.pago;
+    await c.query(
+      `update pedidos set items = $2, galletas = $3, subtotal = $4, descuento = $5, envio = $6, total = $4::int - $5::int + coalesce($6::int, 0),
+         recibido = coalesce(recibido, case when pagado then total end), nombre = $7, contacto = $8, direccion = $9, referencia = $10, comuna = $11, pago = $12,
+         plazo = case when plazo is not null and $12 <> 'Efectivo' then least(plazo, ($13::date + time '08:00') at time zone 'America/Santiago') end,
+         punto = case when $14 then null else punto end, fecha = $13 where id = $1`,
+      [id, JSON.stringify(p.items), p.galletas, subtotal, descuento, p.envio, p.nombre, p.contacto, p.direccion, p.referencia, p.comuna, pago, p.fecha, movio]);
+    if (movio) await c.query(`update rutas set orden = coalesce((select jsonb_agg(x) from jsonb_array_elements(orden::jsonb) x where x <> to_jsonb($1::int)), '[]'),
+      fuera = coalesce((select jsonb_agg(x) from jsonb_array_elements(fuera::jsonb) x where x <> to_jsonb($1::int)), '[]') where fecha = $2`, [id, a.fecha]);
+  });
+}
+
 /* ---- pago con tarjeta ---- */
 export async function buscarPedido(por, valor) {
   const campo = { id: "id", clave: "clave", cobro: "cobro" }[por];

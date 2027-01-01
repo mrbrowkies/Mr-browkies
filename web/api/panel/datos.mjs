@@ -1,11 +1,12 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
-import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirVenta, correoConFallas, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
+import { cotizar } from "../_lib/cotizar.mjs";
+import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirPedido, corregirVenta, correoConFallas, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, pagoDePrueba, revisarVencidos } from "../_lib/pago.mjs";
 import { hayVentas, revisarVentas } from "../_lib/ventas.mjs";
-import { Aviso, contactoLimpio, correoLimpio, validarAjustes, validarApartado, validarClave, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
+import { Aviso, contactoLimpio, correoLimpio, validarAjustes, validarApartado, validarClave, validarDireccion, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
 function contactoExigido(v) {
   const c = contactoLimpio(v);
@@ -26,6 +27,12 @@ const ACCIONES = {
   async crear(b) {
     const envio = b.pedido?.envio ?? null;
     await crearPedido(validarPedido(b.pedido, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), { manual: true });
+  },
+  /* El correo no se corrige: con él entra la persona a su ficha */
+  async corregir({ id, pedido }) {
+    if (!Number.isInteger(id)) throw new Aviso("Cambio no válido.");
+    const envio = pedido?.envio ?? null;
+    await corregirPedido(id, validarPedido({ ...pedido, correo: "", clave: "correccion-panel" }, { manual: true, envio: envio === null ? null : validarEnvio(envio) }));
   },
   async pedido({ id, pagado, estado, envio, igual }) {
     if (!Number.isInteger(id) || (pagado !== undefined && typeof pagado !== "boolean") ||
@@ -127,6 +134,7 @@ export const GET = ruta(async (request, contexto) => {
 export const POST = ruta(async request => {
   await exigirSesion(request);
   const b = await leer(request);
+  if (b?.accion === "medir") return json(await cotizar(validarDireccion(b), (await estado()).ajustes));
   if (!Object.hasOwn(ACCIONES, b?.accion ?? "")) throw new Aviso("Acción no válida.");
   await ACCIONES[b.accion](b);
   return json(await todo());

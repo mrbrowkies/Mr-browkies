@@ -384,6 +384,60 @@ test("ordena la ruta del día y deja aparte las direcciones que no ubica", async
   assert.deepEqual((await accion({ accion: "ajustes", cambios: {} }, c)).rutas[pasado].orden, [ids[2]], "si falla, queda la anterior");
 });
 
+test("un pedido se corrige sin perder su código, lo pagado ni el orden de la ruta", async () => {
+  const c = await sesion(); await enviar({ clave: "pedido-por-corregir" });
+  const id = await idDe("pedido-por-corregir"), otro = sumarDias(pasado, 1), de = d => d.pedidos.find(p => p.id === id);
+  await accion({ accion: "pedido", id, envio: 2000, pagado: true }, c);
+  const antes = de(await accion({ accion: "ruta", fecha: pasado }, c));
+  const bien = { items: antes.items, fecha: pasado, nombre: "Ana", contacto: "@ana", comuna: "La Serena", direccion: "Calle 1", referencia: "", pago: "Efectivo", envio: 2000 };
+  const corregir = x => accion({ accion: "corregir", id, pedido: { ...bien, ...x } }, c);
+  assert.equal((await accion({ accion: "corregir", id, pedido: bien })).s, 401);
+  for (const x of [{ nombre: "" }, { items: {} }, { contacto: "x" }, { envio: -1 }, { fecha: "ayer" }]) assert.equal((await corregir(x)).s, 400);
+  /* otro día y otros sabores: conserva el código, mueve el cupo y el stock, y lo pagado no cambia */
+  let d = await corregir({ fecha: otro, items: { oreo: 6 }, referencia: "Depto 3" }), p = de(d);
+  assert.equal(d.s, 200);
+  assert.deepEqual([p.codigo, p.fecha, p.galletas, p.total, p.recibido, p.pagado, p.correo, p.referencia], [antes.codigo, otro, 6, 19280, 14800, true, "ana@example.com", "Depto 3"]);
+  assert.deepEqual([d.ocupadas[pasado] ?? 0, d.ocupadas[otro], d.stock.clasica.reservadas, d.stock.oreo.reservadas], [0, 6, 0, 6]);
+  /* al cambiar la dirección pierde su lugar en la ruta; si cambia otra cosa, no */
+  await corregir({}); d = await accion({ accion: "ruta", fecha: pasado }, c); assert.deepEqual(d.rutas[pasado].orden, [id]);
+  assert.deepEqual((await corregir({ nombre: "Ana María" })).rutas[pasado].orden, [id]);
+  assert.deepEqual((await corregir({ direccion: "Calle 2" })).rutas[pasado].orden, []);
+  /* si los precios cambiaron y las galletas no, mantiene el precio con que se pidió */
+  await sql.query("update pedidos set subtotal = 10000, descuento = 0 where id = $1", [id]);
+  assert.equal(de(await corregir({ envio: 1500 })).total, 11500);
+  await accion({ accion: "pedido", id, estado: "entregado" }, c);
+  assert.equal((await corregir({})).s, 409, "ya entregado");
+});
+
+test("corregir respeta el plazo para transferir y no toca un pedido que se está pagando", async () => {
+  const c = await sesion(); await accion({ accion: "ajustes", cambios: { transferencia: "Banco 1" } }, c);
+  await accion({ accion: "crear", pedido: pedido({ clave: "pedido-anotado-a-mano" }) }, c);
+  const id = await idDe("pedido-anotado-a-mano"), base = { items: { clasica: 4 }, nombre: "Ana", contacto: "@ana", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", envio: null, fecha: pasado };
+  const corregir = async x => (await accion({ accion: "corregir", id, pedido: { ...base, ...x } }, c)).pedidos.find(p => p.id === id).plazo;
+  assert.equal(await corregir({}), null, "sin plazo sigue sin plazo");
+  await sql.query("update pedidos set plazo = now() + interval '9 days' where id = $1", [id]);
+  assert.ok(new Date(await corregir({})) < new Date(pasado + "T23:59:00Z"), "nunca pasa del día de la entrega");
+  assert.equal(await corregir({ pago: "Efectivo" }), null);
+  const t = await conTarjeta(), idT = await idDe(t.clave);
+  assert.equal((await accion({ accion: "corregir", id: idT, pedido: base }, c)).s, 409);
+  /* ya pagado con tarjeta: se corrige y sigue siendo tarjeta. Y uno atrasado se puede corregir sin cambiarle el día */
+  t.cobro.status = "PAID"; await volver(t.clave);
+  const ayer = sumarDias(local(new Date()).fecha, -1);
+  await sql.query("update pedidos set fecha = $2 where id = $1", [idT, ayer]);
+  const r = await accion({ accion: "corregir", id: idT, pedido: { ...base, pago: "Tarjeta", fecha: ayer, direccion: "Calle 3" } }, c), x = r.pedidos?.find(p => p.id === idT);
+  assert.deepEqual([r.s, x?.pago, x?.fecha, x?.direccion, x?.pagado], [200, "Tarjeta", ayer, "Calle 3", true]);
+});
+
+test("el panel calcula el envío con la dirección", async () => {
+  const c = await sesion(), medir = (x, k = c) => accion({ accion: "medir", direccion: "Calle 1", comuna: "La Serena", ...x }, k);
+  assert.equal((await medir({}, "")).s, 401);
+  await accion({ accion: "ajustes", cambios: { partida: "" } }, c);
+  assert.equal((await medir()).estado, "sin_mapa", "falta el punto de partida");
+  await accion({ accion: "ajustes", cambios: { partida: "Calle Secreta 99, Coquimbo" } }, c);
+  const r = await medir(); assert.deepEqual([r.estado, r.precio, r.hasta], ["ok", 2500, 10]);
+  assert.equal((await medir({ direccion: "" })).s, 400);
+});
+
 test("no revela quién es cliente y limita los intentos", async () => {
   await enviar(); await buzon(); correos.length = 0;
   const a = await conCuenta({ accion: "codigo", correo: "nadie@example.com" }), b = await conCuenta({ accion: "codigo", correo: "ana@example.com" });

@@ -7,6 +7,7 @@ const FRASES = {
   hola: "¡Hola! Soy Bruki.",
   toque: ["¿Ya pediste tus galletas?", "El sombrero es por lo de Mr.", "Soy una gota de chocolate."],
   seccion: { carta: "¿Cuál te llevas primero?", nosotros: "Esta es nuestra historia.", faq: "¿Te quedó alguna duda?" },
+  rapido: "¡Uf, qué rápido!",
   tomado: "¡Mira, estoy flotando!",
   final: "¿Ya pediste tus galletas?",
   faltan: k => k === 1 ? "¡Una más y llegas al mínimo!" : `¡Buena! Faltan ${k} para el mínimo.`,
@@ -62,29 +63,73 @@ R("x", 0, 60, 16); R("piso", 0, 150, 24); R("hunde", 1.3, 110, 21);             
 R("gira", 0, 90, 9); R("alto", 0, 170, 17); R("estira", 0, 260, 14);
 R("sx", 628, 170, 20); R("sy", 520, 170, 16); R("sr", 10, 120, 15);              // sombrero
 R("ojoI", 1, 420, 34); R("ojoD", 1, 420, 34); R("miraX", 0); R("miraY", 0);
-R("toma", 0, 190, 22); R("alzaI", 0, 170, 18); R("alzaD", 0, 170, 18); R("galleta", 0, 200, 17); R("destellos", 0, 120, 20);
-const PARADO = {gira: 0, alto: 0, estira: 0, sx: 628, sy: 520, sr: 10, ojoI: 1, ojoD: 1, miraX: 0, miraY: 0, toma: 0, alzaI: 0, alzaD: 0, galleta: 0, destellos: 0};
+R("toma", 0, 190, 22); R("alzaI", 0, 170, 18); R("alzaD", 0, 170, 18); R("suelto", 0, 120, 20); R("viento", 0, 90, 19); R("galleta", 0, 200, 17); R("destellos", 0, 120, 20);
+const PARADO = {gira: 0, alto: 0, estira: 0, sx: 628, sy: 520, sr: 10, ojoI: 1, ojoD: 1, miraX: 0, miraY: 0, toma: 0, alzaI: 0, alzaD: 0, suelto: 0, viento: 0, galleta: 0, destellos: 0};
 let ancho = 132, botas = 0, sabor = "clasica", corre = 0, antes = 0;
 const mez = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
+
+/* ---- brazos con peso, mientras lo tienen tomado: cada uno es una cuerda de 3 tramos colgada del hombro.
+   Se quedan atrás cuando lo mueven, dan latigazos si lo agitan y chocan con el cuerpo en vez de atravesarlo.
+   Se calculan en las medidas del dibujo, pero respecto de la pantalla: así sienten el movimiento. ---- */
+const TRAMO = 56, FUERZA = 85, PESO = 1600, AIRE = 2.4, FRENO = 3.2;  // más FUERZA, brazos más tiesos; más AIRE, se quedan más atrás
+let cuerdas = null;
+const cuerpo = () => ({x: S.x.v * CAJA.w / ancho, y: S.piso.v * CAJA.w / ancho, g: S.gira.v * Math.PI / 180});
+const EJE = {x: CAJA.x + CAJA.w / 2, y: CAJA.y + CAJA.h / 4};
+const afuera = (c, x, y) => [c.x + EJE.x + Math.cos(c.g) * (x - EJE.x) - Math.sin(c.g) * (y - EJE.y), c.y + EJE.y + Math.sin(c.g) * (x - EJE.x) + Math.cos(c.g) * (y - EJE.y)];
+const adentro = (c, x, y) => { x -= c.x + EJE.x; y -= c.y + EJE.y; return [EJE.x + Math.cos(c.g) * x + Math.sin(c.g) * y, EJE.y - Math.sin(c.g) * x + Math.cos(c.g) * y]; };
+const poseI = () => mez(Z.abajoI, Z.arribaI, S.alzaI.v), poseD = () => mez(Z.abajoD, Z.arribaD, S.alzaD.v);
+const nudos = b => { const dx = b[8] - b[0], dy = b[9] - b[1], k = TRAMO / Math.hypot(dx, dy); return [0, 1, 2, 3].map(i => [b[0] + dx * k * i, b[1] + dy * k * i]); };
+function mecer(antes, h, pasos) {
+  if (S.suelto.v < .01 && !S.suelto.a) { cuerdas = null; return false; }
+  const fin = cuerpo(), vx = (fin.x - antes.x) / (h * pasos), vy = (fin.y - antes.y) / (h * pasos), metas = [poseI(), poseD()].map(nudos);
+  cuerdas ??= metas.map(m => m.map(([x, y]) => ({p: afuera(antes, x, y), v: [vx, vy]})));
+  let inquietud = 0; const hora = ahora() / 1000;
+  for (let n = 1; n <= pasos; n++) {
+    const t = n / pasos, c = {x: antes.x + (fin.x - antes.x) * t, y: antes.y + (fin.y - antes.y) * t, g: antes.g + (fin.g - antes.g) * t}, [cx, cy] = afuera(c, 600, 860);
+    cuerdas.forEach((cuerda, lado) => {
+      const aire = S.viento.v * 5 * (1 + .45 * Math.sin(hora * 31 + lado * 2)), meta = metas[lado].map(([x, y]) => afuera(c, x, y)), era = cuerda.map(q => q.p);
+      cuerda.forEach((q, i) => {
+        if (!i) { q.p = meta[0]; return; }
+        q.v = [0, 1].map(j => q.v[j] + h * ((meta[i][j] - q.p[j]) * FUERZA + j * PESO - (q.v[j] - j * aire) * AIRE - (q.v[j] - (j ? vy : vx)) * FRENO));
+        q.p = [q.p[0] + q.v[0] * h, q.p[1] + q.v[1] * h];
+      });
+      for (let vez = 0; vez < 8; vez++) for (let i = 1; i < 4; i++) {
+        const a = cuerda[i - 1], b = cuerda[i], dx = b.p[0] - a.p[0], dy = b.p[1] - a.p[1], d = Math.hypot(dx, dy) || 1, k = (d - TRAMO) / d * (i === 1 ? 1 : .5);
+        b.p = [b.p[0] - dx * k, b.p[1] - dy * k]; if (i > 1) a.p = [a.p[0] + dx * k, a.p[1] + dy * k];
+        const ox = b.p[0] - cx, oy = b.p[1] - cy, o = Math.hypot(ox, oy) || 1, min = i === 3 ? 366 : 318;
+        if (o < min) b.p = [cx + ox / o * min, cy + oy / o * min];
+      }
+      cuerda.forEach((q, i) => { if (!i) return; q.v = [(q.p[0] - era[i][0]) / h, (q.p[1] - era[i][1]) / h]; inquietud = Math.max(inquietud, Math.hypot(q.v[0] - vx, q.v[1] - vy)); });
+    });
+  }
+  return inquietud > 6;
+}
+function brazo(lado, pose) {                                          // de la cuerda a la curva del dibujo, pasando por cada nudo
+  if (!cuerdas) return pose;
+  const c = cuerpo(), [A, B, C, M] = cuerdas[lado].map(q => adentro(c, ...q.p)), d = Math.hypot(M[0] - C[0], M[1] - C[1]) || 1, E = [0, 1].map(j => M[j] + (C[j] - M[j]) / d * 42);
+  const c1 = [0, 1].map(j => (-5 * A[j] + 18 * B[j] - 9 * C[j] + 2 * E[j]) / 6), c2 = [0, 1].map(j => (2 * A[j] - 9 * B[j] + 18 * C[j] - 5 * E[j]) / 6);
+  return mez(pose, [...A, ...c1, ...c2, ...E, ...M], lim(S.suelto.v, 0, 1));
+}
 
 function pintar() {
   const e = ancho / CAJA.w, alto = ancho * CAJA.h / CAJA.w, s = k => S[k].v, baja = Math.max(0, s("hunde")) * alto;
   caja.style.transform = `translate3d(${s("x").toFixed(1)}px,${(s("piso") - alto + baja).toFixed(1)}px,0)`;
   caja.style.clipPath = baja > 1 ? `inset(-60vh -100vw ${baja.toFixed(1)}px)` : "";   // se asoma: lo que queda bajo el borde no se ve
   dibujo.style.transform = s("gira") ? `rotate(${s("gira").toFixed(2)}deg)` : "";
-  const ala = Bruki.toma(s("sx"), s("sy"), s("sr"), .82), suelta = mez(Z.abajoD, Z.arribaD, s("alzaD")), t = lim(s("toma"), 0, 1);
+  const ala = Bruki.toma(s("sx"), s("sy"), s("sr"), .82), suelta = brazo(1, poseD()), t = lim(s("toma"), 0, 1);
   dibujo.innerHTML = Bruki.dibujar({
-    sx: s("sx"), sy: s("sy"), sr: s("sr"), agarra: t > .85 ? (t - .85) / .15 : 0, brazoI: mez(Z.abajoI, Z.arribaI, s("alzaI")), brazoD: mez(suelta, ala.brazoD, t),
-    ojoI: lim(s("ojoI"), 0, 1.1), ojoD: lim(s("ojoD"), 0, 1.1), miraX: lim(s("miraX"), -1, 1), miraY: lim(s("miraY"), -1, 1),
+    sx: s("sx"), sy: s("sy"), sr: s("sr"), agarra: t > .85 ? (t - .85) / .15 : 0, brazoI: brazo(0, poseI()), brazoD: mez(suelta, ala.brazoD, t),
+    ojoI: lim(s("ojoI"), 0, 1.3), ojoD: lim(s("ojoD"), 0, 1.3), miraX: lim(s("miraX"), -1, 1), miraY: lim(s("miraY"), -1, 1),
     botas, alto: Math.max(0, s("alto")), estira: lim(s("estira"), -.16, .12), destellos: lim(s("destellos"), 0, 1)
   }, s("galleta") > .05 ? enMano(sabor, lim(s("galleta"), 0, 1.15)) : "");
 }
 function cuadro(t) {
-  let h = Math.min(.05, (t - antes) / 1000 || .016), vivo = false; antes = t;
-  const pasos = Math.ceil(h / .009); h /= pasos;
-  for (const k in S) { const r = S[k], fin = k === "x" || k === "piso" ? .3 : k === "alto" || k === "sx" || k === "sy" ? .6 : k === "sr" || k === "gira" ? .1 : .003;
+  let h = lim((t - antes) / 1000, .002, .05), vivo = false; antes = t;
+  const pasos = Math.ceil(h / .009), estaba = cuerpo(); h /= pasos;
+  for (const k in S) { const r = S[k], fin = k === "viento" ? 2 : k === "x" || k === "piso" ? .3 : k === "alto" || k === "sx" || k === "sy" ? .6 : k === "sr" || k === "gira" ? .1 : .003;
     for (let i = 0; i < pasos; i++) { r.d += ((r.a - r.v) * r.fuerza - r.d * r.freno) * h; r.v += r.d * h; }
     if (Math.abs(r.a - r.v) < fin && Math.abs(r.d) < fin * 12) { r.v = r.a; r.d = 0; } else vivo = true; }
+  if (mecer(estaba, h, pasos)) vivo = true;
   pintar(); corre = vivo ? requestAnimationFrame(cuadro) : 0;
 }
 function ir(pose, golpe) {
@@ -171,33 +216,48 @@ function caminar(x1, hunde = 0, alLlegar) {                           // cruza a
   }; paso();
 }
 
-/* ---- acompaña al bajar: flota y aterriza al parar ---- */
-let yAntes = scrollY, tQuieto = 0, tSueno = 0;
+/* ---- acompaña al bajar: lento, flota tranquilo; rápido, se le abren los ojos, se le levanta el sombrero y los brazos se van con el viento.
+   Al subir rápido es al revés: se encoge y el sombrero se le hunde. Al parar aterriza, y si venía muy rápido queda un momento aturdido ---- */
+let yAntes = scrollY, tAntes = 0, rapidez = 0, maxima = 0, tQuieto = 0, tSueno = 0;   // rapidez, en px por segundo: más de 1100 ya es rápido
 function actividad() { clearTimeout(tSueno); tSueno = setTimeout(dormir, 25000); if (dormido) { dormido = false; sorpresa(); } }
 addEventListener("scroll", () => {
-  const dy = scrollY - yAntes; yAntes = scrollY; if (!listo || !dy) return;
+  const dy = scrollY - yAntes, t = ahora(); yAntes = scrollY; if (!listo || !dy) return;
+  rapidez += (lim(dy / lim(t - tAntes, 16, 60) * 1000, -5000, 5000) - rapidez) * .25; tAntes = t;
   actividad(); puesto = false;
-  if (!menos.matches && !ocupado && !caminando) { const f = Math.min(1, Math.abs(dy) / 20); ir({alto: 90 * f, alzaI: f, alzaD: f, sy: 520 - (dy > 0 ? 80 : 20) * f, sr: 10 - lim(dy * .3, -5, 8), miraX: 0, miraY: Math.sign(dy) * .8}); }
-  clearTimeout(tQuieto); tQuieto = setTimeout(() => { if (!ocupado && !caminando) ir(PARADO, {estira: -Math.min(1.6, S.alto.a / 50)}); ubicar(); porSeccion(); }, 160);
+  if (!menos.matches && !ocupado && !caminando) {
+    const f = Math.min(1, Math.abs(rapidez) / 700), v = lim((Math.abs(rapidez) - 1100) / 2200, 0, 1), vaiven = Math.sin(t / 70) * v; maxima = Math.max(maxima, v);
+    ir(rapidez > 0
+      ? {alto: 80 * f + 70 * v, estira: .04 * f + .08 * v, suelto: f, alzaI: f, alzaD: f, viento: -rapidez, sy: 520 - 70 * f - 150 * v, sr: 10 + vaiven * 9, gira: vaiven * 5, ojoI: 1 + .3 * v, ojoD: 1 + .3 * v, miraX: 0, miraY: .9 * f}
+      : {alto: 60 * f, estira: -.1 * v, suelto: f, alzaI: .3 * f, alzaD: .3 * f, viento: -rapidez, sy: 520 + 34 * v, sr: 10 - vaiven * 4, gira: vaiven * 3, ojoI: 1 - .4 * v, ojoD: 1 - .4 * v, miraX: 0, miraY: -.9 * f});
+    if (v) ir({hunde: 0});
+  }
+  clearTimeout(tQuieto); tQuieto = setTimeout(parar, 160);
 }, {passive: true});
+function parar() {
+  const v = maxima, bajaba = rapidez > 0; rapidez = maxima = 0;
+  if (ocupado || caminando) { ubicar(); return; }
+  if (v < .5 || menos.matches) { ir({...PARADO, viento: 0}, {estira: -Math.min(1.6, S.alto.a / 50) - v * 2}); ubicar(); porSeccion(); return; }
+  const MAREO = {suelto: 1, viento: 0, sy: 545};
+  gesto([[170, {...MAREO, estira: -.15, ojoI: .25, ojoD: .25, alzaI: .6, alzaD: .6}, {estira: -2.5 * v}], [240, {...MAREO, sr: 19, gira: 5, miraX: .9, miraY: -.5, sy: 510}], [240, {...MAREO, sr: 1, gira: -4, miraX: -.9, miraY: -.5, sy: 525}], [200, {ojoI: 0, ojoD: 0}]], () => { if (!hablando()) porSeccion(); });
+  if (bajaba && !dichas.has("rapido") && !escribiendo()) { dichas.add("rapido"); decir(FRASES.rapido, 1900); }
+}
 addEventListener("resize", ubicar); addEventListener("focusin", () => escribiendo() && hablando() ? callar() : ubicar()); addEventListener("focusout", () => setTimeout(ubicar, 60));
 
 /* ---- se deja tomar: con el dedo o el mouse flota donde lo lleves y, al soltarlo, baja hasta la esquina más cercana.
    En el celular, deslizar rápido hacia arriba o abajo sigue moviendo la página; para tomarlo se deja el dedo un momento. ---- */
 let arrastro = false;
-const FLOTA = {alzaI: 1, alzaD: 1, sy: 450, alto: 0, estira: .05};
+const FLOTA = {suelto: 1, alzaI: .45, alzaD: .45, sy: 450, alto: 0, estira: .05};
 function peso(x, piso) { [S.x.fuerza, S.x.freno] = x; [S.piso.fuerza, S.piso.freno] = piso; }
 const pesoNormal = () => { peso([60, 16], [150, 24]); caja.classList.remove("tomado"); };
 function tomar() {
   clearTimeout(tGesto); mano.va = arrastro = caminando = true; ocupado = dormido = false; botas = 0;
   mano.dx = mano.x - S.x.v; mano.dy = mano.y - S.piso.v; caja.classList.add("tomado"); peso([420, 36], [420, 36]); actividad();
-  try { toca.setPointerCapture(mano.id); } catch {}
   ir({...PARADO, ...FLOTA, hunde: 0}, {estira: .8}); if (!dichas.has("tomado")) { dichas.add("tomado"); decir(FRASES.tomado, 2400); }
 }
 function soltar() {
   const va = mano?.va; clearTimeout(mano?.espera); mano = null; if (!va) return;
   const lado = S.x.a + ancho / 2 < innerWidth / 2 ? "izq" : "der", x = lugar(lado), y = piso(x); let n = 0;
-  caja.dataset.lado = lado; peso([14, 7.5], [14, 7.5]); ir({...PARADO, ...FLOTA, x, piso: y, gira: 0, miraY: .8});
+  caja.dataset.lado = lado; peso([14, 7.5], [14, 7.5]); ir({...PARADO, ...FLOTA, alzaI: 1, alzaD: 1, x, piso: y, gira: 0, miraY: .8});
   const baja = () => {
     if (++n < 50 && !menos.matches && Math.abs(S.piso.v - y) > 4) { ir({gira: Math.sin(n / 5) * 7}); tGesto = setTimeout(baja, 60); return; }
     pesoNormal(); caminando = false; puesto = true; ir(PARADO, {estira: -1.6}); ubicar();
@@ -206,6 +266,7 @@ function soltar() {
 toca.addEventListener("pointerdown", e => {
   arrastro = false; if (!listo || mano || e.button) return;
   mano = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, tipo: e.pointerType};
+  try { toca.setPointerCapture(e.pointerId); } catch {}               // así no se escapa si lo mueven muy rápido
   if (e.pointerType !== "mouse") mano.espera = setTimeout(() => { if (mano && !mano.va) tomar(); }, 170);
 });
 toca.addEventListener("pointermove", e => {

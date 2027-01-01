@@ -73,10 +73,11 @@ const ACCIONES = {
     await cambiarDia(fecha, cupo);
   },
   async stock({ modo, cantidades, clave }) {
-    if (!["sumar", "contar"].includes(modo)) throw new Aviso("Acción no válida.");
+    /* `restar` deshace una suma mal escrita */
+    if (!["sumar", "restar", "contar"].includes(modo)) throw new Aviso("Acción no válida.");
     /* Antes de contar, se anota lo recién vendido: si no, se descontaría otra vez al llegar */
     if (modo === "contar" && !await revisarVentas({ ahora: true })) throw new Aviso("No pudimos revisar tus ventas de SumUp. Espera un momento y guarda el conteo de nuevo.", 503);
-    await cambiarStock(modo, validarStock(cantidades), modo === "sumar" ? validarClave(clave) : undefined);
+    await cambiarStock(modo, validarStock(cantidades), modo === "contar" ? undefined : validarClave(clave));
   },
   async apartar(b) { await apartar(validarApartado(b)); },
   async volver({ id, sobraron }) {

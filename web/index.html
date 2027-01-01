@@ -188,6 +188,8 @@ p{text-wrap:pretty}
 .tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:24px 0 0}
 .tags li{font:500 .88rem/1 var(--f-body);color:var(--ink);background:var(--beige);padding:.6em 1em;border-radius:999px}
 .more{display:inline-flex;align-items:center;gap:.4em;margin-top:26px;font:700 1.15rem/1 var(--f-head);color:var(--brown);text-decoration:none;border-bottom:2px solid currentColor;padding-bottom:4px}
+/* Más lugar para el dedo, sin cambiar cómo se ven */
+p a{position:relative}p a::after{content:"";position:absolute;inset:-10px -4px}
 .more{position:relative}.more::after{content:"";position:absolute;inset:-11px -8px}
 .more span{transition:transform .2s ease}
 .more:hover span{transform:translateX(4px)}
@@ -220,6 +222,11 @@ p{text-wrap:pretty}
 .box input::placeholder{color:#7A665D;opacity:1}
 .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .campos .ancho{grid-column:1/-1}
+.ship form{margin:14px 0 4px}.ship label{font-weight:600;font-size:.93rem;color:var(--ink)}
+.ship input,.ship select{min-width:0;width:100%;border-radius:14px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 1rem/1.5 var(--f-body);padding:10px 12px}
+.ve-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0 10px}
+.ve-fila~.envio-nota{margin-top:12px}@media(max-width:360px){.ve-fila{grid-template-columns:minmax(0,1fr)}}
+.ship input::placeholder{color:#7A665D;opacity:1}
 .nota{color:var(--muted);font-size:.85rem;line-height:1.45;margin-top:10px}
 .vermsg.vermsg{margin-top:4px;padding-block:0;border:0}
 .vermsg.vermsg summary{font:600 .93rem/1.3 var(--f-body);justify-content:flex-start;gap:8px;color:var(--brown);padding:13px 0}
@@ -446,6 +453,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <button class="vaciar" type="button" id="otro">Hacer otro pedido</button>
         </div>
         <p class="toast" id="listoToast" role="status"></p>
+        <p class="nota">¿Necesitas <a href="terminos/#cancelar" target="_blank" rel="noopener">cancelar o cambiar el día</a>? Puedes hasta el día anterior a la entrega. Escríbenos por Instagram con tu número de pedido.</p>
       </div>
       <div class="box listo" id="pagando" hidden>
         <h3 id="pagandoTitulo" tabindex="-1">Tu pago está pendiente</h3>
@@ -530,6 +538,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
           <div class="total" id="totalCerca"><span>Total<small id="totalCercaNota"></small></span><span id="totalCercaVe">$0</span></div>
           <p class="retracto">Sin derecho a retracto: son alimentos frescos. <small>Puedes cancelar sin costo hasta el día anterior a la entrega. <span data-modo="web" hidden>Al confirmar</span><span data-modo="ig">Al pedir</span> aceptas los <a href="terminos/" target="_blank" rel="noopener">términos y condiciones</a>.</small></p>
+          <p class="toast" id="toast" role="status"></p>
           <div class="actions" data-modo="web" hidden>
             <button class="btn" id="confirmar" type="button">Confirmar pedido</button>
             <button class="enlace" type="button" data-cambiar="ig">Prefiero Instagram</button>
@@ -541,11 +550,17 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <button class="enlace" type="button" id="volverWeb" data-cambiar="web" hidden>Pedir en la página</button>
             <button class="vaciar" type="button" data-vaciar>Vaciar pedido</button>
           </div>
-          <p class="toast" id="toast" role="status"></p>
           </div>
         <div class="ship" id="envios">
             <b>Entregas en Coquimbo y La&nbsp;Serena</b>
             <p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. <span data-envio="pagar">El envío lo pagas al recibir y su valor depende de tu dirección.</span><span id="tramosTexto" data-envio="tramos" hidden></span></p>
+            <form id="verEnvio" novalidate hidden>
+              <label for="veDireccion">¿Cuánto cuesta a tu dirección?</label>
+              <div class="ve-fila"><input id="veDireccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle y número" aria-describedby="veNota">
+              <select id="veComuna" aria-label="Comuna"><option>La Serena</option><option>Coquimbo</option></select></div>
+              <button class="btn ghost">Ver mi envío</button>
+              <p class="envio-nota" id="veNota" role="status" hidden></p>
+            </form>
             <ul class="tramos" id="tramos" hidden></ul>
           </div>
         </div>
@@ -567,7 +582,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
   <section class="faq" id="faq">
     <div class="wrap">
       <div class="sec-head"><div><h2>Antes de pedir</h2></div></div>
-      <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en el pedido y lo ves antes de confirmar. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
+      <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en <a href="#envios">Envíos</a> o en tu pedido y te decimos cuánto es. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
       <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p><p id="faqPlazo" hidden></p><p>Puedes tener hasta 2 pedidos sin pagar a la vez.</p></details>
@@ -872,7 +887,7 @@ function updateBar(){
 const $=id=>document.getElementById(id);
 const contacto=$("contacto"),correo=$("correo"),promos=$("promos"),toast=$("toast"),confirmar=$("confirmar");
 /* `mal`: es un error, y va en rojo como los avisos junto a los campos */
-function decir(t,mal=false){const e=$("toast");e.textContent=t;e.classList.toggle("mal",mal)}
+function decir(t,mal=false){const e=$("toast");e.textContent=t;e.classList.toggle("mal",mal);if(mal&&t)e.scrollIntoView({block:"nearest"})}
 const fechaLarga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
 const hh=h=>String(h).padStart(2,"0")+":00";
 const parteDia=(f,o)=>new Intl.DateTimeFormat("es-CL",{...o,timeZone:"UTC"}).format(new Date(f+"T12:00:00Z")).replace(".","");
@@ -886,11 +901,17 @@ function ponerModo(m){
 /* La tarjeta se paga al confirmar en la página, así que por Instagram no se ofrece */
 let tarjeta=false,plazo=null;
 const horas=()=>plazo===1?"1 hora":plazo+" horas";
+/* Lo mismo que calcula `limite` en api/_lib/db.mjs: de madrugada se alarga, y el día de la entrega se hornea a las 08:00 */
+function textoPlazo(){
+  const [dia,h]=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).format(new Date(Date.now()+plazo*36e5)).split(" ");
+  const tope=fecha&&dia>=fecha?"08:00":Number(h.slice(0,2))<10?"10:00":"";
+  return tope?`Tienes hasta las ${tope} de la mañana para transferir.`:`Tienes ${horas()} para transferir después de confirmar.`;
+}
 function ponerPlazo(){
   const conTarjeta=pago.value==="Tarjeta";
   $("plazoNota").hidden=modo!=="web"||!(conTarjeta||plazo);
   /* Los 15 minutos son PARA_PAGAR, en api/_lib/pago.mjs */
-  $("plazoNota").textContent=conTarjeta?"Después pasas al sitio de SumUp para pagar. Guardamos tus galletas 15 minutos mientras lo haces.":`Tienes ${horas()} para transferir después de confirmar.`;
+  $("plazoNota").textContent=conTarjeta?"Después pasas al sitio de SumUp para pagar. Guardamos tus galletas 15 minutos mientras lo haces.":plazo?textoPlazo():"";
 }
 let pagoGuardado="";
 function ponerTarjeta(){
@@ -899,7 +920,7 @@ function ponerTarjeta(){
   if(!va&&pago.value==="Tarjeta")pago.value="Transferencia";
   if(va&&pagoGuardado){pago.value=pagoGuardado;pagoGuardado=""}
   $("faqTarjeta").hidden=!tarjeta;
-  $("faqPlazo").hidden=!plazo;$("faqPlazo").textContent=`Si pagas por transferencia, tienes ${horas()} para hacerla. Te decimos la hora exacta al confirmar.`;
+  $("faqPlazo").hidden=!plazo;$("faqPlazo").textContent=`Si pagas por transferencia, tienes ${horas()} para hacerla. Si pides de noche, tienes hasta la mañana. Te decimos la hora exacta al confirmar.`;
   ponerPlazo();
 }
 const textoConfirmar=()=>pago.value==="Tarjeta"?"Ir a pagar":"Confirmar pedido";
@@ -919,7 +940,7 @@ new ResizeObserver(([e])=>e.target.style.setProperty("--alto",e.target.offsetHei
 function pintarDias(n){
   if(!dias.length)return;
   const cabe=d=>d.libre>0&&d.libre>=n;
-  if(!dias.some(d=>d.fecha===fecha&&cabe(d)))fecha="";
+  if(fecha&&!dias.some(d=>d.fecha===fecha&&cabe(d))){fecha="";ponerPlazo()}
   const firma=JSON.stringify([dias,n]);
   if(firma===diasFirma){dias.forEach(d=>$("d-"+d.fecha).checked=d.fecha===fecha);marcarDia(true);return}
   diasFirma=firma;
@@ -933,15 +954,20 @@ function pintarDias(n){
 const lugar=()=>({direccion:direccion.value.replace(/\s+/g," ").trim(),comuna:entrega.value});
 let tEnvio;
 function pintarEnvio(calculando){
-  const e=$("envioNota"),ig='<a href="https://ig.me/m/'+IG+'" target="_blank" rel="noopener">Escríbenos por Instagram</a>';
-  e.hidden=!tramos;if(!tramos)return;
+  const ve=$("veNota");ve.hidden=!calculando&&!cot;
+  for(const e of [$("envioNota"),ve])if(!e.hidden||e!==ve)escribirEnvio(e,calculando);
+}
+function escribirEnvio(e,calculando){
+  const ig='<a href="https://ig.me/m/'+IG+'" target="_blank" rel="noopener">Escríbenos por Instagram</a>';
+  if(!tramos){e.hidden=true;return}
+  if(e.id==="envioNota")e.hidden=false;
   e.innerHTML=calculando?"Calculando tu envío…":!cot?"Escribe tu dirección y te mostramos el valor del envío.":{
-    ok:()=>`<b>Envío: ${clp(cot.precio)}</b><small>Hasta ${String(cot.hasta).replace(".",",")} km · <span id="ubicada"></span></small>`,
+    ok:()=>`<b>Envío: ${clp(cot.precio)}</b><small>Hasta ${String(cot.hasta).replace(".",",")} km · <span class="ubicada"></span></small>`,
     fuera:()=>`Esa dirección queda a más de ${String(cot.maximo).replace(".",",")} km. ${ig} y vemos si podemos llegar.`,
-    no_ubicada:()=>`No encontramos esa dirección en ${entrega.value}. Revisa la calle y el número. También puedes confirmar así, y te escribiremos con el valor del envío.`,
-    sin_mapa:()=>"No pudimos calcular tu envío. Puedes confirmar igual, y te escribiremos con el valor."
+    no_ubicada:()=>`No encontramos esa dirección en ${entrega.value}. Revisa la calle y el número. ${e.id==="veNota"?"":"También puedes confirmar así, y te escribiremos con el valor del envío."}`,
+    sin_mapa:()=>e.id==="veNota"?"No pudimos calcularlo ahora. Mira la tabla o inténtalo en un momento.":"No pudimos calcular tu envío. Puedes confirmar igual, y te escribiremos con el valor."
   }[cot.estado]();
-  if(!calculando&&cot?.estado==="ok")$("ubicada").textContent=cot.direccion;
+  if(!calculando&&cot?.estado==="ok")e.querySelector(".ubicada").textContent=cot.direccion;
 }
 async function cotizar(){
   clearTimeout(tEnvio);
@@ -960,10 +986,20 @@ async function cotizar(){
 }
 direccion.addEventListener("input",()=>{clearTimeout(tEnvio);cot=null;pintarEnvio();render();if(/\d/.test(direccion.value))tEnvio=setTimeout(cotizar,1200)});
 direccion.addEventListener("change",cotizar);
+/* Para saber el envío sin armar un pedido: la dirección queda puesta para cuando lo armen */
+$("verEnvio").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("veDireccion").value.trim(),nota=$("veNota");
+  if(v.length<5){nota.hidden=false;nota.textContent="Escribe tu calle y número.";$("veDireccion").focus();return}
+  direccion.value=v;entrega.value=$("veComuna").value;guardarDatos();cotizar();
+});
+$("veDireccion").addEventListener("input",()=>{if(cot){cot=null;pintarEnvio();render()}$("veNota").hidden=true});
 /* Con el envío ya calculado, la tabla de tramos sobra */
 function pintarTramos(envio){
-  $("tramos").hidden=!tramos||envio!==null;
-  $("tramosTexto").textContent=envio!==null?`El envío a tu dirección cuesta ${clp(envio)} y ya está en tu total.`:"El envío se suma a tu total según la distancia:";
+  const vacio=envio===null&&!calc().n;
+  $("tramos").hidden=!tramos||envio!==null||vacio&&cot?.estado==="ok";
+  /* Con galletas elegidas, la dirección se escribe en el pedido */
+  if($("verEnvio").hidden!==(!tramos||!vacio)){$("verEnvio").hidden=!tramos||!vacio;$("veDireccion").value=direccion.value;$("veComuna").value=entrega.value}
+  $("tramosTexto").textContent=envio!==null?`El envío a tu dirección cuesta ${clp(envio)} y ya está en tu total.`:"El envío se suma a tu total según la distancia"+($("tramos").hidden?".":":");
 }
 function ponerTramos(t){
   const cambio=JSON.stringify(t)!==JSON.stringify(tramos);
@@ -1017,7 +1053,7 @@ function activarCuentas(si){
   if(antes)pedirCuenta("GET").then(d=>ponerCuenta(d.cuenta)).catch(()=>{});
 }
 
-$("dias").addEventListener("change",e=>{fecha=e.target.value;render()});
+$("dias").addEventListener("change",e=>{fecha=e.target.value;ponerPlazo();render()});
 /* ---- lo escrito no se pierde si la página se recarga: queda en la pestaña, hasta cerrarla o confirmar ---- */
 const ESCRITOS=[nombre,direccion,referencia,cuando,correo,contacto,entrega];
 function guardarDatos(){try{sessionStorage.setItem("mrb-datos",JSON.stringify({campos:ESCRITOS.map(e=>e.value),fecha,pago:pago.value,promos:promos.checked}))}catch(e){}}

@@ -69,6 +69,7 @@ header img{height:33px;width:auto;display:block}
 .estado.listo{background:#D9EEDC;color:#1B5530}
 .estado.falta{background:#FFDDB8;color:#733600}
 .estado.tarde{background:#A3211B;color:#fff}
+.ped p{text-wrap:pretty}
 .ped .items{margin-top:8px;font-weight:500}
 .ped .items span,.st .suave span{white-space:nowrap}
 .ped .datos{margin-top:3px;color:var(--muted);font-size:.94rem;overflow-wrap:anywhere}
@@ -78,6 +79,7 @@ header img{height:33px;width:auto;display:block}
 .ped .acc{gap:6px;margin-top:11px}
 .ped .acc .btn{font-size:.92rem;padding:.95em .85em .85em}
 .ped.pasado{background:transparent}
+.hoja .cobro{margin-top:6px}
 .hoja .dir{margin-top:10px;font-weight:600;overflow-wrap:anywhere}
 .hoja .dir small{display:block;font:400 .94rem/1.4 var(--body);color:var(--muted)}
 .num{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;margin-right:.5em;border-radius:99px;background:var(--brown);color:#fff;font-size:1rem}
@@ -378,7 +380,7 @@ $("aviso").lastElementChild.onclick=()=>{$("aviso").hidden=true;alAviso?.()};
 async function api(ruta,metodo="GET",cuerpo){
   let r,d;
   try{r=await fetch("../api/panel/"+ruta,{method:metodo,cache:"no-store",headers:cuerpo?{"content-type":"application/json"}:{},body:cuerpo?JSON.stringify(cuerpo):undefined});d=await r.json()}
-  catch(e){throw new Error("Sin conexión. Inténtalo de nuevo.")}
+  catch(e){throw Object.assign(new Error("Sin conexión. Inténtalo de nuevo."),{red:true})}
   if(r.status===401&&ruta.startsWith("datos")){mostrarEntrar();throw new Error("Entra con tu clave.")}
   if(!r.ok)throw Object.assign(new Error(d.error),{campo:d.campo});
   return d;
@@ -391,7 +393,7 @@ async function cargar(){
   try{
     const d=await api("datos");if(v!==cambios)return;
     D=d;$("cargando").hidden=$("entrar").hidden=true;$("app").hidden=false;if(deRed)$("aviso").hidden=true;pintar();
-  }catch(e){if(D){if(v===cambios){fallar(e.message);deRed=true}}else{mostrarEntrar();if(e.message!=="Entra con tu clave.")$("entrarError").textContent=e.message}}
+  }catch(e){if(D){if(v===cambios&&!($("aviso").classList.contains("malo")&&!$("aviso").hidden)){fallar(e.message);deRed=true}}else{mostrarEntrar();if(e.message!=="Entra con tu clave.")$("entrarError").textContent=e.message}}
 }
 /* Lo que guardas va en fila: si tocas otra cosa mientras tanto, espera su turno en vez de perderse. Lo mismo dos veces cuenta una */
 let fila=Promise.resolve(),tocado=null;
@@ -408,18 +410,30 @@ function esperando(b,texto){
   b.style.minWidth=b.offsetWidth+"px";b.textContent=texto;b.setAttribute("aria-busy","true");
   return()=>{b.textContent=antes;b.style.minWidth=ancho;b.removeAttribute("aria-busy")};
 }
+/* Cambios de pedidos que no se alcanzaron a guardar: quedan marcados en su tarjeta hasta que se guarden. Si al final sí llegaron, se borran */
+const perdidos=new Map();
+function sinGuardar(p){
+  const c=perdidos.get(p.id);if(!c)return "";
+  if(Object.keys(c).every(k=>k==="igual"||p[k]===c[k])){perdidos.delete(p.id);return ""}
+  return `<p class="error">No se guardó: ${c.estado==="entregado"?c.pagado?"entregado y pagado":"entregado":c.estado==="cancelado"?"cancelado":c.estado==="activo"?"volver a pendiente":"envio" in c?"el envío":c.pagado?"pagado":"quitar el pago"}. Tócalo otra vez.</p>`;
+}
 async function hacer(accion,datos,ok,{mientras="Guardando…",boton}={}){
   const k=JSON.stringify([accion,datos]);if(enFila.has(k))return false;
   enFila.add(k);const listo=esperando(tocado,mientras);
   return encolar(async()=>{
-    try{const d=await api("datos","POST",{accion,...datos});enFila.delete(k);listo();D=d;pintar();if(ok)avisar(ok,{boton});return true}
-    catch(e){enFila.delete(k);listo();if(D){pintar();fallar(e.message);setTimeout(cargar)}return false}
+    try{const d=await api("datos","POST",{accion,...datos});enFila.delete(k);listo();D=d;if(accion==="pedido")perdidos.delete(datos.id);pintar();if(ok)avisar(ok,{boton});return true}
+    catch(e){enFila.delete(k);listo();if(!D)return false;
+      const p=e.red&&accion==="pedido"&&D.pedidos.find(x=>x.id===datos.id);
+      if(p){const {id,...c}=datos;perdidos.set(id,c)}
+      pintar();p?avisar(`Sin conexión: no se guardó el pedido de ${p.nombre}.`,{error:true,boton:["Reintentar",()=>hacer(accion,datos,ok,{mientras,boton})]}):fallar(e.message);
+      setTimeout(cargar);return false}
   });
 }
 $("entrar").addEventListener("submit",async e=>{
-  e.preventDefault();$("entrarError").textContent="";
+  e.preventDefault();const b=$("entrar").querySelector(".btn");if(b.getAttribute("aria-busy"))return;
+  $("entrarError").textContent="";const listo=esperando(b,"Entrando…");
   try{await api("entrar","POST",{clave:$("clave").value});$("clave").value="";await cargar()}
-  catch(e){$("entrarError").textContent=e.message}
+  catch(e){$("entrarError").textContent=e.message}finally{listo()}
 });
 
 /* ---- secciones ---- */
@@ -427,17 +441,20 @@ $("entrar").addEventListener("submit",async e=>{
 const DE={apartar:"stock",cupos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",legal:"mas",respaldo:"mas",conexiones:"mas"};
 const sucios=new Set();
 const ensuciar=(id,si=true)=>{sucios[si?"add":"delete"](id);$(id).classList.toggle("sucio",si)};
-addEventListener("beforeunload",e=>{if(sucios.size&&D)e.preventDefault()});
+addEventListener("beforeunload",e=>{if(D&&(sucios.size||Object.keys(MEDIAS).some(aMedias)))e.preventDefault()});
 let vista="pedidos";
 let pendiente="";
 const marcarMenu=()=>document.querySelectorAll(".barra-menu button").forEach(b=>b.dataset.ir===(DE[vista]||vista)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
 marcarMenu();
 /* Los formularios que se guardan con su botón, y en qué sección está cada uno */
 const FORMS={ajDias:"cupos",ajEnvio:"envio",ajPagos:"pagos",ajLegal:"legal"},NOMBRES={cupos:"Días de reparto",envio:"Envío y ruta",pagos:"Pagos y correo",legal:"Datos legales"};
+/* Estos no cambian nada hasta enviarlos: basta con que tengan algo escrito */
+const MEDIAS={stock:[["stSumar","stContar"],"Lo que escribiste en Mi stock"],apartar:[["apForm"],"Lo que ibas a apartar"],novedades:[["novForm"],"Tu novedad"]};
+const aMedias=v=>Boolean(MEDIAS[v]?.[0].some(f=>[...$(f).querySelectorAll("input,textarea")].some(i=>i.value.trim())));
 const guardarPaso=()=>history.pushState({vista,hoja},"");
 function mostrar(v){
   const deja=Object.keys(FORMS).find(id=>FORMS[id]===vista);
-  if(v!==vista&&deja&&sucios.has(deja)){const a=vista;avisar(`${NOMBRES[a]} quedó sin guardar.`,{boton:["Volver",()=>abrir(a)]});pendiente=a}
+  if(v!==vista&&(deja&&sucios.has(deja)||aMedias(vista))){const a=vista;avisar(`${NOMBRES[a]||MEDIAS[a][1]} quedó sin ${a==="novedades"?"enviar":"guardar"}.`,{boton:["Volver",()=>abrir(a)]});pendiente=a}
   else if(v===pendiente){pendiente="";$("aviso").hidden=true}
   vista=v;
   document.querySelectorAll("main>[data-v]").forEach(s=>s.hidden=s.dataset.v!==v);
@@ -477,7 +494,7 @@ function pintarMas(){
     ["legal","Datos legales",D.ajustes.vendedor.razon&&D.ajustes.vendedor.rut&&D.ajustes.vendedor.domicilio?"Salen en tus términos y condiciones":"Faltan tus datos en los términos"],
     ["respaldo","Respaldo",D.respaldo?`Último: ${haceDias(D.respaldo)}`:"Todavía no guardas ninguno"],
     ["conexiones","Conexiones",faltan?`${faltan===1?"Falta 1 cosa":`Faltan ${faltan} cosas`} antes de abrir`:"Todo listo para vender"]]
-    .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${Object.keys(FORMS).some(f=>FORMS[f]===v&&sucios.has(f))?'<strong class="debe">Tienes cambios sin guardar</strong>':esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
+    .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${Object.keys(FORMS).some(f=>FORMS[f]===v&&sucios.has(f))?'<strong class="debe">Tienes cambios sin guardar</strong>':aMedias(v)?'<strong class="debe">Tienes un mensaje sin enviar</strong>':esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
   if(foco)$("menuMas").querySelector(`[data-ir="${foco}"]`).focus({preventScroll:true});
 }
 
@@ -540,7 +557,7 @@ function tarjeta(p){
     ${demas&&p.estado!=="cancelado"?`<p class="error">Te pagaron ${clp(demas)} de más. Devuélvelos ${p.pago==="Tarjeta"?"desde SumUp":"por transferencia"}.</p>`:""}
     ${activo&&!pagando&&p.envio===null&&envioActivo()?`<form class="poner" data-envio="${p.id}" novalidate><label>Valor del envío ($)<input type="number" inputmode="numeric" min="0" max="50000" step="100"></label><button class="btn claro">Sumar</button></form>`:""}
     ${p.estado==="cancelado"&&p.pagado&&p.pago==="Tarjeta"?'<p class="error">Devuelve la plata desde SumUp: cancelar aquí no la devuelve.</p>':p.estado==="cancelado"&&p.pagado?`<p class="error">Ya te habían pagado ${clp(p.recibido??p.total)}. Acuérdate de devolverlos.</p>`:""}
-    <div class="acc">${pagando?b("Cancelar pedido",{estado:"cancelado"}):activo
+    ${sinGuardar(p)}<div class="acc">${pagando?b("Cancelar pedido",{estado:"cancelado"}):activo
       ?(debe?b(`Recibí los ${clp(debe)}`,{pagado:true},"btn"):demas?b("Ya los devolví",{pagado:true},"btn"):p.pagado?b("Entregado",{estado:"entregado"},"btn"):p.pago==="Efectivo"?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Marcar pagado",{pagado:true},"btn"))
         +contacto(p)+puntos(k,p.nombre)
       :b(p.estado==="cancelado"?"Reactivar":"Volver a pendiente",{estado:"activo"})}</div>${activo?escondidas(k,mas):""}
@@ -554,11 +571,12 @@ function parada(p,n,conComuna){
     p.envio===null&&(envioActivo()?"Falta el valor del envío":"El envío se paga al recibir")].filter(Boolean).join(". ");
   const ir=p.direccion?`<a class="btn claro" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.direccion+", "+p.comuna+", Chile")}">Cómo llegar</a>`:"";
   return `<article class="tarjeta ped${listo?" pasado":""}">
-    <div class="cab"><h3>${n?`<span class="num">${n}</span>`:""}${esc(p.nombre)}</h3><div class="lado"><span class="suave">${esc(p.codigo)}</span><br>${pago(p,true)}</div></div>
+    <div class="cab"><h3>${n?`<span class="num">${n}</span>`:""}${esc(p.nombre)}</h3><span class="suave lado">${esc(p.codigo)}</span></div>
+    <p class="cobro">${pago(p,true)}</p>
     <p class="items">${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`<span>${p.items[x.id]} ${esc(x.name)}</span>`).join(" · ")}</p>
     ${listo?"":`<p class="dir">${esc([p.direccion||"Sin dirección anotada",conComuna&&p.comuna].filter(Boolean).join(", "))}${p.referencia?`<small>${esc(p.referencia)}</small>`:""}</p>`}
     ${nota?`<p class="debe">${nota}</p>`:""}
-    <div class="acc">${listo?(cobrar?b("Ya me pagó",{pagado:true},"btn claro"):"")+b("Volver a pendiente",{estado:"activo"})
+    ${sinGuardar(p)}<div class="acc">${listo?(cobrar?b("Ya me pagó",{pagado:true},"btn claro"):"")+b("Volver a pendiente",{estado:"activo"})
       :pagando?"":(cobrar?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Entregado",{estado:"entregado"},"btn"))+ir+contacto(p)+(cobrar?b("Entregado sin pagar",{estado:"entregado"}):"")}</div>
   </article>`;
 }
@@ -777,7 +795,8 @@ function infoDia(fecha){
 }
 function pintarCupos(){
   const hoyMes=D.hoy.slice(0,7);
-  if(!mes||mes<hoyMes)mes=hoyMes;
+  /* Si este mes ya no queda reparto, parte en el que viene */
+  if(!mes||mes<hoyMes){const f=D.dias.find(d=>d.cupo)?.fecha.slice(0,7);mes=f&&f>hoyMes?masMeses(hoyMes,1):hoyMes}
   if(elegido&&elegido<D.hoy)elegido="";
   const largo=new Date(Date.UTC(+mes.slice(0,4),+mes.slice(5),0)).getUTCDate(),antes=(new Date(mes+"-01T12:00:00Z").getUTCDay()+6)%7;
   const dias=Array.from({length:largo},(_,i)=>infoDia(`${mes}-${String(i+1).padStart(2,"0")}`)),feriados=dias.filter(d=>d.feriado);
@@ -817,8 +836,14 @@ for(const f of ["stSumar","stContar"]){
   $(f).querySelector(".campos4").innerHTML=TIENDA.PRODUCTS.map(p=>`<div><label for="${f}-${p.id}">${esc(p.name)}</label><input id="${f}-${p.id}" data-s="${p.id}" type="number" inputmode="numeric" min="0" max="5000"${f==="stSumar"?' placeholder="0"':""}></div>`).join("");
   $(f).addEventListener("submit",async e=>{
     e.preventDefault();
-    const cantidades=Object.fromEntries([...$(f).querySelectorAll("input")].filter(i=>i.value!=="").map(i=>[i.dataset.s,Number(i.value)]));
-    if(await hacer("stock",{modo:f==="stSumar"?"sumar":"contar",cantidades,clave:claveSt},"Stock actualizado. La página ya lo muestra.")){$(f).reset();claveSt=claveNueva()}
+    const suma=f==="stSumar",cantidades=Object.fromEntries([...$(f).querySelectorAll("input")].filter(i=>i.value!==""&&(!suma||Number(i.value))).map(i=>[i.dataset.s,Number(i.value)]));
+    const de=Object.fromEntries(TIENDA.PRODUCTS.map(p=>[p.id,p.name])),dicho=Object.entries(cantidades).map(([id,q])=>suma?`${q} ${de[id]}`:`${de[id]} de ${D.stock[id].listas} a ${q}`).join(", ");
+    /* Más de lo que se hornea en un día en un solo sabor suele ser un cero de más: pide otro toque */
+    const raro=Object.entries(cantidades).some(([id,q])=>Math.abs(suma?q:q-D.stock[id].listas)>D.ajustes.cupo_dia),b=$(f).querySelector(".btn"),texto=suma?"Sumar al stock":"Guardar conteo";
+    if(raro&&!seguro(b,`¿Seguro? ${suma?"Sumar "+dicho:dicho}`,()=>b.textContent=texto))return;
+    if(raro)b.textContent=texto;
+    const deshacer=suma?["Deshacer",()=>hacer("stock",{modo:"restar",cantidades,clave:claveNueva()},"Listo, el stock volvió a como estaba.")]:undefined;
+    if(await hacer("stock",{modo:suma?"sumar":"contar",cantidades,clave:claveSt},suma?`Sumaste ${dicho}.`:`Conteo guardado: ${dicho}.`,{boton:deshacer})){$(f).reset();claveSt=claveNueva()}
   });
 }
 function pintarStock(){
@@ -1022,7 +1047,7 @@ function pintarAjustes(){
   poner("ajPagos",`<label for="aBanco" style="margin-top:0">Datos para transferir</label><textarea id="aBanco" maxlength="600" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo">${esc(a.transferencia)}</textarea>
     <p class="suave" style="margin-top:6px">Los ve el cliente solo después de confirmar un pedido con transferencia.</p>
     <label for="aPlazo">¿Cuánto tiempo das para transferir?</label><select id="aPlazo">${[1,2,3,4,6,8,12].map(n=>`<option value="${n}"${n===a.plazo?" selected":""}>${n===1?"1 hora":n+" horas"}</option>`).join("")}</select>
-    <p class="suave" style="margin-top:6px">Si se pasa, el pedido sale en rojo y tú decides. No se cancela solo. Un cambio vale para los pedidos nuevos.</p>
+    <p class="suave" style="margin-top:6px">Si se pasa, el pedido sale en rojo y tú decides. No se cancela solo. Si vence de madrugada, se alarga hasta las 10:00. Un cambio vale para los pedidos nuevos.</p>
     <fieldset class="grupo"><h3>Correo</h3>
     <label for="aRespuestas">¿Dónde quieres recibir las respuestas?</label><input id="aRespuestas" type="email" maxlength="120" autocomplete="off" value="${esc(a.respuestas)}" placeholder="nombre@correo.cl">
     <p class="suave" style="margin-top:6px">Si un cliente responde un correo de la página, llega aquí. Quien responda verá esta dirección.</p>
@@ -1088,7 +1113,7 @@ $("respaldo").addEventListener("click",async e=>{
   bajando=false;pintarAjustes();pintarMas();avisar(aviso,{error:malo});
 });
 $("ajPrueba").addEventListener("click",e=>{if(e.target.id==="prueba")quitarPrueba()});
-$("salir").addEventListener("click",async()=>{try{await api("entrar","DELETE");D=null;borrador=null;for(const id in FORMS)ensuciar(id,false);mostrar("pedidos");mostrarEntrar()}catch(e){fallar(e.message)}});
+$("salir").addEventListener("click",async()=>{try{await api("entrar","DELETE");D=null;borrador=null;perdidos.clear();for(const id in FORMS)ensuciar(id,false);for(const f of Object.values(MEDIAS).flatMap(m=>m[0]))$(f).reset();mostrar("pedidos");mostrarEntrar()}catch(e){fallar(e.message)}});
 
 function pintar(){
   pintarPedidos();pintarStock();pintarVentas();pintarApartados();pintarClientes();

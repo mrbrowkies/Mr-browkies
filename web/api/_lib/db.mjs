@@ -202,8 +202,12 @@ export async function estado(ahora = new Date()) { return leerEstado(await base(
 const LETRAS = "ACDEFGHJKLMNPQRTUVWXY34679";
 const codigoNuevo = () => "MB-" + Array.from({ length: 5 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
 
-/* Las horas que se dan para transferir, sin pasar de las 08:00 del día de la entrega: a esa hora se hornea */
-const limite = (horas, fecha) => `least(now() + make_interval(hours => ${horas}::int), (${fecha}::date + time '08:00') at time zone 'America/Santiago')`;
+/* Las horas que se dan para transferir. Si vencen de madrugada se alargan hasta las 10:00, y nunca pasan de las 08:00 del día de la entrega:
+   a esa hora se hornea. La página dice lo mismo antes de confirmar (`textoPlazo` en index.html) */
+export const limite = (horas, fecha, ahora = "now()") => {
+  const local = `((${ahora} + make_interval(hours => ${horas}::int)) at time zone 'America/Santiago')`;
+  return `(least(greatest(${local}, ${local}::date + time '10:00'), ${fecha}::date + time '08:00') at time zone 'America/Santiago')`;
+};
 
 /* Lo que se puede tener pedido en la página sin pagar. Por conexión hay más margen, porque muchos celulares salen a internet
    por la misma: hasta la mitad de lo que se hornea en un día */
@@ -366,7 +370,7 @@ export async function cambiarStock(modo, cantidades, clave) {
     }
     const { stock } = await leerEstado(c, new Date());
     for (const [id, q] of Object.entries(cantidades)) {
-      const suma = modo === "sumar" ? q : q - stock[id].listas;
+      const suma = modo === "sumar" ? q : modo === "restar" ? -q : q - stock[id].listas;
       await c.query("insert into stock values ($1,$2) on conflict (sabor) do update set producido = stock.producido + excluded.producido", [id, suma]);
     }
   });

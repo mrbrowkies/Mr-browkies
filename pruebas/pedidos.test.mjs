@@ -192,7 +192,7 @@ test("el plazo para transferir corre solo cuando se puede pagar y nunca pasa de 
   await ajustar({ transferencia: "Banco X" });
   assert.equal((await enviar()).hasta, "", "falta calcular el envío");
   await ajustar({ partida: "" }); correos.length = 0;
-  r = await enviar(alguien()); assert.match(r.hasta, /^las? \d\d:\d\d del [a-zé]+ \d+$/); assert.equal(Math.round((await leer()).horas), 3);
+  r = await enviar(alguien()); assert.match(r.hasta, /^las? \d\d:\d\d del [a-zé]+ \d+$/); assert.equal(Number((await leer()).plazo), Number((await sql.query(`select ${db.limite("3", "fecha", "creado")} as l from pedidos order by id desc limit 1`)).rows[0].l));
   assert.ok((await buzon())[0].text.includes(`Tienes hasta ${r.hasta} para transferir`));
   /* A mano no corre */
   await accion({ accion: "crear", pedido: pedido() }, c); assert.equal((await leer()).plazo, null);
@@ -407,6 +407,25 @@ test("un pedido se corrige sin perder su código, lo pagado ni el orden de la ru
   assert.equal(de(await corregir({ envio: 1500 })).total, 11500);
   await accion({ accion: "pedido", id, estado: "entregado" }, c);
   assert.equal((await corregir({})).s, 409, "ya entregado");
+});
+
+test("el plazo de noche llega hasta la mañana, y el día de la entrega manda la hora de hornear", async () => {
+  const ver = async (ahora, horas, entrega) => (await sql.query(`select to_char(${db.limite(`'${horas}'`, `'${entrega}'`, `('${ahora}'::timestamp at time zone 'America/Santiago')`)} at time zone 'America/Santiago', 'DD HH24:MI') as l`)).rows[0].l;
+  assert.equal(await ver("2027-01-05 15:20", 3, "2027-01-08"), "05 18:20");
+  assert.equal(await ver("2027-01-05 20:30", 3, "2027-01-08"), "05 23:30");
+  assert.equal(await ver("2027-01-05 23:49", 3, "2027-01-08"), "06 10:00");
+  assert.equal(await ver("2027-01-06 01:00", 1, "2027-01-08"), "06 10:00");
+  assert.equal(await ver("2027-01-06 08:00", 3, "2027-01-08"), "06 11:00");
+  assert.equal(await ver("2027-01-07 23:49", 3, "2027-01-08"), "08 08:00");
+  assert.equal(await ver("2027-01-07 22:00", 12, "2027-01-08"), "08 08:00");
+});
+
+test("una suma de stock mal escrita se deshace", async () => {
+  const c = await sesion(), antes = (await venta()).clasica, suma = { accion: "stock", cantidades: { clasica: 500 } };
+  await accion({ ...suma, modo: "sumar", clave: "suma-equivocada-01" }, c); assert.equal((await venta()).clasica, antes + 500);
+  const quitar = { ...suma, modo: "restar", clave: "deshacer-la-suma-1" };
+  await accion(quitar, c); await accion(quitar, c); assert.equal((await venta()).clasica, antes, "una sola vez");
+  assert.equal((await accion({ ...suma, modo: "restar" }, c)).s, 400, "pide su clave");
 });
 
 test("corregir respeta el plazo para transferir y no toca un pedido que se está pagando", async () => {

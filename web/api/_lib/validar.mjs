@@ -149,6 +149,12 @@ export function validarAjustes(b) {
     r.respuestas = texto(b.respuestas, 120) && correoLimpio(b.respuestas);
     if (r.respuestas === null) throw new Aviso("Revisa el correo para las respuestas.");
   }
+  if ("whatsapp" in b) {
+    const t = texto(b.whatsapp, 60), fono = t && contactoLimpio(t);
+    if (t && !fono?.startsWith("+")) throw new Aviso("Revisa el WhatsApp: escribe un celular, como 9 1234 5678.");
+    r.whatsapp = fono;
+  }
+  if ("whatsapp_horario" in b) r.whatsapp_horario = texto(b.whatsapp_horario, 80);
   if ("avisar" in b) r.avisar = b.avisar === true;
   if ("partida" in b) r.partida = texto(b.partida, 160);
   if ("vendedor" in b) {

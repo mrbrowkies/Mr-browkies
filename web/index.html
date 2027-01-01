@@ -368,6 +368,7 @@ details li b{color:var(--ink);font-weight:600}
 footer{background:var(--bg);border-top:1px solid var(--line);padding-block:40px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
 footer .logo{height:64px}
+footer .redes{display:flex;flex-wrap:wrap;gap:10px}
 footer .pie{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
 @media (max-width:760px){footer .pie>span{flex-basis:100%}}
 footer .legal{display:inline-block;padding:12px 0}
@@ -452,10 +453,11 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         <div class="actions">
           <button class="btn" type="button" id="copiarCuenta">Copiar datos</button>
           <a class="btn ghost ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Escribir por Instagram</a>
+          <a class="btn ghost wsp" id="listoWsp" data-wsp hidden target="_blank" rel="noopener">Escribir por WhatsApp</a>
           <button class="vaciar" type="button" id="otro">Hacer otro pedido</button>
         </div>
         <p class="toast" id="listoToast" role="status"></p>
-        <p class="nota">¿Necesitas <a href="terminos/#cancelar" target="_blank" rel="noopener">cancelar o cambiar el día</a>? Puedes hasta el día anterior a la entrega. Escríbenos por Instagram con tu número de pedido.</p>
+        <p class="nota">¿Necesitas <a href="terminos/#cancelar" target="_blank" rel="noopener">cancelar o cambiar el día</a>? Puedes hasta el día anterior a la entrega. Escríbenos por Instagram<span data-wsp hidden> o WhatsApp</span> con tu número de pedido.</p>
       </div>
       <div class="box listo" id="pagando" hidden>
         <h3 id="pagandoTitulo" tabindex="-1">Tu pago está pendiente</h3>
@@ -527,7 +529,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           </div>
           <p class="nota" id="cuandoNota" data-modo="ig">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Pide como mínimo el día anterior. Tus datos solo van en el mensaje: no los guardamos.</p>
           <p class="nota" data-modo="web" hidden>Al confirmar nos autorizas a guardar tus datos para entregar tu pedido y recordarlos la próxima vez, según la <a href="privacidad/" target="_blank" rel="noopener">política de privacidad</a>.</p>
-          <p class="alergia"><b>¿Tienes alguna alergia?</b> Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos. Se preparan en la misma cocina: <a class="ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">escríbenos antes de pedir</a>.</p>
+          <p class="alergia"><b>¿Tienes alguna alergia?</b> Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos. Se preparan en la misma cocina: escríbenos antes de pedir por <a class="ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Instagram</a><span data-wsp hidden> o <a class="wsp" target="_blank" rel="noopener" data-texto="Hola, tengo una alergia y quiero consultarles antes de pedir.">WhatsApp</a></span>.</p>
           <fieldset class="pagos" id="pago">
             <legend>Medio de pago</legend>
             <div class="pagos-fila">
@@ -592,6 +594,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
       <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
       <details><summary>¿Cómo las caliento?</summary><p>Sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
+      <details data-wsp hidden><summary>¿Tienen WhatsApp para consultas?</summary><p>Sí, <a class="wsp" target="_blank" rel="noopener" data-texto="Hola, tengo una consulta.">escríbenos por WhatsApp</a>. <span id="wspHorario"></span></p><p>Es solo para consultas: los pedidos se hacen en esta página, que te confirma al momento si quedan galletas.</p></details>
       <details id="privacidad" data-modo="web" hidden><summary>¿Qué hacen con mis datos?</summary><p>Guardamos tu nombre, correo, contacto, dirección y pedidos para entregarte y para que no tengas que escribirlos de nuevo. No los vendemos. Usamos Google Maps para calcular la distancia a tu dirección.</p><p>Solo te enviamos promociones si marcas la casilla y lo confirmas desde tu correo. Cada uno trae un enlace para dejar de recibirlas. Si quieres ver, corregir o borrar tus datos, escríbenos por Instagram. Todo el detalle está en la <a href="privacidad/">política de privacidad</a>.</p></details>
     </div>
   </section>
@@ -609,10 +612,13 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <img class="logo" src="img/logo-w.png" alt="Mr Browkies" width="1106" height="336">
       <p>Tus mejores momentos, ¡con el mejor sabor!<br>Cookies estilo New York · Coquimbo y La Serena, Chile</p>
     </div>
+    <div class="redes">
     <a class="btn ghost ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
       <span class="ig-handle">@mr_browkies</span>
     </a>
+    <a class="btn ghost wsp" data-wsp hidden target="_blank" rel="noopener" data-texto="Hola, tengo una consulta.">Consultas por WhatsApp</a>
+    </div>
     <p class="pie"><span>© <span id="year"></span> Mr Browkies</span><a class="legal" href="terminos/">Términos y condiciones</a><a class="legal" href="privacidad/">Privacidad</a></p>
   </div>
 </footer>
@@ -960,6 +966,15 @@ function pintarDias(n){
   fila.scrollLeft=x;
   if(foco)fila.querySelector(":checked")?.focus({preventScroll:true});
 }
+/* ---- WhatsApp para consultas: el número se escribe en el panel, y sin él no aparece nada ---- */
+let wsp="";
+const wspLink=t=>`https://wa.me/${wsp}?text=${encodeURIComponent(t)}`;
+function ponerWsp(w){
+  wsp=/^\+569\d{8}$/.test(w?.numero)?w.numero.slice(1):"";
+  document.querySelectorAll("[data-wsp]").forEach(e=>e.hidden=!wsp);
+  document.querySelectorAll(".wsp[data-texto]").forEach(a=>{if(wsp)a.href=wspLink(a.dataset.texto);else a.removeAttribute("href")});
+  $("wspHorario").textContent=wsp&&w.horario?`Horario: ${w.horario.replace(/\.$/,"")}.`:"";
+}
 /* ---- envío según la distancia ---- */
 const lugar=()=>({direccion:direccion.value.replace(/\s+/g," ").trim(),comuna:entrega.value});
 let tEnvio;
@@ -968,7 +983,7 @@ function pintarEnvio(calculando){
   for(const e of [$("envioNota"),ve])if(!e.hidden||e!==ve)escribirEnvio(e,calculando);
 }
 function escribirEnvio(e,calculando){
-  const ig='<a href="https://ig.me/m/'+IG+'" target="_blank" rel="noopener">Escríbenos por Instagram</a>';
+  const ig='<a href="https://ig.me/m/'+IG+'" target="_blank" rel="noopener">Escríbenos por Instagram</a>'+(wsp?` o <a href="${wspLink("Hola, quiero saber si llegan a mi dirección.")}" target="_blank" rel="noopener">por WhatsApp</a>`:"");
   if(!tramos){e.hidden=true;return}
   if(e.id==="envioNota")e.hidden=false;
   e.innerHTML=calculando?"Calculando tu envío…":!cot?"Escribe tu dirección y te mostramos el valor del envío.":{
@@ -1080,7 +1095,7 @@ async function cargarDias(){
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     stock=d.stock;
-    ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();
+    ponerWsp(d.whatsapp);ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();
     const menos=[];
     PRODUCTS.forEach(p=>{
       const q=tope(p.id),c=$("c-"+p.id);
@@ -1203,6 +1218,7 @@ function ponerTitulo(){$("pedirTitulo").hidden=!($("listo").hidden&&$("pagando")
 function mostrarListo(d,enfocar){
   const conTarjeta=d.pago==="Tarjeta",transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";
   $("listoCodigo").textContent=d.codigo;
+  $("listoWsp").dataset.texto=`Hola, tengo una consulta por mi pedido ${d.codigo}.`;if(wsp)$("listoWsp").href=wspLink($("listoWsp").dataset.texto);
   $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, desde\u00a0las\u00a0${hh(d.salida)}`],...(d.lugar?[["Dirección",d.lugar]]:[]),["Pedido",sabores(d)],...(d.envio==null?[]:[["Envío",clp(d.envio)]]),["Total",clp(d.total)+(d.envio==null?" + envío":"")]]
     .flatMap(([a,b])=>[["dt",a],["dd",b]].map(([t,x])=>{const e=document.createElement(t);e.textContent=x;return e})));
   $("listoPago").textContent=conTarjeta?"Pagado con tarjeta":transfiere?"Paga por transferencia":"Pagas en efectivo al recibir";

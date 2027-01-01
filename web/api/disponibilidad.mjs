@@ -18,6 +18,8 @@ export const GET = ruta(async (request, contexto) => {
     tarjeta: hayPago(),
     /* Horas para transferir */
     plazo: ajustes.transferencia ? ajustes.plazo : null,
+    /* Público, si lo escribiste en el panel: es para consultas */
+    whatsapp: ajustes.whatsapp && { numero: ajustes.whatsapp, horario: ajustes.whatsapp_horario },
     /* Público: sale en los términos y condiciones */
     vendedor: ajustes.vendedor,
     dias: dias.filter(d => d.abierto).map(({ fecha, libre, cupo }) => ({ fecha, libre, cerrado: !cupo })),

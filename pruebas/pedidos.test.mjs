@@ -498,6 +498,18 @@ test("las novedades llegan solo a quien aceptó, y se puede dar de baja", async 
   assert.equal((await accion({ ...nov, clave: "m".repeat(20) }, c)).s, 400);
 });
 
+test("el WhatsApp para consultas aparece solo si está en el panel", async () => {
+  const c = await sesion(), poner = (whatsapp, whatsapp_horario = "") => accion({ accion: "ajustes", cambios: { whatsapp, whatsapp_horario, avisar: false } }, c);
+  const publico = async () => (await (await disponibilidad(new Request("http://x"))).json()).whatsapp;
+  assert.equal(await publico(), "");
+  correos.length = 0; await enviar(); assert.doesNotMatch((await buzon())[0].text, /WhatsApp: /);
+  for (const malo of ["@mr_browkies", "51 234 567", "hola"]) assert.equal((await poner(malo)).s, 400, malo);
+  assert.equal((await poner("9 1234 5678", " De 10 a 19 ")).ajustes.whatsapp, "+56912345678");
+  assert.deepEqual(await publico(), { numero: "+56912345678", horario: "De 10 a 19" });
+  correos.length = 0; await enviar(); assert.match((await buzon())[0].text, /WhatsApp: https:\/\/wa\.me\/56912345678/);
+  await poner(""); assert.equal(await publico(), "");
+});
+
 test("las respuestas de los clientes llegan al correo elegido en el panel", async () => {
   const c = await sesion(), poner = v => accion({ accion: "ajustes", cambios: { respuestas: v, avisar: false } }, c);
   correos.length = 0; await enviar({ promos: true }); await confirmar();

@@ -331,10 +331,14 @@ p a{position:relative}p a::after{content:"";position:absolute;inset:-10px -4px}
 /* celulares angostos */
 @media (max-width:360px){:root{--pad:16px}.lines li{gap:8px!important;font-size:.88rem}.lines .qty{gap:0}.lines .qty button{width:34px;height:34px}.box .opcion label{padding-inline:10px}.opcion b{font-size:1rem}}
 .nudge[hidden],.sub[hidden]{display:none}
+.nudge p:empty{display:none}
 .nudge p{font-weight:600;font-size:.95rem;line-height:1.4}
 .nudge.ok p{color:var(--brown)}
 .sub{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .sub+.sub{margin-top:4px}
+.codigo{margin-top:8px}.codigo .enlace{padding:12px 0;line-height:1.3;text-align:left}
+.codigo-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:6px}.box .codigo-fila input{margin:0;text-transform:uppercase}.codigo-fila input::placeholder{text-transform:none}
+.codigo p{font-size:.92rem;line-height:1.45}.codigo p.mal{color:#A3211B;font-weight:600;margin-top:8px}.codigo p.bien{padding:10px 14px;border-radius:14px;background:var(--beige)}
 .sub.disc{color:var(--brown);font-weight:600}
 .btn[aria-disabled="true"],.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
@@ -482,8 +486,14 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           </div>
           <p class="falta" id="ajuste" role="status" hidden></p>
           <ul class="lines" id="lines"></ul>
+          <div class="codigo" id="codigoCaja" hidden>
+            <button type="button" class="enlace" id="codigoAbrir" aria-expanded="false" aria-controls="codigoForm">¿Tienes un código de descuento?</button>
+            <form id="codigoForm" novalidate hidden><label for="codigo">Código de descuento</label>
+              <div class="codigo-fila"><input id="codigo" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MRB-ABC123" aria-describedby="codigoNota"><button class="btn ghost">Usar</button></div></form>
+            <p id="codigoNota" role="status"></p><button type="button" class="enlace" id="codigoQuitar" hidden>Quitar código</button>
+          </div>
           <div class="sub" id="subRow" hidden><span>Subtotal</span><span id="subtotal">$0</span></div>
-          <div class="sub disc" id="discRow" hidden><span>Descuento 10%</span><span id="discount">−$0</span></div>
+          <div class="sub disc" id="discRow" hidden><span id="discTexto">Descuento 10%</span><span id="discount">−$0</span></div>
           <div class="sub" id="envRow" hidden><span>Envío</span><span id="envio">$0</span></div>
           <div class="total" id="totalRow" hidden><span>Total<small id="totalNota">Envío por pagar</small></span><span><span class="sr" id="total">$0</span><span id="totalVe" aria-hidden="true">$0</span></span></div>
         </div>
@@ -772,11 +782,45 @@ const datosCliente=["nombre","direccion","cuando","referencia"].map(id=>document
 datosCliente.forEach(el=>el.addEventListener("input",render));
 const [nombre,direccion,cuando,referencia]=datosCliente;
 
-const calc=()=>TIENDA.calcular(cart,cot?.precio);
+const $=id=>document.getElementById(id);
+const calc=()=>TIENDA.calcular(cart,cot?.precio,cupon?.pct);
+/* Código personal: `cupon` es el que ya revisó el servidor; `porRevisar`, el que llegó en el enlace o quedó escrito antes */
+let cupon=null,porRevisar="",hayCodigos=false;
+const suCodigo={get value(){return cupon?.codigo||porRevisar},set value(v){porRevisar=v}};
+const fechaCorta=f=>new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
+/* Con un código del 10%, llegar a 6 no le descuenta más: no se lo ofrecemos */
+const yaTiene=()=>cupon&&cupon.pct/100>=TIENDA.DESC;
+function pintarCodigo(error){
+  const nota=$("codigoNota"),{n,conCodigo}=calc();
+  if(error!==undefined||cupon){nota.className=cupon?"bien":"mal";
+    nota.textContent=!cupon?error:!n||conCodigo?`Código ${cupon.codigo}: ${cupon.pct}% de descuento en las galletas de tu primer pedido, hasta el ${fechaCorta(cupon.vence)}.`
+      :`Con ${DESC_DESDE} o más galletas ya tienes un 10% de descuento. No se suma con el de tu código.`}
+  $("codigoCaja").hidden=!cupon&&!nota.textContent&&!(hayCodigos&&n);
+  $("codigoQuitar").hidden=!cupon;$("codigoAbrir").hidden=!!cupon;if(cupon)$("codigoForm").hidden=true;
+  $("codigoAbrir").setAttribute("aria-expanded",String(!$("codigoForm").hidden));
+}
+async function usarCodigo(codigo){
+  let error="";
+  try{const r=await fetch("api/codigo",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({codigo})}),d=await r.json();
+    if(r.ok)cupon=d;else error=d.error}catch(e){error="No pudimos revisar tu código. Inténtalo de nuevo."}
+  porRevisar="";$("codigo").value=cupon?"":codigo;pintarCodigo(error);guardarDatos();render();return Boolean(cupon);
+}
+function quitarCodigo(error=""){cupon=null;porRevisar="";pintarCodigo(error);guardarDatos();render()}
+$("codigoAbrir").addEventListener("click",()=>{$("codigoForm").hidden=!$("codigoForm").hidden;pintarCodigo();if(!$("codigoForm").hidden)$("codigo").focus()});
+$("codigo").addEventListener("input",()=>{$("codigoNota").textContent=""});
+$("codigoQuitar").addEventListener("click",()=>{quitarCodigo();($("codigoCaja").hidden?$("tuPedido"):$("codigoAbrir")).focus({preventScroll:true})});
+$("codigoForm").addEventListener("submit",async e=>{
+  e.preventDefault();const b=e.target.querySelector("button"),v=$("codigo").value.trim();
+  if(!v){pintarCodigo("Escribe tu código.");$("codigo").focus();return}
+  if(b.disabled)return;
+  b.disabled=true;const ok=await usarCodigo(v);b.disabled=false;
+  (ok?$("codigoQuitar"):$("codigo")).focus({preventScroll:true});
+});
 const gal=k=>k+(k===1?" galleta":" galletas");
 function nudgeText(n){
   if(!n) return "";
   if(n<MINIMO) return `El pedido mínimo es de ${MINIMO} galletas. Agrega ${gal(MINIMO-n)} más.`;
+  if(yaTiene()&&n<DESC_DESDE) return "";
   if(n<DESC_DESDE) return `Agrega ${gal(DESC_DESDE-n)} más y obtienes un 10% de descuento.`;
   if(modo==="web"&&n>=TIENDA.MAXIMO) return `Llegaste al máximo de ${TIENDA.MAXIMO} por pedido. Si quieres más, escríbenos por Instagram.`;
   return "¡Listo! Tienes un 10% de descuento en tus galletas.";
@@ -793,7 +837,7 @@ function pintarCaja(n){
   for(let k=0;k<total;k++){
     if(n>TOPE&&k===TOPE-1)h.push(`<div class="hueco lleno">+${n-TOPE+1}</div>`);
     else if(ids[k])h.push(`<div class="hueco lleno${nuevas[k]?" nueva":""}"><img src="${ids[k].img}" alt=""${nuevas[k]?` style="animation-delay:${orden++*90}ms"`:""}></div>`);
-    else h.push(`<div class="hueco">${k===MINIMO-1?"Mínimo":k===DESC_DESDE-1?"10% dcto.":""}</div>`);
+    else h.push(`<div class="hueco">${k===MINIMO-1?"Mínimo":k===DESC_DESDE-1&&!yaTiene()?"10% dcto.":""}</div>`);
   }
   /* Solo se cambian los espacios distintos: así una galleta que viene cayendo no se corta */
   h.forEach((x,k)=>{
@@ -837,7 +881,7 @@ function mover(li,entra){
 }
 function render(){
   try{localStorage.setItem("mrb-cart",JSON.stringify(cart))}catch(e){}
-  const {lines,n,sub,desc,total}=calc();
+  const {lines,n,sub,desc,total,conCodigo}=calc();
   PRODUCTS.forEach(p=>{ponerCantidad(document.getElementById("q-"+p.id),cart[p.id]||0);document.getElementById("plus-"+p.id).disabled=(cart[p.id]||0)>=tope(p.id)||lleno()});
   document.getElementById("empty").hidden=n>0;
   document.getElementById("datos").hidden=!n;
@@ -850,6 +894,7 @@ function render(){
   const envio=n&&cot?.estado==="ok"?cot.precio:null;
   document.getElementById("subRow").hidden=!desc&&envio===null;
   document.getElementById("discRow").hidden=!desc;
+  const discTexto=conCodigo?`Descuento ${cupon.pct}% con tu código`:"Descuento 10%";$("discTexto").textContent=discTexto;pintarCodigo();
   document.getElementById("subtotal").textContent=clp(sub);
   document.getElementById("discount").textContent="−"+clp(desc);
   document.getElementById("envRow").hidden=envio===null;
@@ -870,7 +915,7 @@ function render(){
   ["copy","openIg"].forEach(id=>{const el=document.getElementById(id);if(el)el.setAttribute("aria-disabled",String(!okMin))});
   document.getElementById("msg").value = okMin
     ? `¡Hola Mr Browkies! Quiero hacer este pedido:\n${lines.map(({p,q})=>`• ${q} × ${p.name} (${clp(q*p.price)})`).join("\n")}\n`+
-      (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
+      (desc?`Subtotal: ${clp(sub)}\n${conCodigo?`Descuento ${cupon.pct}% con mi código ${cupon.codigo}`:"Descuento 10%"}: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
       `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: Envío${comuna()?" a "+comuna():""}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${[direccion,referencia].map(e=>e.value.trim()).filter(Boolean).join(", ")}\nDía: ${cuando.value.trim()}`
     : "";
   decir(pintarCopia());pintarMix();
@@ -889,13 +934,12 @@ try{new IntersectionObserver(es=>{pedirVisible=es[0].isIntersecting;updateBar()}
 function updateBar(){
   const {n,total}=calc();
   contar(document.getElementById("cbCount"),total,v=>gal(n)+" · "+clp(v));
-  document.getElementById("cbTotal").textContent=n<MINIMO?MINIMO-n===1?"Te falta 1":`Te faltan ${MINIMO-n}`:n<DESC_DESDE?`${DESC_DESDE-n} más: 10% dcto.`:"Con 10% dcto.";
+  document.getElementById("cbTotal").textContent=n<MINIMO?MINIMO-n===1?"Te falta 1":`Te faltan ${MINIMO-n}`:yaTiene()?`Con ${cupon.pct}% dcto.`:n<DESC_DESDE?`${DESC_DESDE-n} más: 10% dcto.`:"Con 10% dcto.";
   document.getElementById("cartbar").classList.toggle("fuera",!n||pedirVisible);
 }
 
 /* ====== Pedido en la página ======
    Si el servidor responde, se elige el día y se confirma aquí. Si no, queda el pedido por Instagram. */
-const $=id=>document.getElementById(id);
 const contacto=$("contacto"),correo=$("correo"),promos=$("promos"),toast=$("toast"),confirmar=$("confirmar");
 /* `mal`: es un error, y va en rojo como los avisos junto a los campos */
 function decir(t,mal=false){const e=$("toast");if(e.textContent!==t)e.textContent=t;e.classList.toggle("mal",mal);if(mal&&t)e.scrollIntoView({block:"nearest"})}
@@ -1095,12 +1139,14 @@ function activarCuentas(si){
 
 $("dias").addEventListener("change",e=>{fecha=e.target.value;ponerPlazo();render()});
 /* ---- lo escrito no se pierde si la página se recarga: queda en la pestaña, hasta cerrarla o confirmar ---- */
-const ESCRITOS=[nombre,direccion,referencia,cuando,correo,contacto,entrega];
+const ESCRITOS=[nombre,direccion,referencia,cuando,correo,contacto,entrega,suCodigo];
 function guardarDatos(){try{sessionStorage.setItem("mrb-datos",JSON.stringify({campos:ESCRITOS.map(e=>e.value),fecha,pago:pago.value,promos:promos.checked}))}catch(e){}}
 function olvidarDatos(){try{sessionStorage.removeItem("mrb-datos")}catch(e){}}
 ["input","change"].forEach(t=>$("armar").addEventListener(t,guardarDatos));
 try{const g=JSON.parse(sessionStorage.getItem("mrb-datos"));
   if(g){ESCRITOS.forEach((e,i)=>{if(g.campos[i])e.value=g.campos[i]});fecha=g.fecha;promos.checked=g.promos;pagoGuardado=g.pago}}catch(e){}
+/* El enlace que se manda con cada código lo deja puesto */
+{const u=new URL(location),c=u.searchParams.get("codigo");if(c){porRevisar=c.slice(0,20);u.searchParams.delete("codigo");history.replaceState(null,"",u);guardarDatos()}}
 async function cargarDias(){
   try{
     const r=await fetch("api/disponibilidad",{cache:"no-store"});
@@ -1110,7 +1156,7 @@ async function cargarDias(){
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     stock=d.stock;
-    ponerWsp(d.whatsapp);ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();cargado=true;if(!tramos)pintarEnvio();
+    ponerWsp(d.whatsapp);ponerTramos(d.tramos);activarCuentas(d.cuentas);hayCodigos=d.codigos===true;if(porRevisar&&!cupon&&!porPagar)usarCodigo(porRevisar);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();cargado=true;if(!tramos)pintarEnvio();
     const menos=[];
     PRODUCTS.forEach(p=>{
       const q=tope(p.id),c=$("c-"+p.id);
@@ -1204,8 +1250,8 @@ confirmar.addEventListener("click",async()=>{
     if(cot?.estado!=="fuera"){decir("No pudimos calcular tu envío. Revisa la dirección, o confirma igual y te escribiremos con el valor.",true);return}
   }
   if(cot?.estado==="fuera"){avisarEn(["direccion","Queda fuera de nuestro reparto. Escríbenos para coordinarlo."]);return}
-  const {total}=calc();
-  const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),comuna:comuna(),referencia:referencia.value.trim(),cotizacion:cot?.cotizacion,pago:pago.value};
+  const {total,conCodigo}=calc();
+  const datos={items:{...cart},total,codigo:conCodigo?cupon.codigo:undefined,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),comuna:comuna(),referencia:referencia.value.trim(),cotizacion:cot?.cotizacion,pago:pago.value};
   /* misma clave al reintentar el mismo pedido: así no se duplica */
   const firma=JSON.stringify(datos);
   if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
@@ -1218,7 +1264,7 @@ confirmar.addEventListener("click",async()=>{
       try{localStorage.setItem("mrb-pago",JSON.stringify({...datos,clave:intento.clave}))}catch(e){}
       location.href=d.pagar;return;
     }
-    if(r.ok){error="";intento={};olvidarDatos();Object.assign(d,queYDonde(datos));try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
+    if(r.ok){error="";intento={};cupon=null;olvidarDatos();Object.assign(d,queYDonde(datos));try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
       for(const k in cart)delete cart[k];mostrarListo(d,true)}
     else{error=d.error||error;campo=d.campo;
       /* el servidor soltó ese pedido: el próximo intento es uno nuevo */
@@ -1226,7 +1272,10 @@ confirmar.addEventListener("click",async()=>{
       if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
   }catch(e){}
   enviando=false;render();
-  if(CAMPOS[campo])avisarEn([campo,error]);else decir(error,Boolean(error));
+  if(campo==="codigo"){
+    /* Ya no sirve: se quita, y se confirma de nuevo viendo el total sin él */
+    quitarCodigo(error);$("codigoCaja").scrollIntoView({block:"center"});decir(`Quitamos tu código y tu total ahora es ${clp(calc().total)}. Confirma de nuevo si estás de acuerdo.`,true);
+  }else if(CAMPOS[campo])avisarEn([campo,error]);else decir(error,Boolean(error));
 });
 /* Lo que se pidió y adónde va, para que se pueda revisar en la confirmación */
 const queYDonde=g=>({items:g.items,lugar:g.direccion?[g.direccion,g.referencia,g.comuna].filter(Boolean).join(", "):""});
@@ -1269,7 +1318,7 @@ async function deAUna(fn){
 }
 function verPagando(si){$("pagando").hidden=!si;$("armar").hidden=si;if(si)$("listo").hidden=true;ponerTitulo()}
 function terminarPago(d){
-  Object.assign(d,queYDonde(porPagar));porPagar=null;intento={};olvidarDatos();
+  Object.assign(d,queYDonde(porPagar));porPagar=null;intento={};cupon=null;porRevisar="";olvidarDatos();
   try{localStorage.removeItem("mrb-pago");localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
   for(const k in cart)delete cart[k];
   verPagando(false);render();mostrarListo(d,true);
@@ -1283,7 +1332,8 @@ async function volverAlPedido(aviso){
   verPagando(false);
   /* El navegador puede haber borrado lo que estaba escrito */
   if(g.fecha){nombre.value=g.nombre;correo.value=g.correo;contacto.value=g.contacto;direccion.value=g.direccion;referencia.value=g.referencia||"";entrega.value=g.comuna;promos.checked=g.promos;fecha=g.fecha}
-  await cargarDias();
+  /* Recién ahora su código vuelve a estar libre */
+  porRevisar="";await cargarDias();if(g.codigo&&!cupon)await usarCodigo(g.codigo);
   if(!$("pagoTarjeta").hidden){pago.value="Tarjeta";ponerPlazo()}
   await cotizar();render();decir(aviso,Boolean(aviso));
   $("tuPedido").focus({preventScroll:true});$("pedir").scrollIntoView();

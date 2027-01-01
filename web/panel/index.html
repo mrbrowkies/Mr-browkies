@@ -58,7 +58,7 @@ header img{height:33px;width:auto;display:block}
 .comuna .suave{font-family:var(--body);font-weight:400;margin-left:4px}
 .ped .datos a{position:relative;color:var(--brown);font-weight:600;white-space:nowrap}
 .ped .datos a::after{content:"";position:absolute;inset:-11px -8px}
-.ped .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ped .cab,.cup .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .ped h3{font-size:1.25rem;min-width:0;overflow-wrap:anywhere}
 .ped .cab>:first-child{min-width:0}
 .ped .lado{text-align:right;flex:none}
@@ -211,7 +211,7 @@ summary+form{margin-top:26px}
 .con{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .con>b{white-space:nowrap}
 .con:first-of-type{border-top:0}
-.cli h3{font-size:1.2rem}
+.cli h3{font-size:1.2rem;overflow-wrap:anywhere}.cup .puntos{flex:none;margin:-8px -10px 0 0}
 .cli .datos{margin-top:6px;color:var(--muted);font-size:.94rem;overflow-wrap:anywhere}
 .sec{margin-top:28px;font-size:1.35rem}
 .sec+.suave{margin-top:4px}
@@ -298,6 +298,17 @@ dialog h2{font-size:1.5rem}
       </form>
       <div class="tarjeta" id="novFaltan" hidden><p></p><div class="acc"><button type="button" class="btn claro"></button></div></div>
     </section>
+    <section data-v="codigos" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button>
+      <h2 class="sec">Códigos de descuento</h2><p class="suave">Personales: cada uno sirve una vez, en el primer pedido. No se suman al 10% por llevar 6 o más.</p>
+      <form class="tarjeta" id="cupForm" novalidate><h3>Crear códigos</h3>
+        <label for="cupNombres">¿Para quiénes? Un Instagram por línea</label><textarea id="cupNombres" maxlength="8000" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@ana&#10;@pedro"></textarea>
+        <div class="dos"><div><label for="cupPct">Descuento (%)</label><input id="cupPct" type="number" inputmode="numeric" min="1" max="10" value="10"></div>
+        <div><label for="cupVence">Sirven hasta el</label><input id="cupVence" type="date"></div></div>
+        <p class="error" id="cupError" role="alert"></p>
+        <div class="acc"><button class="btn">Crear códigos</button></div></form>
+      <p class="suave" id="cupResumen" style="margin-top:18px"></p>
+      <div class="elige tres" id="cupFiltro" role="group" aria-label="Ver códigos"></div><div id="cupLista"></div>
+    </section>
     <section id="clientes" data-v="clientes" hidden><button type="button" class="liga volver" data-ir="mas">‹ Más</button>
       <h2 class="sec">Tus clientes</h2>
       <label for="cliBuscar" style="margin-top:8px">Buscar por nombre, correo o dirección</label><input id="cliBuscar" type="search" autocomplete="off">
@@ -333,6 +344,7 @@ dialog h2{font-size:1.5rem}
         <p class="suave" id="nEnvioNota" role="status"></p></div>
       <div><label for="nFecha">Día</label><input id="nFecha" type="date"></div>
       <div id="nPagoCaja"><label for="nPago">Pago</label><select id="nPago"><option>Transferencia</option><option>Efectivo</option></select></div>
+      <div class="ancho" id="nCodigoCaja"><label for="nCodigo">Código de descuento (opcional)</label><input id="nCodigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MRB-ABC123"></div>
     </div>
     <p class="linea total"><span>Total</span><b id="nuevoTotal"></b></p>
     <p class="error" id="nuevoOjo" role="status"></p>
@@ -438,7 +450,7 @@ $("entrar").addEventListener("submit",async e=>{
 
 /* ---- secciones ---- */
 /* Las que no están en el menú cuelgan de una que sí */
-const DE={apartar:"stock",cupos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",legal:"mas",respaldo:"mas",conexiones:"mas"};
+const DE={apartar:"stock",cupos:"mas",codigos:"mas",clientes:"mas",novedades:"mas",envio:"mas",pagos:"mas",legal:"mas",respaldo:"mas",conexiones:"mas"};
 const sucios=new Set();
 const ensuciar=(id,si=true)=>{sucios[si?"add":"delete"](id);$(id).classList.toggle("sucio",si)};
 addEventListener("beforeunload",e=>{if(D&&(sucios.size||Object.keys(MEDIAS).some(aMedias)))e.preventDefault()});
@@ -449,12 +461,12 @@ marcarMenu();
 /* Los formularios que se guardan con su botón, y en qué sección está cada uno */
 const FORMS={ajDias:"cupos",ajEnvio:"envio",ajPagos:"pagos",ajLegal:"legal"},NOMBRES={cupos:"Días de reparto",envio:"Envío y ruta",pagos:"Pagos y correo",legal:"Datos legales"};
 /* Estos no cambian nada hasta enviarlos: basta con que tengan algo escrito */
-const MEDIAS={stock:[["stSumar","stContar"],"Lo que escribiste en Mi stock"],apartar:[["apForm"],"Lo que ibas a apartar"],novedades:[["novForm"],"Tu novedad"]};
-const aMedias=v=>Boolean(MEDIAS[v]?.[0].some(f=>[...$(f).querySelectorAll("input,textarea")].some(i=>i.value.trim())));
+const MEDIAS={stock:[["stSumar","stContar"],"Lo que escribiste en Mi stock"],apartar:[["apForm"],"Lo que ibas a apartar"],novedades:[["novForm"],"Tu novedad"],codigos:[["cupForm"],"Tu lista de códigos"]};
+const aMedias=v=>Boolean(MEDIAS[v]?.[0].some(f=>[...$(f).querySelectorAll("input,textarea")].some(i=>i.value.trim()&&i.value!==i.defaultValue)));
 const guardarPaso=()=>history.pushState({vista,hoja},"");
 function mostrar(v){
   const deja=Object.keys(FORMS).find(id=>FORMS[id]===vista);
-  if(v!==vista&&(deja&&sucios.has(deja)||aMedias(vista))){const a=vista;avisar(`${NOMBRES[a]||MEDIAS[a][1]} quedó sin ${a==="novedades"?"enviar":"guardar"}.`,{boton:["Volver",()=>abrir(a)]});pendiente=a}
+  if(v!==vista&&(deja&&sucios.has(deja)||aMedias(vista))){const a=vista;avisar(`${NOMBRES[a]||MEDIAS[a][1]} quedó sin ${a==="novedades"?"enviar":a==="codigos"?"crear":"guardar"}.`,{boton:["Volver",()=>abrir(a)]});pendiente=a}
   else if(v===pendiente){pendiente="";$("aviso").hidden=true}
   vista=v;
   document.querySelectorAll("main>[data-v]").forEach(s=>s.hidden=s.dataset.v!==v);
@@ -485,16 +497,18 @@ addEventListener("popstate",e=>{
 });
 function pintarMas(){
   const faltan=paraAbrir().filter(x=>!x[1]).length,n=D.clientes.length,acepta=D.clientes.filter(x=>x.promos).length;
+  const cup=D.cupones;
   const foco=$("menuMas").contains(document.activeElement)?document.activeElement.dataset.ir:"";
   $("menuMas").innerHTML=[["cupos","Días de reparto",TIENDA.nombrarDias(D.ajustes.dias_reparto)+`, desde las ${hh(D.ajustes.salida)}`],
     ["clientes","Clientes",n?n===1?"1 cliente":n+" clientes":"Todavía no hay"],
     ["novedades","Enviar novedades",D.novedad?.faltan?"La última quedó a medias":acepta===1?"1 persona acepta recibirlas":acepta?acepta+" personas aceptan recibirlas":"Todavía nadie acepta recibirlas"],
+    ["codigos","Códigos de descuento",cup.length?`${cup.filter(x=>x.id).length} de ${cup.length} usados`:"Para sorteos y regalos"],
     ["envio","Envío y ruta",D.ajustes.partida?"Precios por distancia y punto de partida":"Falta tu punto de partida"],
     ["pagos","Pagos y correo","Datos para transferir, avisos y WhatsApp"],
     ["legal","Datos legales",D.ajustes.vendedor.razon&&D.ajustes.vendedor.rut&&D.ajustes.vendedor.domicilio?"Salen en tus términos y condiciones":"Faltan tus datos en los términos"],
     ["respaldo","Respaldo",D.respaldo?`Último: ${haceDias(D.respaldo)}`:"Todavía no guardas ninguno"],
     ["conexiones","Conexiones",faltan?`${faltan===1?"Falta 1 cosa":`Faltan ${faltan} cosas`} antes de abrir`:"Todo listo para vender"]]
-    .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${Object.keys(FORMS).some(f=>FORMS[f]===v&&sucios.has(f))?'<strong class="debe">Tienes cambios sin guardar</strong>':aMedias(v)?'<strong class="debe">Tienes un mensaje sin enviar</strong>':esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
+    .map(([v,t,s])=>`<button type="button" data-ir="${v}"><b>${t}</b><small>${Object.keys(FORMS).some(f=>FORMS[f]===v&&sucios.has(f))?'<strong class="debe">Tienes cambios sin guardar</strong>':aMedias(v)?'<strong class="debe">${v==="codigos"?"Tienes una lista sin crear":"Tienes un mensaje sin enviar"}</strong>':esc(s[0].toUpperCase()+s.slice(1))}</small><i aria-hidden="true">›</i></button>`).join("");
   if(foco)$("menuMas").querySelector(`[data-ir="${foco}"]`).focus({preventScroll:true});
 }
 
@@ -553,7 +567,7 @@ function tarjeta(p){
     <div class="cab"><div><h3>${esc(p.nombre)}</h3><p class="suave">${esc(p.codigo)} · ${hace(p.creado)}</p></div>
     <div class="monto">${clp(p.total)}<br>${pago(p)}</div></div>
     <p class="items">${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`<span>${p.items[x.id]} ${esc(x.name)}</span>`).join(" · ")}</p>
-    <p class="datos">${esc(donde(p))}${mapa}<br>${[esc(p.contacto),envio,p.origen==="panel"&&"Anotado por ti"].filter(Boolean).join(" · ")}</p>
+    <p class="datos">${esc(donde(p))}${mapa}<br>${[esc(p.contacto),envio,p.cupon&&p.descuento?`Código ${esc(p.cupon)} (−${clp(p.descuento)})`:"",p.origen==="panel"&&"Anotado por ti"].filter(Boolean).join(" · ")}</p>
     ${dudosa(p)}
     ${conPlazo(p)?`<p class="${atrasado(p)?"error":"suave"}">${atrasado(p)?`Tenía hasta ${horaPlazo(p.plazo)} para transferir. Revisa tu cuenta antes de cancelar.`:`Tiene hasta ${horaPlazo(p.plazo)} para transferir.`}</p>`:""}
     ${debe&&p.estado!=="cancelado"?`<p class="error">Ya recibiste ${clp(p.recibido)}. Falta que te paguen ${clp(debe)}.</p>`:""}
@@ -683,8 +697,8 @@ $("pedidos").addEventListener("click",e=>{
   /* Reactivar sin galletas suficientes: avisa primero y pide otro toque */
   const p=D.pedidos.find(x=>x.id===Number(b.dataset.id));
   if(c.estado==="activo"&&p?.estado==="cancelado"){
-    const f=noAlcanza(p),d=infoDia(p.fecha),lleno=p.fecha>=D.hoy&&p.galletas>d.cupo-d.usadas;
-    if((f.length||lleno)&&!b.dataset.seguro){b.dataset.seguro="1";b.textContent=`${f.length?`No alcanzan: ${f.map(x=>x.name).join(", ")}`:d.cupo?`Ese día pasa el máximo de ${d.cupo}`:"Ese día está cerrado"}. Toca otra vez para reactivar igual`;setTimeout(()=>{if(b.isConnected){delete b.dataset.seguro;b.textContent="Reactivar"}},6000);return}
+    const f=noAlcanza(p),d=infoDia(p.fecha),otro=p.cupon&&D.pedidos.some(x=>x.cupon===p.cupon&&x.estado!=="cancelado"),lleno=p.fecha>=D.hoy&&p.galletas>d.cupo-d.usadas;
+    if((f.length||lleno||otro)&&!b.dataset.seguro){b.dataset.seguro="1";b.textContent=`${f.length?`No alcanzan: ${f.map(x=>x.name).join(", ")}`:!lleno?"Su código ya se usó en otro pedido":d.cupo?`Ese día pasa el máximo de ${d.cupo}`:"Ese día está cerrado"}. Toca otra vez para reactivar igual`;setTimeout(()=>{if(b.isConnected){delete b.dataset.seguro;b.textContent="Reactivar"}},6000);return}
     c.igual=Boolean(b.dataset.seguro);
   }
   /* Deshacer vuelve a como estaba. No se ofrece si se pierde cuánto habían pagado o el cobro con tarjeta */
@@ -731,9 +745,10 @@ function seguro(b,texto,volver){
   return false;
 }
 /* Texto simple con todo lo guardado, para mandárselo a quien lo pida */
-const textoDatos=({ficha:f,pedidos})=>["Datos que tiene Mr. Browkies",
+const textoDatos=({ficha:f,pedidos,cupones})=>["Datos que tiene Mr. Browkies",
   ...(f?["",`Nombre: ${f.nombre}`,`Correo: ${f.correo}`,`Contacto: ${f.contacto}`,`Dirección: ${donde(f)}`,`Recibe novedades: ${f.promos?"sí":"no"}`]:[]),
   "",pedidos.length?"Pedidos:":"Sin pedidos.",...pedidos.map(p=>`${p.codigo} · entrega ${p.fecha} · ${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`${p.items[x.id]} ${x.name}`).join(", ")} · ${clp(p.total)} · ${p.pago} · ${p.estado} · ${[p.nombre,p.contacto,donde(p)].filter(Boolean).join(", ")}`),
+  ...(cupones.length?["",`Códigos de descuento: ${cupones.map(c=>`${c.codigo}, hasta el ${c.vence}`).join("; ")}`]:[]),
   "","Los usamos para entregarte y recordarlos la próxima vez. Detalle: www.mrbrowkies.com/privacidad"].join("\n");
 /* En iPhone solo se puede copiar justo al tocar: por eso el texto se trae primero y se copia con otro toque */
 const traidos={};
@@ -751,8 +766,8 @@ $("cliMano").addEventListener("submit",async e=>{
   e.preventDefault();$("cliError").textContent="";$("cliHallado").replaceChildren();
   try{
     hallado=$("cliContacto").value.trim();
-    const n=(await api("datos?contacto="+encodeURIComponent(hallado))).pedidos.length;
-    $("cliHallado").innerHTML=n?`<p style="margin-top:14px">Hay ${n===1?"1 pedido anotado":n+" pedidos anotados"} con ese contacto.</p><div class="acc"><button type="button" class="liga" data-mano="copiar">Copiar sus datos</button><button type="button" class="liga" data-mano="borrar">Borrar sus datos</button></div>`
+    const {pedidos:{length:n},cupones:{length:m}}=await api("datos?contacto="+encodeURIComponent(hallado));
+    $("cliHallado").innerHTML=n||m?`<p style="margin-top:14px">Hay ${[n&&(n===1?"1 pedido anotado":n+" pedidos anotados"),m&&(m===1?"1 código de descuento":m+" códigos de descuento")].filter(Boolean).join(" y ")} con ese contacto.</p><div class="acc"><button type="button" class="liga" data-mano="copiar">Copiar sus datos</button><button type="button" class="liga" data-mano="borrar">Borrar sus datos</button></div>`
       :'<p class="suave" style="margin-top:14px">No hay pedidos anotados con ese contacto. Si pidió en la página, búscalo arriba.</p>';
   }catch(x){$("cliError").textContent=x.message}
 });
@@ -780,6 +795,48 @@ $("novFaltan").querySelector("button").addEventListener("click",e=>{
   if(!seguro(e.target,"¿Seguro? Toca otra vez para enviar",pintarClientes))return;
   const {clave,asunto,mensaje}=D.novedad;
   hacer("novedad",{asunto,mensaje,clave},"Listo, ya le llegó a todos.",{mientras:"Enviando…"});
+});
+
+/* ---- códigos de descuento ---- */
+let verCup="";
+const diaCorto=f=>new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
+const mensajeCup=c=>`¡Hola! Gracias por participar en nuestro sorteo 🍪\n\nTienes un código personal con ${c.pct}% de descuento en las galletas de tu primer pedido: ${c.codigo}\n\nSirve una sola vez, hasta el ${diaCorto(c.vence)}. Entra por aquí y ya queda puesto:\n${location.origin}/?codigo=${c.codigo}\n\nNo se suma al 10% que ya tienes desde ${TIENDA.DESC_DESDE} galletas.`;
+const estadoCup=c=>c.id?"usado":c.vence<D.hoy?"vencido":"libre";
+function pintarCodigos(){
+  const V=$("cupVence"),en=f=>new Date(Date.parse(D.hoy+"T12:00:00Z")+f*864e5).toISOString().slice(0,10);
+  V.min=D.hoy;if(!V.defaultValue||V.value===V.defaultValue&&V.defaultValue<D.hoy)V.value=V.defaultValue=en(30);
+  const C=D.cupones,usados=C.filter(c=>c.id),suma=k=>usados.reduce((a,c)=>a+c[k],0),F=$("cupFiltro"),foco=F.contains(document.activeElement)?document.activeElement.dataset.cup:undefined;
+  $("cupResumen").hidden=F.hidden=!C.length;
+  $("cupResumen").textContent=usados.length?`Con códigos vendiste ${clp(suma("total"))} y descontaste ${clp(suma("descuento"))}.`:"Todavía nadie usa el suyo.";
+  F.innerHTML=[["","Todos",C.length],["libre","Sin usar",C.filter(c=>estadoCup(c)==="libre").length],["usado","Usados",usados.length]].map(([k,t,n])=>`<button type="button" data-cup="${k}" aria-pressed="${verCup===k}">${t} <b>${n}</b></button>`).join("");
+  if(foco!==undefined)F.querySelector(`[data-cup="${foco}"]`).focus({preventScroll:true});
+  const ver=C.filter(c=>!verCup||estadoCup(c)===verCup);
+  $("cupLista").innerHTML=ver.map(c=>{const e=estadoCup(c),k="u"+c.codigo,quien=c.nombre||"Sin nombre";
+    return `<article class="tarjeta cli cup"><div class="cab"><h3>${esc(quien)}</h3>${e==="usado"?"":puntos(k,quien)}</div><span class="estado${e==="libre"?"":" ok"}">${{usado:"Usado",vencido:"Vencido",libre:"Sin usar"}[e]}</span>
+    <p class="datos"><b>${esc(c.codigo)}</b> · ${c.pct}% · ${e==="vencido"?"venció":"hasta"} el ${diaCorto(c.vence)}${e==="usado"?`<br>${esc(c.cliente)}, pedido ${esc(c.pedido)}: descontaste ${clp(c.descuento)}`:c.enviado?`<br>Mensaje copiado ${haceDias(c.enviado)}`:""}</p>
+    <div class="acc">${e==="usado"?D.pedidos.some(p=>p.id===c.id)?`<button type="button" class="btn claro" data-verped="${c.id}">Ver pedido</button>`:"":(e==="libre"?`<button type="button" class="btn${c.enviado?" claro":""}" data-mensaje="${esc(c.codigo)}">${c.enviado?"Copiar otra vez":"Copiar mensaje"}</button>${/^[@+]/.test(c.nombre)?escribirle(c.nombre,mensajeCup(c)):""}`:"")}</div>${e==="usado"?"":escondidas(k,`<button type="button" class="liga" data-quitacup="${esc(c.codigo)}">Borrar código</button>`)}</article>`}).join("")
+    ||(C.length?'<div class="tarjeta"><p class="suave">No hay códigos aquí.</p></div>':"");
+}
+$("cupFiltro").addEventListener("click",e=>{const b=e.target.closest("[data-cup]");if(b){verCup=b.dataset.cup;pintarCodigos()}});
+$("cupForm").addEventListener("input",()=>{$("cupError").textContent=""});
+$("cupForm").addEventListener("submit",async e=>{
+  e.preventDefault();const antes=D.cupones.length,datos={nombres:$("cupNombres").value,pct:Number($("cupPct").value),vence:$("cupVence").value};
+  const falta=!datos.nombres.trim()?["cupNombres","Escribe al menos un Instagram."]:!(Number.isInteger(datos.pct)&&datos.pct>=1&&datos.pct<=TIENDA.CODIGO_MAX)?["cupPct",`El descuento va de 1% a ${TIENDA.CODIGO_MAX}%.`]:!datos.vence||datos.vence<D.hoy?["cupVence","Elige hasta cuándo sirven."]:null;
+  if(falta){$("cupError").textContent=falta[1];$(falta[0]).focus();return}
+  if(!await hacer("cupones",datos,"",{mientras:"Creando…"}))return;
+  const n=D.cupones.length-antes,pedidos=new Set(datos.nombres.split(/[\n,;]+/).map(t=>t.trim().toLowerCase().replace(/^@/,"")).filter(Boolean)).size;
+  $("cupNombres").value="";verCup="";pintarCodigos();
+  avisar(`${n===1?"1 código creado":n+" códigos creados"}.${pedidos>n?` ${pedidos-n===1?"1 persona ya tenía":pedidos-n+" personas ya tenían"} uno sin usar.`:""}`);
+});
+$("cupLista").addEventListener("click",async e=>{
+  if(alternar(e,pintarCodigos))return;
+  const v=e.target.closest("[data-verped]");if(v)return irA(Number(v.dataset.verped));
+  const m=e.target.closest("[data-mensaje]");
+  if(m){const c=D.cupones.find(x=>x.codigo===m.dataset.mensaje);
+    try{await navigator.clipboard.writeText(mensajeCup(c))}catch(x){fallar("No se pudo copiar. Inténtalo de nuevo.");return}
+    hacer("cupon_enviado",{codigo:c.codigo},`Mensaje de ${c.nombre} copiado. Pégalo en su chat.`);return}
+  const b=e.target.closest("[data-quitacup]");
+  if(b&&seguro(b,"¿Seguro? Toca otra vez para borrar",()=>b.textContent="Borrar código"))hacer("borrar_cupon",{codigo:b.dataset.quitacup},"Código borrado. Ya no sirve.");
 });
 
 /* ---- calendario ---- */
@@ -1124,22 +1181,24 @@ $("ajPrueba").addEventListener("click",e=>{if(e.target.id==="prueba")quitarPrueb
 $("salir").addEventListener("click",async()=>{try{await api("entrar","DELETE");D=null;borrador=null;perdidos.clear();for(const id in FORMS)ensuciar(id,false);for(const f of Object.values(MEDIAS).flatMap(m=>m[0]))$(f).reset();mostrar("pedidos");mostrarEntrar()}catch(e){fallar(e.message)}});
 
 function pintar(){
-  pintarPedidos();pintarStock();pintarVentas();pintarApartados();pintarClientes();
+  pintarPedidos();pintarStock();pintarVentas();pintarApartados();pintarClientes();pintarCodigos();
   if(!$("cupos").contains(document.activeElement)||ocupado)pintarCupos();
   pintarAjustes();pintarMas();
   cargarResumen();
 }
 
 /* ---- anotar un pedido de Instagram, o corregir uno ---- */
-const CAMPOS=["nNombre","nContacto","nCorreo","nDireccion","nComuna","nReferencia","nEnvio","nFecha","nPago"];
+const CAMPOS=["nNombre","nContacto","nCorreo","nDireccion","nComuna","nReferencia","nEnvio","nFecha","nPago","nCodigo"];
+const soloLetras=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,"");
+const suPct=()=>corrige?corrige.pct:$("nCodigo").value?D.cupones.find(c=>estadoCup(c)==="libre"&&soloLetras(c.codigo)===soloLetras($("nCodigo").value))?.pct:0;
 /* `borrador`: lo que quedó escrito al cerrar sin guardar. `aMano`: escribiste tú el envío, así que no se recalcula */
 let N={},claveN="",corrige=null,borrador=null,aMano=false,pideEnvio=0;
 const textoDe=()=>Object.fromEntries(CAMPOS.map(c=>[c,$(c).value]));
 function pintarN(){
-  const suyo=corrige,mismas=suyo&&TIENDA.PRODUCTS.every(p=>(N[p.id]||0)===(suyo.items[p.id]||0)),c=TIENDA.calcular(N,Number($("nEnvio").value));
+  const suyo=corrige,mismas=suyo&&TIENDA.PRODUCTS.every(p=>(N[p.id]||0)===(suyo.items[p.id]||0)),c=TIENDA.calcular(N,Number($("nEnvio").value),suPct());
   $("nuevoItems").innerHTML=TIENDA.PRODUCTS.map(p=>`<div class="linea"><span>${esc(p.name)}</span><span class="paso"><button type="button" id="n-${p.id}-m" data-p="${p.id}" data-d="-1" aria-label="Quitar una ${esc(p.name)}">−</button><output>${N[p.id]||0}</output><button type="button" id="n-${p.id}-s" data-p="${p.id}" data-d="1" aria-label="Agregar una ${esc(p.name)}">+</button></span></div>`).join("");
   const f=$("nFecha").value,d=D.dias.find(d=>d.fecha===f),deEse=suyo?.fecha===f?suyo.galletas:0,total=mismas?suyo.total-(suyo.envio||0)+Number($("nEnvio").value):c.total;
-  $("nuevoTotal").innerHTML=clp(total)+(c.desc?"<small>con 10% dcto. en galletas</small>":"");
+  $("nuevoTotal").innerHTML=clp(total)+(c.desc?`<small>con ${c.conCodigo?suPct():Math.round(TIENDA.DESC*100)}% dcto. en galletas</small>`:"");
   const hay=p=>Math.max(0,D.stock[p.id].disponible+(suyo?.items[p.id]||0)),corta=TIENDA.PRODUCTS.find(p=>(N[p.id]||0)>hay(p)&&(N[p.id]||0)>(suyo?.items[p.id]||0));
   $("nuevoError").textContent="";
   $("nuevoOjo").textContent=corta?`Ojo: de ${corta.name} hay ${hay(corta)} a la venta. Puedes guardarlo igual y preparar las que falten.`:d&&!d.cupo?"Ojo: ese día no repartes. Puedes guardarlo igual.":d&&c.n>d.libre+deEse?`Ojo: ese día ${d.libre+deEse===1?"queda 1 galleta libre":`quedan ${gal(d.libre+deEse)} libres`}. Puedes guardarlo igual.`:"";
@@ -1161,7 +1220,7 @@ function abrirNuevo(p=null){
   $("nuevoTitulo").textContent=p?"Corregir pedido":"Anotar pedido";
   $("nuevoNota").textContent=p?`${p.codigo} · ${p.nombre}. Si cambias algo importante, avísale: no le llega un correo.`:borrador?"Aquí está lo que dejaste escrito.":"Para los que llegan por Instagram: así también descuentan stock.";
   $("nuevoForm").querySelector(".btn").textContent=p?"Guardar cambios":"Guardar pedido";
-  $("nCorreoCaja").hidden=Boolean(p);$("nContactoCaja").classList.toggle("ancho",Boolean(p));$("nPagoCaja").hidden=p?.pago==="Tarjeta";$("nuevoVaciar").hidden=Boolean(p)||!borrador;
+  $("nCorreoCaja").hidden=Boolean(p);$("nContactoCaja").classList.toggle("ancho",Boolean(p));$("nPagoCaja").hidden=p?.pago==="Tarjeta";$("nCodigoCaja").hidden=Boolean(p)||!$("nCodigo").value&&!D.cupones.some(c=>estadoCup(c)==="libre");$("nuevoVaciar").hidden=Boolean(p)||!borrador;
   pintarN();$("nuevo").showModal();$("nuevo").scrollTop=0;
 }
 $("anotar").addEventListener("click",()=>abrirNuevo());
@@ -1174,6 +1233,7 @@ $("nuevoVaciar").onclick=()=>{borrador=null;claveN="";$("nuevo").close();abrirNu
 $("nuevoItems").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.p;N[id]=Math.max(0,(N[id]||0)+Number(b.dataset.d));if(!N[id])delete N[id];sinMarca("nuevoItems");pintarN();$(b.id).focus()});
 $("nuevoForm").addEventListener("input",e=>{if(e.target.id)sinMarca(e.target.id)});
 $("nFecha").addEventListener("change",pintarN);
+$("nCodigo").addEventListener("input",pintarN);
 $("nEnvio").addEventListener("input",()=>{aMano=$("nEnvio").value!=="";$("nEnvioNota").textContent="";pintarN()});
 let dudoso=false;
 /* Con Google Maps conectado, el envío se calcula solo al escribir la dirección. El que escribes tú manda */
@@ -1201,11 +1261,11 @@ $("nuevoForm").addEventListener("submit",async e=>{
   const listo=esperando($("nuevoForm").querySelector(".btn"),"Guardando…"),clave=claveN,antes=new Set(D.pedidos.map(p=>p.id));
   if(enFila.has("nuevo"))return;enFila.add("nuevo");
   try{
-    await encolar(async()=>{D=await api("datos","POST",suyo?{accion:"corregir",id:suyo.id,pedido}:{accion:"crear",pedido:{...pedido,clave,correo:v.nCorreo}})});
+    await encolar(async()=>{D=await api("datos","POST",suyo?{accion:"corregir",id:suyo.id,pedido}:{accion:"crear",pedido:{...pedido,clave,correo:v.nCorreo,codigo:v.nCodigo.trim()||undefined}})});
     if(!suyo)borrador=null;claveN="";abiertas.delete("p"+suyo?.id);$("nuevo").close();pintar();
     const id=suyo?.id??D.pedidos.find(p=>!antes.has(p.id))?.id;
     avisar(suyo?"Pedido corregido.":`Pedido anotado para el ${larga(v.nFecha)}.`,{boton:id?["Ver",()=>irA(id)]:undefined});
-  }catch(x){const en={nombre:"nNombre",contacto:"nContacto",correo:"nCorreo",dia:"nFecha"}[x.campo];en?marcarN([[en,x.campo==="contacto"?"Escribe su Instagram (@usuario) o su celular (9 1234 5678).":esc(x.message)]]):$("nuevoError").textContent=x.message}
+  }catch(x){const en={nombre:"nNombre",contacto:"nContacto",correo:"nCorreo",dia:"nFecha",codigo:"nCodigo"}[x.campo];en?marcarN([[en,x.campo==="contacto"?"Escribe su Instagram (@usuario) o su celular (9 1234 5678).":esc(x.message)]]):$("nuevoError").textContent=x.message}
   finally{enFila.delete("nuevo");listo()}
 });
 

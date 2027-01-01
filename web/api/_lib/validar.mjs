@@ -43,8 +43,8 @@ export function validarEnvio(v) {
 }
 
 /* `manual`: pedido que anotas tú en el panel; no exige mínimo ni todos los datos.
-   `envio`: valor ya calculado, o null si queda por confirmar */
-export function validarPedido(b, { manual = false, envio = null } = {}) {
+   `envio`: valor ya calculado, o null si queda por confirmar. `cupon`: su código de descuento, ya revisado */
+export function validarPedido(b, { manual = false, envio = null, cupon = null } = {}) {
   if (!b || typeof b !== "object") throw new Aviso("No recibimos el pedido.");
   const items = {};
   for (const p of TIENDA.PRODUCTS) {
@@ -52,7 +52,7 @@ export function validarPedido(b, { manual = false, envio = null } = {}) {
     if (!Number.isInteger(q) || q < 0 || q > 500) throw new Aviso("Revisa las cantidades del pedido.");
     if (q) items[p.id] = q;
   }
-  const c = TIENDA.calcular(items, envio);
+  const c = TIENDA.calcular(items, envio, cupon?.pct);
   if (!c.n) throw new Aviso("Elige al menos una galleta.");
   if (!manual && c.n < TIENDA.MINIMO) throw new Aviso(`El pedido mínimo es de ${TIENDA.MINIMO} galletas.`);
   if (!manual && c.n > TIENDA.MAXIMO) throw new Aviso(`En la página se piden hasta ${TIENDA.MAXIMO} galletas. Para más, escríbenos por Instagram.`);
@@ -70,6 +70,8 @@ export function validarPedido(b, { manual = false, envio = null } = {}) {
   if (typeof b.clave !== "string" || !/^[\w-]{16,64}$/.test(b.clave)) throw new Aviso("Recarga la página e inténtalo de nuevo.");
 
   return {
+    /* Si no descuenta nada más que lo que ya tiene por cantidad, el código no se gasta */
+    cupon: c.conCodigo ? cupon.codigo : null,
     clave: b.clave, items, galletas: c.n, subtotal: c.sub, descuento: c.desc, envio, total: c.total,
     correo: correo ?? "", promos: !manual && b.promos === true,
     nombre, contacto: contacto ?? "", direccion, referencia: texto(b.referencia, 80), comuna: b.comuna, pago: b.pago, fecha: b.fecha,
@@ -115,6 +117,18 @@ export function validarApartado(b) {
   if (!Object.keys(items).length) throw new Aviso("Escribe al menos una cantidad.");
   if (typeof b.clave !== "string" || !/^[\w-]{16,64}$/.test(b.clave)) throw new Aviso("Recarga la página e inténtalo de nuevo.");
   return { clave: b.clave, lugar, items };
+}
+
+/* "mrb abc123" → "MRB-ABC123"; "" si no parece un código */
+export const codigoLimpio = v => /^(MRB)([A-Z0-9]{6})$/.exec(texto(v, 40).toUpperCase().replace(/[^A-Z0-9]/g, ""))?.slice(1).join("-") ?? "";
+
+export function validarCupones(b, hoy) {
+  const nombres = [...new Set((typeof b?.nombres === "string" ? b.nombres : "").split(/[\n,;]+/).map(t => contactoLimpio(t) ?? texto(t, 60)).filter(Boolean))];
+  if (!nombres.length) throw new Aviso("Escribe al menos un Instagram.");
+  if (nombres.length > 200) throw new Aviso("Crea hasta 200 códigos por vez.");
+  if (!Number.isInteger(b.pct) || b.pct < 1 || b.pct > TIENDA.CODIGO_MAX) throw new Aviso(`El descuento va de 1% a ${TIENDA.CODIGO_MAX}%.`);
+  if (!esFecha(b.vence) || b.vence < hoy) throw new Aviso("Elige hasta cuándo sirven.");
+  return { nombres, pct: b.pct, vence: b.vence };
 }
 
 export function validarNovedad(b) {

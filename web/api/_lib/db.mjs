@@ -4,7 +4,7 @@ import { attachDatabasePool } from "@vercel/functions";
 import TIENDA from "../../datos.js";
 import { calendario, cupoDe, local, sumarDias } from "./fechas.mjs";
 import { aLaVenta, resumirStock } from "./stock.mjs";
-import { Aviso, revisarCupo } from "./validar.mjs";
+import { Aviso, codigoLimpio, revisarCupo } from "./validar.mjs";
 
 const url = () => process.env.DATABASE_URL || process.env.POSTGRES_URL;
 export const hayBase = () => Boolean(url());
@@ -112,6 +112,10 @@ const TABLAS = `
   alter table pedidos add column if not exists sin_numero boolean not null default false;
   /* Marcó que quiere novedades y falta que lo confirme desde su correo */
   alter table pedidos add column if not exists promos boolean not null default false;
+  /* Códigos de descuento personales. "nombre": para quién es. Está usado si lo tiene un pedido sin cancelar: si se cancela, vuelve a servir */
+  create table if not exists cupones (codigo text primary key, creado timestamptz not null default now(), nombre text not null, pct int not null, vence date not null, enviado timestamptz);
+  alter table pedidos add column if not exists cupon text;
+  create index if not exists pedidos_cupon_idx on pedidos (cupon);
   create table if not exists secretos (clave text primary key, valor text not null);`;
 const ESQUEMA = createHash("sha256").update(TABLAS).digest("hex");
 
@@ -202,7 +206,8 @@ async function leerEstado(c, ahora) {
 export async function estado(ahora = new Date()) { return leerEstado(await base(), ahora); }
 
 const LETRAS = "ACDEFGHJKLMNPQRTUVWXY34679";
-const codigoNuevo = () => "MB-" + Array.from({ length: 5 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
+const alAzar = n => Array.from({ length: n }, () => LETRAS[randomInt(LETRAS.length)]).join("");
+const codigoNuevo = () => "MB-" + alAzar(5);
 
 /* Las horas que se dan para transferir. Si vencen de madrugada se alargan hasta las 10:00, y nunca pasan de las 08:00 del día de la entrega:
    a esa hora se hornea. La página dice lo mismo antes de confirmar (`textoPlazo` en index.html) */
@@ -229,15 +234,16 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
     const previo = await c.query("select *, fecha::text as fecha from pedidos where clave = $1", [p.clave]);
     if (previo.rows[0]) return { pedido: previo.rows[0], ajustes, nuevo: false };
     if (!manual) { revisarCupo(p, venta, dias); await revisarSinPagar(c, p, conexion, hoy); }
+    if (p.cupon) await revisarCupon(c, p.cupon, hoy, { quien: p });
     let codigo;
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia, plazo, conexion, promos, sin_numero)
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia, plazo, conexion, promos, sin_numero, cupon)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18, case when $19::int is not null then ${limite("$19", "$4")} end,
-         $20, $21::boolean and not exists (select 1 from clientes where correo = $16 and promos), $22) returning *, fecha::text as fecha`,
+         $20, $21::boolean and not exists (select 1 from clientes where correo = $16 and promos), $22, $23) returning *, fecha::text as fecha`,
       [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
-        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia, conPlazo(ajustes) ? ajustes.plazo : null, conexion, Boolean(p.promos) && !verificado, Boolean(p.sin_numero)]);
+        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia, conPlazo(ajustes) ? ajustes.plazo : null, conexion, Boolean(p.promos) && !verificado, Boolean(p.sin_numero), p.cupon ?? null]);
     if (p.correo) await guardarCliente(c, p, verificado);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
@@ -245,7 +251,8 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence, plazo, sin_numero
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence, plazo, sin_numero, cupon, descuento,
+       (select pct from cupones where codigo = cupon) as pct
      from pedidos where fecha >= $1 or estado = 'activo' order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
@@ -275,11 +282,13 @@ export async function cambiarPedido(id, { pagado, estado, envio, igual, confirma
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     if (estado === "activo" && !igual) {
-      const p = (await c.query("select items, galletas, estado, fecha::text as fecha from pedidos where id = $1", [id])).rows[0];
+      const p = (await c.query("select items, galletas, estado, cupon, fecha::text as fecha from pedidos where id = $1", [id])).rows[0];
       if (p?.estado === "cancelado") {
         const e = await leerEstado(c, new Date()), { stock } = e;
         const falta = TIENDA.PRODUCTS.find(x => (p.items[x.id] ?? 0) > stock[x.id].disponible);
         if (falta) throw new Aviso(`Ya no quedan ${p.items[falta.id]} ${falta.name} para ese pedido. Prepara más, o toca “Reactivar” otra vez para dejarlo igual.`, 409);
+        if (p.cupon && (await c.query("select 1 from pedidos where cupon = $1 and estado <> 'cancelado'", [p.cupon])).rowCount)
+          throw new Aviso(`Su código ${p.cupon} ya se usó en otro pedido. Toca “Reactivar” otra vez para dejarlo igual.`, 409);
         const cupo = cupoDe(p.fecha, e);
         if (p.fecha >= e.hoy && (e.ocupadas[p.fecha] ?? 0) + p.galletas > cupo)
           throw new Aviso(cupo ? `Con ese pedido, el día pasa el máximo de ${cupo} galletas. Toca “Reactivar” otra vez para dejarlo igual.` : "Ese día está cerrado. Toca “Reactivar” otra vez para dejarlo igual.", 409);
@@ -312,7 +321,8 @@ export async function corregirPedido(id, p) {
     if (a.estado !== "activo") throw new Aviso("Solo se corrigen los pedidos pendientes. Vuelve a dejarlo pendiente primero.", 409);
     if (a.vence && !a.pagado) throw new Aviso("Están pagando ese pedido con tarjeta. Cuando termine, podrás corregirlo.", 409);
     const iguales = TIENDA.PRODUCTS.every(x => (a.items[x.id] ?? 0) === (p.items[x.id] ?? 0));
-    const subtotal = iguales ? a.subtotal : p.subtotal, descuento = iguales ? a.descuento : p.descuento;
+    const pct = a.cupon && (await c.query("select pct from cupones where codigo = $1", [a.cupon])).rows[0]?.pct;
+    const subtotal = iguales ? a.subtotal : p.subtotal, descuento = iguales ? a.descuento : TIENDA.calcular(p.items, 0, pct).desc;
     const movio = a.direccion !== p.direccion || a.comuna !== p.comuna, pago = a.pago === "Tarjeta" ? a.pago : p.pago;
     await c.query(
       `update pedidos set items = $2, galletas = $3, subtotal = $4, descuento = $5, envio = $6, total = $4::int - $5::int + coalesce($6::int, 0),
@@ -538,6 +548,53 @@ export async function excedido(tipo, quien, maximo, minutos) {
   return r.rows[0].n > maximo;
 }
 
+/* ---- Códigos de descuento ---- */
+
+const LIBRE = "not exists (select 1 from pedidos p where p.cupon = cupones.codigo and p.estado <> 'cancelado')";
+/* Devuelve el código si sirve. `clave`: el pedido que se está reintentando no cuenta como otro uso.
+   `quien`: al confirmar, para ver que sea su primer pedido */
+async function revisarCupon(c, codigo, hoy, { clave = "", quien } = {}) {
+  const no = t => { throw new Aviso(t, 409, "codigo"); };
+  const q = (await c.query(`select codigo, pct, vence::text as vence, exists (select 1 from pedidos p where p.cupon = cupones.codigo and p.estado <> 'cancelado' and p.clave <> $2) as usado
+    from cupones where codigo = $1`, [codigoLimpio(codigo), clave])).rows[0];
+  if (!q) no("Ese código no existe. Revisa que esté bien escrito.");
+  if (q.usado) no("Ese código ya se usó.");
+  if (q.vence < hoy) no("Ese código ya venció.");
+  if (quien && (await c.query("select 1 from pedidos where estado <> 'cancelado' and ((correo <> '' and correo = $1) or (contacto <> '' and contacto = $2)) limit 1", [quien.correo, quien.contacto])).rowCount)
+    no("Ese código es para el primer pedido y ya hay uno con ese correo o contacto.");
+  return { codigo: q.codigo, pct: q.pct, vence: q.vence };
+}
+export async function leerCupon(codigo, clave) { return revisarCupon(await base(), codigo, local(new Date()).fecha, { clave: typeof clave === "string" ? clave : "" }); }
+export async function hayCupones() { return (await (await base()).query(`select 1 from cupones where vence >= $1 and ${LIBRE} limit 1`, [local(new Date()).fecha])).rowCount > 0; }
+
+/* Quien ya tiene uno que sirve no recibe otro: así, repetir la lista no regala dos veces */
+export async function crearCupones({ nombres, pct, vence }) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    const tienen = new Set((await c.query(`select nombre from cupones where vence >= $1 and ${LIBRE}`, [local(new Date()).fecha])).rows.map(r => r.nombre)), faltan = nombres.filter(n => !tienen.has(n));
+    if (!faltan.length) throw new Aviso(nombres.length === 1 ? `${nombres[0]} ya tiene un código sin usar.` : "Todos ellos ya tienen un código sin usar.", 409);
+    for (const n of faltan) while (!(await c.query("insert into cupones (codigo, nombre, pct, vence) values ($1,$2,$3,$4) on conflict do nothing", ["MRB-" + alAzar(6), n, pct, vence])).rowCount);
+  });
+}
+export async function listarCupones() {
+  return (await (await base()).query(`select c.codigo, c.creado, c.nombre, c.pct, c.vence::text as vence, c.enviado, p.id, p.codigo as pedido, p.nombre as cliente, p.descuento, p.total
+    from cupones c left join lateral (select * from pedidos where cupon = c.codigo and estado <> 'cancelado' order by id desc limit 1) p on true order by c.creado desc, c.nombre`)).rows;
+}
+export async function marcarCupon(codigo) { await (await base()).query("update cupones set enviado = coalesce(enviado, now()) where codigo = $1", [codigo]); }
+/* Borrarlo lo anula. Uno usado queda, para saber de dónde salió ese descuento */
+export async function borrarCupon(codigo) {
+  await transaccion(await base(), async c => {
+    await c.query("select pg_advisory_xact_lock(727002)");
+    if (!(await c.query(`delete from cupones where codigo = $1 and ${LIBRE}`, [codigo])).rowCount) throw new Aviso("Ese código ya se usó o ya no existe.", 409);
+  });
+}
+/* Al borrar los datos de alguien: los suyos sin usar se eliminan y los usados quedan sin nombre */
+async function soltarCupones(c, contacto, correo) {
+  const suyos = "((nombre <> '' and nombre = $1) or codigo in (select cupon from pedidos where cupon is not null and (($2 <> '' and correo = $2) or ($1 <> '' and contacto = $1))))";
+  const r = await c.query(`delete from cupones where ${suyos} and ${LIBRE}`, [contacto, correo]);
+  return r.rowCount + (await c.query(`update cupones set nombre = '' where ${suyos}`, [contacto, correo])).rowCount;
+}
+
 /* ---- Clientes ---- */
 
 /* `verificado`: entró con el código de su correo. Si no, cualquiera pudo escribir ese correo:
@@ -583,6 +640,7 @@ export async function borrarCliente(correo) {
     if ((await c.query("select 1 from pedidos where correo = $1 and estado = 'activo'", [correo])).rowCount)
       throw new Aviso("Tiene un pedido pendiente. Entrégalo o cancélalo antes de borrar sus datos.", 409);
     await c.query("delete from codigos where correo = $1", [correo]);
+    await soltarCupones(c, (await c.query("select contacto from clientes where correo = $1", [correo])).rows[0]?.contacto ?? "", correo);
     if (!(await c.query("delete from clientes where correo = $1", [correo])).rowCount) throw new Aviso("Ese cliente no existe.", 404);
     await c.query("update novedades set faltan = faltan - $1::text", [correo]);
     await c.query("update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null, conexion = null, correo = '' where correo = $1", [correo]);
@@ -594,7 +652,9 @@ const SUYOS = "(($1 <> '' and correo = $1) or ($2 <> '' and correo = '' and cont
 export async function datosDe({ correo = "", contacto = "" }) {
   const b = await base();
   return { ficha: correo ? await leerCliente(correo) : null, pedidos: (await b.query(
-    `select codigo, creado, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, estado from pedidos where ${SUYOS} order by fecha, id`, [correo, contacto])).rows };
+    `select codigo, creado, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, estado from pedidos where ${SUYOS} order by fecha, id`, [correo, contacto])).rows,
+    cupones: (await b.query(`select codigo, vence::text as vence from cupones where (nombre <> '' and (nombre = $2 or nombre = (select contacto from clientes where correo = $1)))
+      or codigo in (select cupon from pedidos where ${SUYOS}) order by creado`, [correo, contacto])).rows };
 }
 /* Lo mismo que borrarCliente, para quien pidió por Instagram y no tiene ficha */
 export async function borrarContacto(contacto) {
@@ -602,7 +662,8 @@ export async function borrarContacto(contacto) {
     await c.query("select pg_advisory_xact_lock(727002)");
     if ((await c.query(`select 1 from pedidos where ${SUYOS} and estado = 'activo'`, ["", contacto])).rowCount)
       throw new Aviso("Tiene un pedido pendiente. Entrégalo o cancélalo antes de borrar sus datos.", 409);
-    if (!(await c.query(`update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null, conexion = null where ${SUYOS}`, ["", contacto])).rowCount)
+    const codigos = await soltarCupones(c, contacto, "");
+    if (!(await c.query(`update pedidos set nombre = 'Cliente borrado', contacto = '', direccion = '', referencia = '', punto = null, conexion = null where ${SUYOS}`, ["", contacto])).rowCount && !codigos)
       throw new Aviso("No hay pedidos anotados con ese contacto.", 404);
   });
 }
@@ -618,6 +679,9 @@ export async function borrarAntiguos(ahora = new Date()) {
     await c.query("select pg_advisory_xact_lock(727002)");
     /* Los pagos con tarjeta que nunca se hicieron no son pedidos: se borran a los 2 días, con la ficha de quien no tiene otro */
     await c.query("update pedidos set conexion = null where conexion is not null and fecha < $1", [hoy]);
+    /* Los códigos vencidos hace 3 meses: se borran los que nadie usó, y los demás quedan sin nombre */
+    await c.query(`delete from cupones where vence < $1::date - 90 and ${LIBRE}`, [hoy]);
+    await c.query("update cupones set nombre = '' where nombre <> '' and vence < $1::date - 90", [hoy]);
     await c.query(`with fuera as (delete from pedidos where origen = 'web' and pago = 'Tarjeta' and estado = 'cancelado' and not pagado and recibido is null and creado < now() - interval '2 days' returning id, correo)
       delete from clientes where not promos and correo in (select correo from fuera) and not exists (select 1 from pedidos p where p.correo = clientes.correo and p.id not in (select id from fuera))`);
     const vigentes = `(select ${quien} from pedidos where estado = 'activo' or fecha >= $1::date - interval '2 years')`;
@@ -688,7 +752,9 @@ export async function ultimaNovedad() {
 
 /* ---- respaldo ----
    Copia de todo lo que no se puede volver a escribir. Quedan afuera los códigos de entrada, los intentos y la firma de las sesiones */
-const RESPALDO = ["ajustes", "dias", "stock", "stock_sumas", "apartados", "ventas", "revisiones", "pedidos", "clientes", "novedades", "rutas"];
+const RESPALDO = ["ajustes", "dias", "stock", "stock_sumas", "apartados", "ventas", "revisiones", "pedidos", "clientes", "novedades", "rutas", "cupones"];
+/* Las que se sumaron después: un respaldo anterior no las trae */
+const NUEVAS = ["cupones"];
 export async function respaldar() {
   return transaccion(await base(), async c => {
     /* Una sola foto: un pedido que entra justo ahora no queda a medias entre dos tablas */
@@ -703,13 +769,13 @@ export async function ultimoRespaldo() { return (await (await base()).query("sel
 
 /* Solo en una base sin pedidos ni clientes: nunca pisa datos. O entra todo o no entra nada */
 export async function restaurar(r) {
-  if (r?.negocio !== "Mr. Browkies" || r.version !== 1 || RESPALDO.some(t => !Array.isArray(r.tablas?.[t]))) throw new Error("Ese archivo no es un respaldo de Mr. Browkies.");
+  if (r?.negocio !== "Mr. Browkies" || r.version !== 1 || RESPALDO.some(t => !Array.isArray(r.tablas?.[t]) && !(r.tablas && NUEVAS.includes(t) && r.tablas[t] === undefined))) throw new Error("Ese archivo no es un respaldo de Mr. Browkies.");
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     if ((await c.query("select 1 from pedidos union all select 1 from clientes limit 1")).rowCount) throw new Error("Esa base ya tiene pedidos o clientes. Usa una vacía.");
     const cuantas = {};
     for (const t of RESPALDO) {
-      const filas = r.tablas[t], suyas = (await c.query("select column_name as c from information_schema.columns where table_schema = current_schema() and table_name = $1", [t])).rows.map(x => x.c);
+      const filas = r.tablas[t] ?? [], suyas = (await c.query("select column_name as c from information_schema.columns where table_schema = current_schema() and table_name = $1", [t])).rows.map(x => x.c);
       await c.query(`delete from ${t}`);
       /* Las columnas que no trae un respaldo antiguo quedan con su valor de fábrica */
       const cols = suyas.filter(x => filas.length && x in filas[0]).map(x => `"${x}"`).join(", ");

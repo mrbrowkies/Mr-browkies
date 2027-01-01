@@ -1,5 +1,5 @@
 import { hayCorreo } from "./_lib/correo.mjs";
-import { estado } from "./_lib/db.mjs";
+import { estado, hayCupones } from "./_lib/db.mjs";
 import { despues, json, ruta } from "./_lib/http.mjs";
 import { envioActivo } from "./_lib/mapa.mjs";
 import { hayPago, revisarVencidos } from "./_lib/pago.mjs";
@@ -14,6 +14,8 @@ export const GET = ruta(async (request, contexto) => {
     reparto: ajustes.dias_reparto,
     /* null: el envío se cobra aparte, como antes */
     tramos: envioActivo(ajustes) ? ajustes.tramos : null,
+    /* El espacio para escribir un código sale solo si hay alguno que sirva */
+    codigos: await hayCupones(),
     cuentas: hayCorreo(),
     tarjeta: hayPago(),
     /* Horas para transferir */

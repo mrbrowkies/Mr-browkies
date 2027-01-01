@@ -11,6 +11,7 @@ const TERMINOS = (T, v) => [
     `Estos términos valen para los pedidos que haces en esta página. Nos puedes escribir por interno en Instagram (@${T.IG}) o respondiendo el correo de tu pedido. Nosotros te escribimos al correo o al contacto que dejaste.`]},
   {t: "Tu pedido", p: [
     `Puedes pedir entre ${T.MINIMO} y ${T.MAXIMO} galletas, como mínimo el día anterior a la entrega y hasta las 23:59. Desde ${T.DESC_DESDE} galletas tienes un ${Math.round(T.DESC * 100)}% de descuento, que no se aplica al envío.`,
+    `Los códigos de descuento son personales: sirven una sola vez, en tu primer pedido y hasta la fecha que te avisamos. Tampoco se aplican al envío ni se suman a otro descuento: vale el que más te convenga. Si se cancela ese pedido, tu código vuelve a servir mientras no venza.`,
     `Puedes tener hasta 2 pedidos sin pagar a la vez. Para hacer otro, primero paga uno o escríbenos por Instagram. También hay un máximo de galletas sin pagar por conexión a internet, para que nadie se quede con todas.`,
     `Antes de confirmar ves el detalle, el envío y el total. Al terminar te mostramos el número de tu pedido y te enviamos la confirmación por correo, con una copia de estos términos.`]},
   {t: "Precio y pago", p: [

@@ -10,6 +10,7 @@ const PRIVACIDAD = (T, v) => [
   {t: "Qué guardamos", p: [
     `Cuando pides en la página: tu nombre, correo, celular o Instagram, dirección, comuna, la referencia para encontrarte si la escribes, y tus pedidos.`,
     `Si pides por Instagram, anotamos a mano lo que necesitamos para entregarte.`,
+    `Si te damos un código de descuento personal, por ejemplo por participar en un sorteo, anotamos tu Instagram o tu nombre junto al código, y en qué pedido lo usaste.`,
     `Para frenar abusos guardamos una marca de tu conexión a internet, hecha a partir de tu dirección IP. La IP misma no la guardamos.`,
     `No guardamos los datos de tu tarjeta: los escribes en el sitio de SumUp y nosotros no los vemos.`]},
   {t: "Para qué los usamos", p: [
@@ -27,6 +28,7 @@ const PRIVACIDAD = (T, v) => [
   {t: "Cuánto tiempo los guardamos", p: [
     `Si pasan 2 años desde tu última entrega sin que vuelvas a pedir, borramos tu nombre, correo, contacto y dirección. Si quieres que los borremos antes, nos escribes.`,
     `Si partes un pago con tarjeta y no lo terminas, ese pedido se borra a los pocos días.`,
+    `Tu Instagram o nombre junto a un código de descuento se borra unos 3 meses después de que el código vence.`,
     `La marca de tu conexión se borra al día siguiente. Si tienes un pedido sin pagar, la guardamos hasta que lo pagues o pase la entrega.`,
     `La ubicación en el mapa que usamos para ordenar el reparto se borra después de la entrega.`]},
   {t: "Qué queda en tu teléfono o computador", p: [

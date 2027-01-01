@@ -7,6 +7,7 @@ import { despues, huella, json, leer, ruta } from "./_lib/http.mjs";
 import { abrirPago, hayPago, revisarVencidos, venceReserva } from "./_lib/pago.mjs";
 import { formatoPlazo } from "./_lib/texto.mjs";
 import { Aviso, validarPedido } from "./_lib/validar.mjs";
+import { cuponDe } from "./codigo.mjs";
 
 /* Lo que ve el cliente al terminar */
 export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago, plazo, promos }, ajustes) => ({
@@ -17,11 +18,12 @@ export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago, pla
 
 export const POST = ruta(async (request, contexto) => {
   const b = await leer(request);
-  const { envio, sin_numero } = await leerEnvio(b), datos = { ...validarPedido(b, { envio }), sin_numero }, conTarjeta = datos.pago === "Tarjeta";
+  const conexion = huella(request);
+  const cupon = b?.codigo ? await cuponDe(b.codigo, conexion, b.clave) : null;
+  const { envio, sin_numero } = await leerEnvio(b), datos = { ...validarPedido(b, { envio, cupon }), sin_numero }, conTarjeta = datos.pago === "Tarjeta";
   if (conTarjeta && !hayPago()) throw new Aviso("Por ahora no recibimos tarjetas en la página. Elige otro medio de pago.", 409);
   if (conTarjeta && datos.envio === null && envioActivo((await estado()).ajustes))
     throw new Aviso("Para pagar con tarjeta necesitamos calcular tu envío. Revisa la dirección o elige transferencia.", 409, "direccion");
-  const conexion = huella(request);
   if (await excedido("pedido", conexion, 15, 60))
     throw new Aviso("Recibimos muchos pedidos seguidos desde tu conexión. Escríbenos por Instagram.", 429);
   despues(contexto, revisarVencidos());

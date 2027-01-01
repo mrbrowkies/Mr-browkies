@@ -1,12 +1,12 @@
 import { enviarNovedad, hayCorreo } from "../_lib/correo.mjs";
 import { cotizar } from "../_lib/cotizar.mjs";
-import { anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirPedido, corregirVenta, correoConFallas, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
+import { borrarCupon, crearCupones, leerCupon, listarCupones, marcarCupon, anotarNovedad, anotarRespaldo, anotarTanda, apartar, borrarAntiguos, borrarCliente, borrarContacto, buscarPedido, cambiarDia, cambiarPedido, cambiarStock, cerrarApartado, corregirPedido, corregirVenta, correoConFallas, crearPedido, cuantosIntentos, datosDe, estado, excedido, guardarAjustes, guardarPunto, guardarRuta, inicioVentas, listarApartados, listarClientes, listarPedidos, listarRutas, listarVentas, paradas, resumirVentas, soltarNovedad, ultimaNovedad, ultimaRevision, ventasPorDia, respaldar, ultimoRespaldo } from "../_lib/db.mjs";
 import { esFecha, local, periodo, sumarDias } from "../_lib/fechas.mjs";
 import { despues, exigirSesion, json, leer, ruta } from "../_lib/http.mjs";
 import { envioActivo, hayMapa, MAXIMO_DIARIO, MAXIMO_PARADAS, ordenar, ubicar } from "../_lib/mapa.mjs";
 import { anularPago, hayPago, pagoDePrueba, revisarVencidos } from "../_lib/pago.mjs";
 import { hayVentas, revisarVentas } from "../_lib/ventas.mjs";
-import { Aviso, contactoLimpio, correoLimpio, validarAjustes, validarApartado, validarClave, validarDireccion, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
+import { Aviso, contactoLimpio, correoLimpio, validarAjustes, validarApartado, validarClave, validarCupones, validarDireccion, validarEnvio, validarNovedad, validarPedido, validarStock } from "../_lib/validar.mjs";
 
 function contactoExigido(v) {
   const c = contactoLimpio(v);
@@ -15,7 +15,7 @@ function contactoExigido(v) {
 }
 
 const todo = async () => ({
-  ...(await estado()), pedidos: await listarPedidos(), rutas: await listarRutas(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(),
+  ...(await estado()), pedidos: await listarPedidos(), rutas: await listarRutas(), apartados: await listarApartados(), clientes: await listarClientes(), novedad: await ultimaNovedad(), cupones: await listarCupones(),
   ventas: await listarVentas(), revision: hayVentas() ? await ultimaRevision("sumup") : null,
   respaldo: await ultimoRespaldo(),
   envioAgotado: hayMapa() && await cuantosIntentos("envio_dia") > MAXIMO_DIARIO,
@@ -25,8 +25,8 @@ const todo = async () => ({
 
 const ACCIONES = {
   async crear(b) {
-    const envio = b.pedido?.envio ?? null;
-    await crearPedido({ ...validarPedido(b.pedido, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), sin_numero: b.pedido.sin_numero === true }, { manual: true });
+    const envio = b.pedido?.envio ?? null, cupon = b.pedido?.codigo ? await leerCupon(b.pedido.codigo, b.pedido.clave) : null;
+    await crearPedido({ ...validarPedido(b.pedido, { manual: true, cupon, envio: envio === null ? null : validarEnvio(envio) }), sin_numero: b.pedido.sin_numero === true }, { manual: true });
   },
   /* El correo no se corrige: con él entra la persona a su ficha */
   async corregir({ id, pedido }) {
@@ -92,6 +92,9 @@ const ACCIONES = {
     if (sabores && !Object.keys(sabores).length) throw new Aviso("Escribe cuántas eran. Si no eran galletas, toca “No descontar”.");
     await corregirVenta(id, { items: sabores, ignorada });
   },
+  async cupones(b) { await crearCupones(validarCupones(b, local(new Date()).fecha)); },
+  async cupon_enviado({ codigo }) { await marcarCupon(String(codigo)); },
+  async borrar_cupon({ codigo }) { await borrarCupon(String(codigo)); },
   async borrar_cliente({ correo }) { await borrarCliente(String(correo)); },
   async borrar_contacto({ contacto }) { await borrarContacto(contactoExigido(contacto)); },
   async novedad(b) {

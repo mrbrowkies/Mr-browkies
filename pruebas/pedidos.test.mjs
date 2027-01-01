@@ -12,6 +12,7 @@ const { contactoLimpio } = await import("../web/api/_lib/validar.mjs");
 const db = await import("../web/api/_lib/db.mjs");
 const { GET: disponibilidad } = await import("../web/api/disponibilidad.mjs");
 const { POST: pedir } = await import("../web/api/pedidos.mjs");
+const codigo = await import("../web/api/codigo.mjs");
 const { POST: entrar, DELETE: salir } = await import("../web/api/panel/entrar.mjs");
 const { red } = await import("../web/api/_lib/http.mjs");
 const panel = await import("../web/api/panel/datos.mjs");
@@ -48,7 +49,7 @@ globalThis.fetch = async (url, o) => {
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], numero: "", falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, cupones, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], numero: "", falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -61,7 +62,7 @@ const enlaceAlta = () => correos.findLast(c => /\/api\/alta/.test(c.text))?.text
 const confirmar = async () => { for (let i = 0; i < 100 && !enlaceAlta(); i++) await new Promise(ok => setTimeout(ok, 10)); return (await alta.POST(new Request(enlaceAlta(), { method: "POST" }))).status; };
 /* Otra persona cada vez: la misma puede tener solo 2 pedidos sin pagar */
 let persona = 0;
-const alguien = () => ({ correo: `persona${++persona}@example.com`, contacto: "@persona" + persona });
+const alguien = (x = {}) => ({ correo: `persona${++persona}@example.com`, contacto: "@persona" + persona, ...x });
 const sesion = async () => (await entrar(req({ clave: "clave-de-prueba-123" }))).headers.get("set-cookie").split(";")[0];
 const accion = async (b, cookie) => { const r = await panel.POST(req(b, cookie ? { cookie } : {})); return { s: r.status, ...(await r.json()) }; };
 const venta = async () => (await (await disponibilidad(new Request("http://x"))).json()).stock;
@@ -220,9 +221,9 @@ test("el respaldo recupera todo en una base vacía y nunca pisa datos", async ()
   assert.deepEqual(rows.map(x => x.t).filter(t => !r.tablas[t]).sort(), ["codigos", "intentos", "secretos"]);
   await assert.rejects(db.restaurar(r), /ya tiene pedidos/);
   const foto = async () => (await sql.query("select (select jsonb_agg(to_jsonb(p) order by id) from pedidos p) as p, (select jsonb_agg(to_jsonb(x)) from clientes x) as c")).rows[0], f = await foto();
-  await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, stock, clientes, novedades, stock_sumas, ventas, revisiones");
+  await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, stock, clientes, cupones, novedades, stock_sumas, ventas, revisiones");
   await assert.rejects(db.restaurar({ tablas: {} }), /no es un respaldo/);
-  delete r.tablas.pedidos[0].referencia; delete r.tablas.pedidos[1].plazo;
+  delete r.tablas.pedidos[0].referencia; delete r.tablas.pedidos[1].plazo; delete r.tablas.cupones; /* uno de antes de los códigos */
   await db.restaurar(JSON.parse(JSON.stringify(r)));
   assert.deepEqual((await foto()).c, f.c); assert.deepEqual((await db.estado()).stock, antes.stock); assert.deepEqual((await db.estado()).cupos, antes.cupos);
   /* Los números siguen donde iban */
@@ -1088,4 +1089,51 @@ test("volver al pedido después de pagar no lo da por perdido, y lo que nunca se
   await sql.query("update pedidos set creado = now() - interval '3 days'"); await db.borrarAntiguos(new Date(Date.now() + 25 * 36e5));
   assert.deepEqual((await sql.query("select correo from pedidos order by id")).rows.map(x => x.correo), ["ana@example.com", "caro@example.com"]);
   assert.deepEqual((await sql.query("select correo from clientes order by 1")).rows.map(x => x.correo), ["ana@example.com", "caro@example.com"]);
+});
+
+test("un código descuenta una vez, en el primer pedido, y no se suma al descuento por cantidad", async () => {
+  const c = await sesion(), hoy = local(new Date()).fecha, crear = x => accion({ accion: "cupones", nombres: "@sorteo1\nSorteo2, @sorteo3", pct: 10, vence: sumarDias(hoy, 30), ...x }, c);
+  const mirar = async valor => { const r = await codigo.POST(req({ codigo: valor }, { "x-real-ip": "8.8.8.8" })); return { s: r.status, ...await r.json() }; };
+  const hay = async () => (await (await disponibilidad(new Request("http://x"))).json()).codigos;
+  assert.equal((await accion({ accion: "cupones", nombres: "@x", pct: 10, vence: hoy })).s, 401, "solo desde el panel");
+  assert.equal(await hay(), false);
+  for (const mal of [{ nombres: " \n" }, { pct: 11 }, { pct: 0 }, { pct: 5.5 }, { vence: sumarDias(hoy, -1) }, { vence: "pronto" }]) assert.equal((await crear(mal)).s, 400, JSON.stringify(mal));
+  let r = await crear(); assert.equal(r.s, 200, r.error); assert.equal(r.cupones.length, 3); assert.equal(await hay(), true);
+  assert.equal((await crear()).s, 409, "repetir la lista no regala dos veces"); assert.equal((await crear({ nombres: "@sorteo1\n@nueva" })).cupones.length, 4);
+  const de = n => r.cupones.find(x => x.nombre.includes(n)).codigo, A = de("sorteo1"), B = de("orteo2"), C = de("sorteo3");
+  assert.match(A, /^MRB-[A-Z0-9]{6}$/); assert.equal((await mirar(A.toLowerCase().replace("-", " "))).pct, 10); assert.equal((await mirar("MRB-NADA00")).s, 409);
+  /* El total sin el descuento no calza, y el servidor es el que manda */
+  assert.equal((await enviar({ codigo: A })).s, 409);
+  const clave = "prueba-codigo-repetido-1"; let p = await enviar({ codigo: A, total: 11520, clave }); assert.equal(p.s, 201, p.error);
+  assert.equal((await enviar({ codigo: A, total: 11520, clave })).codigo, p.codigo, "reintentar no lo cuenta como otro uso");
+  assert.equal((await mirar(A)).error, "Ese código ya se usó."); assert.equal((await enviar(alguien({ codigo: A, total: 11520 }))).s, 409);
+  r = await accion({ accion: "ajustes", cambios: {} }, c); let u = r.cupones.find(x => x.codigo === A); assert.equal(u.pedido, p.codigo); assert.equal(u.descuento, 1280);
+  /* Solo el primer pedido, por correo o por contacto */
+  for (const x of [{ correo: "otra@example.com" }, { contacto: "@otra" }]) { const n = await enviar({ codigo: B, total: 11520, ...x }); assert.equal(n.s, 409); assert.equal(n.campo, "codigo"); }
+  /* Con 6 ya tiene el 10%: el código no se gasta */
+  const seis = await enviar(alguien({ items: { clasica: 6 }, total: 17280, codigo: B })); assert.equal(seis.s, 201, seis.error); assert.equal((await mirar(B)).s, 200);
+  /* Corregir mantiene su descuento; cancelar lo libera y reactivar avisa si ya se usó en otro */
+  const id = u.id, leer = async () => (await sql.query("select total, descuento, cupon from pedidos where id = $1", [id])).rows[0];
+  const arreglo = { items: { clasica: 5 }, fecha: pasado, nombre: "Ana", contacto: "@ana", comuna: "La Serena", direccion: "Calle 1", pago: "Transferencia", envio: null };
+  assert.equal((await accion({ accion: "corregir", id, pedido: arreglo }, c)).s, 200); assert.deepEqual(await leer(), { total: 14400, descuento: 1600, cupon: A });
+  await accion({ accion: "pedido", id, estado: "cancelado" }, c); assert.equal((await mirar(A)).s, 200);
+  assert.equal((await enviar(alguien({ codigo: A, total: 11520 }))).s, 201);
+  assert.equal((await accion({ accion: "pedido", id, estado: "activo" }, c)).s, 409); assert.equal((await accion({ accion: "pedido", id, estado: "activo", igual: true }, c)).s, 200);
+  /* Dos personas con el mismo código a la vez: pasa una sola */
+  const dos = await Promise.all([1, 2].map(() => enviar(alguien({ codigo: C, total: 11520 })))); assert.deepEqual(dos.map(x => x.s).sort(), [201, 409]);
+  assert.equal((await accion({ accion: "borrar_cupon", codigo: C }, c)).s, 409); assert.equal((await accion({ accion: "borrar_cupon", codigo: B }, c)).s, 200); assert.equal((await mirar(B)).s, 409);
+  /* Vencido no sirve. A los 3 meses se borra el que nadie usó, y el usado queda sin nombre */
+  await sql.query("update cupones set vence = $1", [sumarDias(hoy, -1)]); assert.equal((await mirar((await sql.query("select codigo from cupones where nombre = '@nueva'")).rows[0].codigo)).error, "Ese código ya venció."); assert.equal(await hay(), false);
+  await sql.query("update cupones set vence = $1", [sumarDias(hoy, -100)]); await db.borrarAntiguos(new Date(Date.now() + 25 * 36e5));
+  const quedan = (await sql.query("select nombre from cupones")).rows; assert.equal(quedan.length, 2); assert.ok(quedan.every(x => x.nombre === ""));
+});
+
+test("probar códigos tiene un tope, y borrar los datos de alguien borra también los suyos", async () => {
+  const c = await sesion(), hoy = local(new Date()).fecha;
+  let s; for (let i = 0; i < 31; i++) s = (await codigo.POST(req({ codigo: "MRB-AAAAAA" }, { "x-real-ip": "7.7.7.7" }))).status; assert.equal(s, 429);
+  const r = await accion({ accion: "cupones", nombres: "@ana_sorteo\n@beto_sorteo", pct: 5, vence: hoy }, c), de = n => r.cupones.find(x => x.nombre === n).codigo;
+  const m = await accion({ accion: "crear", pedido: pedido({ codigo: de("@ana_sorteo"), total: 12160, contacto: "@ana_sorteo", envio: null }) }, c); assert.equal(m.s, 200, m.error); assert.equal(m.pedidos[0].total, 12160);
+  const ver = await (await panel.GET(new Request("http://x/api/panel/datos?contacto=@beto_sorteo", { headers: { cookie: c } }))).json(); assert.equal(ver.cupones.length, 1);
+  assert.equal((await accion({ accion: "borrar_contacto", contacto: "@beto_sorteo" }, c)).s, 200);
+  assert.deepEqual((await sql.query("select nombre from cupones")).rows, [{ nombre: "@ana_sorteo" }]);
 });

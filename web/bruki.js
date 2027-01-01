@@ -252,14 +252,32 @@ function piso(x) {                                                    // encima 
   return y;
 }
 const TOCABLE = "a,button,input,select,textarea,summary,label,output,.pill,.mix-price,.total,.sub,.lines,.toast";
+/* mapa de lo que no hay que tapar (líneas de texto, botones y logo), en medidas de la página. Se arma de a poco y de antes:
+   buscarlo en la pantalla cada vez que la página paraba la dejaba pegada un momento, justo al aterrizar */
+let mapa = [], tMapa = 0, vezMapa = 0;
+function cartografiar() {
+  const vez = ++vezMapa, nuevo = [], vistos = new Set(), busca = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {acceptNode: n =>
+    n === caja || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(n.tagName) || n.hidden || n.matches("header,#cartbar,#deshacer,.bruki-vuela") || (n.parentNode.tagName === "DETAILS" && !n.parentNode.open && n.tagName !== "SUMMARY") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+  const pone = (q, boton) => { if (q.width > 1 && q.height > 1 && q.right > 0 && q.left < innerWidth) nuevo.push({l: q.left, r: q.right, t: q.top + scrollY, b: q.bottom + scrollY, boton}); };
+  const tanda = () => {
+    if (vez !== vezMapa) return;                                      // ya se pidió otro más nuevo
+    const t = ahora(); let n;
+    while (ahora() - t < 3) {
+      if (!(n = busca.nextNode())) { mapa = nuevo; if (listo && !mano && !vuelo) ubicar(); return; }
+      const boton = n.closest(TOCABLE);
+      if (boton) { if (!vistos.has(boton)) { vistos.add(boton); pone(boton.getBoundingClientRect(), true); } continue; }
+      if (n.className === "logo") { pone(n.getBoundingClientRect(), false); continue; }
+      for (const k of n.childNodes) if (k.nodeType === 3 && k.data.trim()) { const g = document.createRange(); g.selectNodeContents(k); for (const q of g.getClientRects()) pone(q, false); }
+    }
+    setTimeout(tanda, 16);
+  }; tanda();
+}
+const remapear = (ms = 350) => { clearTimeout(tMapa); tMapa = setTimeout(cartografiar, ms); };
 function mira(lado) {                                                 // cuánto hundirse ahí, y si aun así queda sobre un botón
-  const x = lugar(lado), y = piso(x), alto = ancho * 1.1, a = x + ancho * .06, b = x + ancho * .94, vistos = new Set(), botones = []; let fondo = y - alto, letras = fondo;
-  const choca = (r, boton) => { if (r.width && r.right > a && r.left < b && r.bottom > y - alto && r.top < y) { const f = Math.min(r.bottom + 3, y); if (boton) { botones.push(r); fondo = Math.max(fondo, f); } else if (!puesto && r.top < y - 34) letras = Math.max(letras, f); } };
-  for (const fx of [.1, .35, .65, .9]) for (let fy = 0; fy < 1; fy += .12) {
-    const el = document.elementsFromPoint(x + ancho * fx, y - 2 - alto * fy).find(n => !caja.contains(n) && !n.closest("#cartbar,#deshacer,.bruki-vuela")), t = el?.closest(TOCABLE);
-    if (!el || vistos.has(t ?? el)) continue; vistos.add(t ?? el);
-    if (t || el.className === "logo") { choca((t ?? el).getBoundingClientRect(), !!t); continue; }
-    for (const n of el.childNodes) if (n.nodeType === 3 && n.data.trim()) { const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) choca(q); }   // solo donde de verdad hay letras
+  const x = lugar(lado), y = piso(x), alto = ancho * 1.1, a = x + ancho * .06, b = x + ancho * .94, botones = []; let fondo = y - alto, letras = fondo;
+  for (const q of mapa) {
+    const top = q.t - scrollY, bottom = q.b - scrollY; if (q.r <= a || q.l >= b || bottom <= y - alto || top >= y) continue;
+    const f = Math.min(bottom + 3, y); if (q.boton) { botones.push({bottom}); fondo = Math.max(fondo, f); } else if (!puesto && top < y - 34) letras = Math.max(letras, f);
   }
   let hunde = Math.max(lim(1 - (y - fondo) / alto, 0, .7), lim(1 - (y - letras) / alto, 0, cel.matches && !conBarra() && scrollY > 200 ? .7 : .42));   // por un texto se le ven siempre los ojos; solo el sombrero, en el celular y ya leyendo. Una línea que recién asoma abajo no cuenta
   if (hunde < .06) hunde = 0; else if (hunde > .46) hunde = Math.max(hunde, .62);   // o se le ven los ojos o solo el sombrero, nunca a la mitad
@@ -315,7 +333,8 @@ function parar() {
   marear(v, () => { if (!hablando()) porSeccion(); });
   if (bajaba && !dichas.has("rapido") && !escribiendo()) { dichas.add("rapido"); decir(FRASES.rapido, 1900); }
 }
-addEventListener("resize", ubicar); visualViewport?.addEventListener("resize", ubicar); addEventListener("focusin", () => escribiendo() && hablando() ? callar() : ubicar()); addEventListener("focusout", () => setTimeout(ubicar, 60));
+let tAncho = 0; const acomodar = () => { clearTimeout(tAncho); tAncho = setTimeout(ubicar, 120); };   // las barras de Safari cambian el alto muchas veces seguidas
+addEventListener("resize", acomodar); visualViewport?.addEventListener("resize", acomodar); new ResizeObserver(() => remapear()).observe(document.body); addEventListener("click", () => remapear(500)); document.fonts?.ready.then(() => remapear()); addEventListener("focusin", () => escribiendo() && hablando() ? callar() : ubicar()); addEventListener("focusout", () => setTimeout(ubicar, 60));
 
 /* ---- se deja tomar: con el dedo o el mouse flota donde lo lleves y, al soltarlo, baja hasta la esquina más cercana.
    Responde a cualquier lado que lo lleven; en el celular va sobre el dedo, para que se vea. La página se baja desde cualquier otra parte. ---- */

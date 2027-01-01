@@ -17,7 +17,7 @@ const base = {                   // la pose oficial: se toma el sombrero y guiñ
   miraX: 0, miraY: 0,            // -1 a 1
   brazoI: abajoI, brazoD: sombreroD,
   agarra: 1,                     // 1: la mano derecha sujeta el ala y se abre el corte
-  sombrero: 1, sx: 640, sy: 478, sr: 10,
+  sombrero: 1, sx: 640, sy: 478, sr: 10, talla: 1,   // talla: 1 es el tamaño del oficial
   botas: 0,                      // -1 caminan a la izquierda, 0 de frente, 1 a la derecha
   lado: 0, alto: 0, estira: 0,
   destellos: 1, sombra: 0
@@ -31,8 +31,8 @@ const brazo = b => `<path d="M${n(b[0])} ${n(b[1])} C${b.slice(2, 8).map(n).join
 let serie = 0;
 function dibujar(pose, objeto = "") {
   const p = {...base, ...pose}, k = "b" + (serie = (serie + 1) % 1e6), son = p.sombrero > .01, zona = `maskUnits="userSpaceOnUse" x="-60" y="-420" width="1320" height="1880"`, todo = `<rect x="-60" y="-420" width="1320" height="1880" fill="#fff"/>`;
-  const lugar = `translate(${n(p.sx)} ${n(p.sy)}) rotate(${n(p.sr)})`, bi = p.botas > .5 ? 1 : -1, bd = p.botas < -.5 ? -1 : 1, ab = Math.abs(p.botas) > .5 ? 14 : 0, ey = 1 + p.estira, ex = 1 - p.estira * .5;
-  return `<defs>${son ? `<mask id="${k}s" ${zona}>${todo}<g transform="${lugar}" stroke="#000" stroke-width="28" stroke-linejoin="round"><path d="${COPA}"/><path d="${ALA}"/></g></mask><mask id="${k}m" ${zona}>${todo}<circle cx="${n(p.brazoD[8])}" cy="${n(p.brazoD[9])}" r="${n(64 * p.agarra)}"/></mask><clipPath id="${k}c"><path d="${COPA}"/></clipPath>` : ""}<mask id="${k}b" ${zona}>${todo}<path d="${CUERPO}" stroke="#000" stroke-width="28"/></mask></defs>`
+  const lugar = `translate(${n(p.sx)} ${n(p.sy)}) rotate(${n(p.sr)}) scale(${n(p.talla)})`, bi = p.botas > .5 ? 1 : -1, bd = p.botas < -.5 ? -1 : 1, ab = Math.abs(p.botas) > .5 ? 14 : 0, ey = 1 + p.estira, ex = 1 - p.estira * .5;
+  return `<defs>${son ? `<mask id="${k}s" ${zona}>${todo}<g transform="${lugar}" stroke="#000" stroke-width="${n(28 / p.talla)}" stroke-linejoin="round"><path d="${COPA}"/><path d="${ALA}"/></g></mask><mask id="${k}m" ${zona}>${todo}<circle cx="${n(p.brazoD[8])}" cy="${n(p.brazoD[9])}" r="${n(64 * p.agarra)}"/></mask><clipPath id="${k}c"><path d="${COPA}"/></clipPath>` : ""}<mask id="${k}b" ${zona}>${todo}<path d="${CUERPO}" stroke="#000" stroke-width="28"/></mask></defs>`
   + (p.sombra > .01 ? `<ellipse cx="${n(600 + p.lado)}" cy="1384" rx="${n(270 * p.sombra * (1 - Math.min(.5, p.alto / 700)))}" ry="20" fill="#F4E9D8"/>` : "")
   + `<g transform="translate(${n(p.lado)} ${n(-p.alto)})"><g transform="translate(600 1366) scale(${n(ex)} ${n(ey)}) translate(-600 -1366)">`
   + `<g mask="url(#${k}b)"><g transform="translate(${512 - ab} 0) scale(${bi} 1)">${BOTA}</g><g transform="translate(${688 + ab} 0) scale(${bd} 1)">${BOTA}</g></g>`
@@ -44,15 +44,18 @@ function dibujar(pose, objeto = "") {
   + (p.destellos > .02 ? `<g fill="${CAFE}" opacity="${n(Math.min(1, p.destellos))}">${DESTELLOS.map(d => `<path d="${d}"/>`).join("")}</g>` : "") + `</g></g>`;
 }
 const entre = (A, B, t) => { const o = {}; for (const k in base) o[k] = mez(A[k] ?? base[k], B[k] ?? base[k], t); return o; };
-// la mano derecha sujeta siempre el mismo punto del ala, esté donde esté el sombrero
-const toma = (sx, sy, sr) => { const a = (sr - 10) * Math.PI / 180, x = sx + 304 * Math.cos(a) - 82 * Math.sin(a) - 944, y = sy + 304 * Math.sin(a) + 82 * Math.cos(a) - 560; return {sx, sy, sr, agarra: 1, brazoD: sombreroD.map((v, i) => i < 2 ? v : v + (i % 2 ? y : x) * (i < 4 ? .3 : i < 6 ? .7 : 1))}; };
-const reposo = {ojoI: 1, ojoD: 1, brazoD: abajoD, agarra: 0, destellos: 0};
+// la mano derecha sujeta siempre la punta del ala, esté donde esté el sombrero
+const toma = (sx, sy, sr, talla = 1) => { const a = sr * Math.PI / 180, u = 334 * talla, v = -4 * talla, x = sx + u * Math.cos(a) - v * Math.sin(a) - 944, y = sy + u * Math.sin(a) + v * Math.cos(a) - 560; return {sx, sy, sr, talla, agarra: 1, brazoD: sombreroD.map((w, i) => i < 2 ? w : w + (i % 2 ? y : x) * (i < 4 ? .3 : i < 6 ? .7 : 1))}; };
+// sombrero propuesto: 18% más chico y más abajo, con la inclinación del oficial. Deja ver los hombros de la gota
+const TALLA = .82, puesto = {sx: 628, sy: 520, sr: 10, talla: TALLA};
+const reposo = {ojoI: 1, ojoD: 1, brazoD: abajoD, agarra: 0, ...puesto, destellos: 0};
 const poses = {
   oficial: {}, reposo,
-  toma: {...reposo, ...toma(640, 478, 10)},
-  saluda: {...toma(688, 376, 20), ojoI: 0, ojoD: 1, destellos: 0},
-  salta: {...reposo, brazoI: arribaI, brazoD: arribaD, sy: 430},
-  duerme: {...reposo, ojoI: 0, ojoD: 0, sy: 530, sr: 4},
+  guina: toma(628, 520, 10, TALLA),            // la pose oficial con el sombrero propuesto
+  toma: {...reposo, ...toma(628, 520, 10, TALLA)},
+  saluda: {...toma(672, 398, 20, TALLA), ojoI: 0, ojoD: 1, destellos: 0},
+  salta: {...reposo, brazoI: arribaI, brazoD: arribaD, sy: 474},
+  duerme: {...reposo, ojoI: 0, ojoD: 0, sx: 620, sy: 556, sr: 6},
   galleta: {...reposo, brazoI: arribaI, miraX: -.8, miraY: -.4}
 };
 return {dibujar, entre, base, poses, toma, CAFE, NEGRO, brazos: {abajoI, abajoD, arribaI, arribaD, sombreroD}};

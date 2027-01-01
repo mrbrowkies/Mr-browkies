@@ -16,7 +16,7 @@ export const GET = ruta(async request => {
 
 export const POST = ruta(async (request, contexto) => {
   const b = await leer(request), correo = correoLimpio(b?.correo);
-  if (!correo) throw new Aviso("Revisa tu correo.");
+  if (!correo) throw new Aviso("Ese correo está incompleto. Ejemplo: nombre@correo.cl");
   const quien = await firmar("quien", correo);
   if (b.accion === "codigo") {
     if (!hayCorreo()) throw new Aviso("Por ahora no podemos enviarte el código. Completa tus datos para pedir.", 503);

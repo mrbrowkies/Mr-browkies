@@ -30,7 +30,7 @@ const PRIVACIDAD = (T, v) => [
     `La marca de tu conexión se borra al día siguiente. Si tienes un pedido sin pagar, la guardamos hasta que lo pagues o pase la entrega.`,
     `La ubicación en el mapa que usamos para ordenar el reparto se borra después de la entrega.`]},
   {t: "Qué queda en tu teléfono o computador", p: [
-    `La página recuerda ahí tu carrito y tu último pedido, y una clave para reconocerte si entraste con tu código. No usamos publicidad ni seguimiento. Lo puedes borrar desde tu navegador.`]},
+    `La página recuerda ahí tu carrito, tu último pedido con su dirección y, hasta que confirmes o cierres la pestaña, lo que vas escribiendo. También una clave para reconocerte si entraste con tu código. No usamos publicidad ni seguimiento. Lo puedes borrar desde tu navegador.`]},
   {t: "Ver, corregir o borrar tus datos", id: "derechos", p: [
     `Puedes pedirnos gratis una copia de tus datos, que los corrijamos, que los borremos o que dejemos de usarlos. Te respondemos dentro de 2 días hábiles.`,
     `Para cuidar tus datos, te pedimos escribir desde el mismo correo, celular o Instagram con que hiciste el pedido.`,

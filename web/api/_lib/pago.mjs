@@ -8,7 +8,8 @@ import { Aviso } from "./validar.mjs";
 export const pagoDePrueba = () => Boolean(hayPago() && process.env.SUMUP_VENTAS_COMERCIO && process.env.SUMUP_COMERCIO !== process.env.SUMUP_VENTAS_COMERCIO);
 export const hayPago = () => Boolean(process.env.SUMUP_API_KEY && process.env.SUMUP_COMERCIO);
 
-/* Minutos para pagar. Las galletas se reservan un poco más, por si el pago parte justo al final. */
+/* Minutos para pagar. Las galletas se reservan un poco más, por si el pago parte justo al final.
+   Si cambia PARA_PAGAR, cambiar también los 15 minutos que dicen web/index.html y los términos. */
 const PARA_PAGAR = 15, RESERVA = 20;
 export const venceReserva = () => new Date(Date.now() + RESERVA * 6e4);
 

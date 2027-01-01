@@ -59,7 +59,7 @@ export function validarPedido(b, { manual = false, envio = null } = {}) {
   const contacto = contactoLimpio(b.contacto), correo = correoLimpio(b.correo);
   if (!nombre) throw new Aviso(manual ? "Falta el nombre." : "Falta tu nombre.", 400, "nombre");
   if (!contacto && (!manual || texto(b.contacto, 60))) throw new Aviso("Escribe tu Instagram (@usuario) o tu celular (9 1234 5678).", 400, "contacto");
-  if (!correo && (!manual || texto(b.correo, 120))) throw new Aviso("Revisa tu correo.", 400, "correo");
+  if (!correo && (!manual || texto(b.correo, 120))) throw new Aviso("Ese correo está incompleto. Ejemplo: nombre@correo.cl", 400, "correo");
   if (!direccion && !manual) throw new Aviso("Falta la dirección de entrega.", 400, "direccion");
   if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.");
   if (!PAGOS.includes(b.pago) || (b.pago === "Efectivo" && !manual)) throw new Aviso("Elige un medio de pago. Si no ves el tuyo, recarga la página.");

@@ -42,6 +42,9 @@
   "hasMenu": "https://www.mrbrowkies.com/#carta"
 }
 </script>
+<!-- Vercel Web Analytics: visitas y pedidos, sin cookies -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap">
@@ -593,13 +596,18 @@ function updateBar(){
 }
 render();
 
+/* Cada paso del pedido se cuenta como una página más en Vercel Analytics.
+   Solo se envía el nombre del paso, nunca los datos del cliente. */
+const medir=paso=>window.va("pageview",{route:paso,path:paso});
+document.querySelectorAll(".ig-dm").forEach(a=>a.addEventListener("click",()=>medir("/abrir-instagram")));
+
 const toast=document.getElementById("toast");
 document.getElementById("copy").addEventListener("click",()=>{
   const ta=document.getElementById("msg");
   const {n}=calc();
   if(n<MINIMO){toast.textContent=`El pedido mínimo es de ${MINIMO} galletas. Te ${MINIMO-n===1?"falta":"faltan"} ${gal(MINIMO-n)}.`;return}
   const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día y hora"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
-  const ok=()=>toast.textContent="Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":"");
+  const ok=()=>{medir("/pedido-copiado");toast.textContent="Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":"")};
   const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();toast.textContent="Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram."};
   try{navigator.clipboard.writeText(ta.value).then(ok,fallback)}catch(e){fallback()}
 });

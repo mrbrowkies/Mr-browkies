@@ -64,6 +64,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - `web/img/`: `portada.webp`, fotos en plato para la carta (`*-plato.webp` entera y `*-cut-plato.webp` partida), galletas recortadas sin fondo (las enteras se usan en la caja del pedido), logo, isotipo y `og.jpg` (imagen que aparece al compartir el enlace).
 - `web/robots.txt` y `web/sitemap.xml`: para Google.
 - Dominio: https://www.mrbrowkies.com (comprado en HostGator; `mrbrowkies.com` redirige a `www`). Publicada en Vercel, proyecto `mrbrowkiesweb`, también en https://mrbrowkiesweb.vercel.app (se actualiza sola al subir cambios a `main`; carpeta raíz del proyecto: `web`). Si cambia la dirección, actualizar `canonical`, `og:url`, `og:image` y el JSON-LD en `web/index.html`, además de `robots.txt` y `sitemap.xml`.
+- Medición: Vercel Web Analytics (hay que activarlo en el proyecto de Vercel). Los pasos del pedido se cuentan como páginas: `/pedido-copiado` y `/abrir-instagram`. No se envían datos del cliente.
 - `.claude/skills/ig-*`: skills de Instagram, tomadas de github.com/Jakeschincariol/instagram-agent-skill. La licencia está incluida.
 
 En `web/index.html`, los precios, el mínimo, el descuento y el usuario de Instagram se configuran al inicio del `<script>`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC` e `IG`. Si cambian, actualizar también este archivo.

@@ -11,5 +11,5 @@ export async function cotizar(lugar, ajustes) {
   if (!m) return { estado: "no_ubicada" };
   const tramo = TIENDA.tramo(m.km, ajustes.tramos);
   if (!tramo) return { estado: "fuera", maximo: ajustes.tramos.at(-1).hasta };
-  return { estado: "ok", precio: tramo.precio, hasta: tramo.hasta, direccion: m.nombre };
+  return { estado: "ok", precio: tramo.precio, hasta: tramo.hasta, direccion: m.nombre, ...(m.sinNumero && { sin_numero: true }) };
 }

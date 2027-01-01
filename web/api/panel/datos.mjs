@@ -26,15 +26,16 @@ const todo = async () => ({
 const ACCIONES = {
   async crear(b) {
     const envio = b.pedido?.envio ?? null;
-    await crearPedido(validarPedido(b.pedido, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), { manual: true });
+    await crearPedido({ ...validarPedido(b.pedido, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), sin_numero: b.pedido.sin_numero === true }, { manual: true });
   },
   /* El correo no se corrige: con él entra la persona a su ficha */
   async corregir({ id, pedido }) {
     if (!Number.isInteger(id)) throw new Aviso("Cambio no válido.");
     const envio = pedido?.envio ?? null;
-    await corregirPedido(id, validarPedido({ ...pedido, correo: "", clave: "correccion-panel" }, { manual: true, envio: envio === null ? null : validarEnvio(envio) }));
+    await corregirPedido(id, { ...validarPedido({ ...pedido, correo: "", clave: "correccion-panel" }, { manual: true, envio: envio === null ? null : validarEnvio(envio) }), sin_numero: pedido.sin_numero === true });
   },
-  async pedido({ id, pagado, estado, envio, igual }) {
+  /* `confirmada`: revisaste la dirección que Google ubicó sin número */
+  async pedido({ id, pagado, estado, envio, igual, confirmada }) {
     if (!Number.isInteger(id) || (pagado !== undefined && typeof pagado !== "boolean") ||
         (estado !== undefined && !["activo", "entregado", "cancelado"].includes(estado))) throw new Aviso("Cambio no válido.");
     if (envio !== undefined) {
@@ -46,7 +47,7 @@ const ACCIONES = {
       const p = await buscarPedido("id", id);
       if (p?.vence && await anularPago(p) === "pagado") throw new Aviso("Ese pedido se acaba de pagar. Si lo cancelas, devuelve la plata en SumUp.", 409);
     }
-    if (!await cambiarPedido(id, { pagado, estado, envio, igual: igual === true })) throw new Aviso("Ese pedido no existe.", 404);
+    if (!await cambiarPedido(id, { pagado, estado, envio, igual: igual === true, confirmada: confirmada === true })) throw new Aviso("Ese pedido no existe.", 404);
   },
   async ruta({ fecha }) {
     if (!esFecha(fecha)) throw new Aviso("Día no válido.");

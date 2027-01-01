@@ -17,6 +17,16 @@ async function pedir(url, opciones = {}) {
   return r.json();
 }
 
+/* Google ubicó la calle, pero no el número que escribieron: pasa con los inventados y con algunos reales que no conoce */
+const LUGARES = ["premise", "subpremise", "establishment", "intersection"];
+function sinNumero(x, direccion) {
+  if (x.types.some(t => LUGARES.includes(t))) return false;
+  const suyo = x.address_components.find(c => c.types.includes("street_number"))?.long_name.match(/\d+/g);
+  if (!suyo) return x.types.includes("route");
+  const escritos = (direccion.replace(/(\d)\.(?=\d{3})/g, "$1").match(/\d+/g) ?? []).map(Number);
+  return !suyo.some(n => escritos.includes(Number(n)));
+}
+
 /* null si no encuentra la dirección dentro de la comuna */
 export async function ubicar(direccion, comuna) {
   const q = new URLSearchParams({
@@ -26,7 +36,7 @@ export async function ubicar(direccion, comuna) {
   if (d.status === "ZERO_RESULTS") return null;
   if (d.status !== "OK") throw new Error("Geocoding: " + d.status);
   const x = d.results.find(r => r.types.some(t => PRECISOS.includes(t)) && r.address_components.some(c => c.long_name === comuna && c.types.some(t => DE_COMUNA.includes(t))));
-  return x ? { latLng: { latitude: x.geometry.location.lat, longitude: x.geometry.location.lng }, nombre: x.formatted_address.replace(/, Chile$/, "") } : null;
+  return x ? { latLng: { latitude: x.geometry.location.lat, longitude: x.geometry.location.lng }, nombre: x.formatted_address.replace(/, Chile$/, ""), sinNumero: sinNumero(x, direccion) } : null;
 }
 
 /* Google ordena hasta 25 paradas por consulta. Las primeras 5.000 del mes son gratis */
@@ -45,7 +55,7 @@ export async function ordenar(partida, puntos) {
   return { orden, km: Math.round((r.distanceMeters ?? 0) / 1000), minutos: Math.round((parseInt(r.duration, 10) || 0) / 60) };
 }
 
-/* { km, nombre } o null si no ubica la dirección */
+/* { km, nombre, sinNumero } o null si no ubica la dirección */
 export async function medir(partida, { direccion, comuna }) {
   const lugar = await ubicar(direccion, comuna);
   if (!lugar) return null;
@@ -56,5 +66,5 @@ export async function medir(partida, { direccion, comuna }) {
   });
   if (!d.routes?.length) return null;
   /* Google omite distanceMeters cuando es 0 */
-  return { km: (d.routes[0].distanceMeters ?? 0) / 1000, nombre: lugar.nombre };
+  return { km: (d.routes[0].distanceMeters ?? 0) / 1000, nombre: lugar.nombre, sinNumero: lugar.sinNumero };
 }

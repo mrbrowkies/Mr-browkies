@@ -108,6 +108,8 @@ const TABLAS = `
   create table if not exists rutas (fecha date primary key, orden jsonb not null, fuera jsonb not null, km int not null, minutos int not null);
   /* Huella de la conexión de un pedido sin pagar, para que nadie tome todo el stock. Se borra al pagar o cuando pasa la entrega */
   alter table pedidos add column if not exists conexion text;
+  /* Google ubicó la calle, pero no el número: el panel lo advierte hasta que confirmes la dirección o la corrijas */
+  alter table pedidos add column if not exists sin_numero boolean not null default false;
   /* Marcó que quiere novedades y falta que lo confirme desde su correo */
   alter table pedidos add column if not exists promos boolean not null default false;
   create table if not exists secretos (clave text primary key, valor text not null);`;
@@ -231,11 +233,11 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
     do codigo = codigoNuevo();
     while ((await c.query("select 1 from pedidos where codigo = $1", [codigo])).rowCount);
     const r = await c.query(
-      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia, plazo, conexion, promos)
+      `insert into pedidos (codigo, clave, origen, fecha, nombre, contacto, comuna, direccion, pago, items, galletas, subtotal, descuento, total, envio, correo, vence, referencia, plazo, conexion, promos, sin_numero)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18, case when $19::int is not null then ${limite("$19", "$4")} end,
-         $20, $21::boolean and not exists (select 1 from clientes where correo = $16 and promos)) returning *, fecha::text as fecha`,
+         $20, $21::boolean and not exists (select 1 from clientes where correo = $16 and promos), $22) returning *, fecha::text as fecha`,
       [codigo, p.clave, manual ? "panel" : "web", p.fecha, p.nombre, p.contacto, p.comuna, p.direccion, p.pago,
-        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia, conPlazo(ajustes) ? ajustes.plazo : null, conexion, Boolean(p.promos) && !verificado]);
+        JSON.stringify(p.items), p.galletas, p.subtotal, p.descuento, p.total, p.envio, p.correo, vence, p.referencia, conPlazo(ajustes) ? ajustes.plazo : null, conexion, Boolean(p.promos) && !verificado, Boolean(p.sin_numero)]);
     if (p.correo) await guardarCliente(c, p, verificado);
     return { pedido: r.rows[0], ajustes, nuevo: true };
   });
@@ -243,7 +245,7 @@ export async function crearPedido(p, { manual = false, verificado = false, vence
 
 export async function listarPedidos(ahora = new Date()) {
   const r = await (await base()).query(
-    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence, plazo
+    `select id, codigo, creado, origen, fecha::text as fecha, nombre, contacto, comuna, direccion, referencia, pago, items, galletas, envio, total, correo, pagado, recibido, estado, vence, plazo, sin_numero
      from pedidos where fecha >= $1 or estado = 'activo' order by fecha, id`, [sumarDias(local(ahora).fecha, -60)]);
   return r.rows;
 }
@@ -269,7 +271,7 @@ export async function listarRutas() {
 
 /* El envío no se cambia mientras alguien está pagando con tarjeta: el cobro ya tiene su monto.
    Reactivar uno cancelado vuelve a tomar sus galletas: si ya no alcanzan o el día está lleno, se avisa, salvo que venga `igual`. */
-export async function cambiarPedido(id, { pagado, estado, envio, igual }) {
+export async function cambiarPedido(id, { pagado, estado, envio, igual, confirmada }) {
   return transaccion(await base(), async c => {
     await c.query("select pg_advisory_xact_lock(727002)");
     if (estado === "activo" && !igual) {
@@ -289,13 +291,13 @@ export async function cambiarPedido(id, { pagado, estado, envio, igual }) {
       await c.query(`update pedidos set plazo = greatest(${limite("$2", "fecha")}, now() + interval '1 hour') where id = $1 and estado = 'cancelado' and plazo is not null`, [id, ajustes.plazo]);
     }
     const r = await c.query(
-      `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio),
+      `update pedidos set pagado = coalesce($2, pagado), estado = coalesce($3, estado), envio = coalesce($4, envio), sin_numero = sin_numero and not $5::boolean,
          punto = case when coalesce($3, estado) = 'activo' then punto end,
          vence = case when $2::boolean is null and $3::text is null then vence end,
          conexion = case when coalesce($2, pagado) or coalesce($3, estado) <> 'activo' then null else conexion end,
          recibido = case when $2 then subtotal - descuento + coalesce($4, envio, 0) when not $2 then null
            else coalesce(recibido, case when pagado then total end) end,
-         total = subtotal - descuento + coalesce($4, envio, 0) where id = $1 and ($4::int is null or vence is null)`, [id, pagado ?? null, estado ?? null, envio ?? null]);
+         total = subtotal - descuento + coalesce($4, envio, 0) where id = $1 and ($4::int is null or vence is null)`, [id, pagado ?? null, estado ?? null, envio ?? null, confirmada === true]);
     return r.rowCount > 0;
   });
 }
@@ -316,8 +318,8 @@ export async function corregirPedido(id, p) {
       `update pedidos set items = $2, galletas = $3, subtotal = $4, descuento = $5, envio = $6, total = $4::int - $5::int + coalesce($6::int, 0),
          recibido = coalesce(recibido, case when pagado then total end), nombre = $7, contacto = $8, direccion = $9, referencia = $10, comuna = $11, pago = $12,
          plazo = case when plazo is not null and $12 <> 'Efectivo' then least(plazo, ($13::date + time '08:00') at time zone 'America/Santiago') end,
-         punto = case when $14 then null else punto end, fecha = $13 where id = $1`,
-      [id, JSON.stringify(p.items), p.galletas, subtotal, descuento, p.envio, p.nombre, p.contacto, p.direccion, p.referencia, p.comuna, pago, p.fecha, movio]);
+         punto = case when $14 then null else punto end, sin_numero = case when $14 then $15 else sin_numero end, fecha = $13 where id = $1`,
+      [id, JSON.stringify(p.items), p.galletas, subtotal, descuento, p.envio, p.nombre, p.contacto, p.direccion, p.referencia, p.comuna, pago, p.fecha, movio, Boolean(p.sin_numero)]);
     if (movio) await c.query(`update rutas set orden = coalesce((select jsonb_agg(x) from jsonb_array_elements(orden::jsonb) x where x <> to_jsonb($1::int)), '[]'),
       fuera = coalesce((select jsonb_agg(x) from jsonb_array_elements(fuera::jsonb) x where x <> to_jsonb($1::int)), '[]') where fecha = $2`, [id, a.fecha]);
   });

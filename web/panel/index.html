@@ -415,7 +415,7 @@ const perdidos=new Map();
 function sinGuardar(p){
   const c=perdidos.get(p.id);if(!c)return "";
   if(Object.keys(c).every(k=>k==="igual"||p[k]===c[k])){perdidos.delete(p.id);return ""}
-  return `<p class="error">No se guardó: ${c.estado==="entregado"?c.pagado?"entregado y pagado":"entregado":c.estado==="cancelado"?"cancelado":c.estado==="activo"?"volver a pendiente":"envio" in c?"el envío":c.pagado?"pagado":"quitar el pago"}. Tócalo otra vez.</p>`;
+  return `<p class="error">No se guardó: ${c.estado==="entregado"?c.pagado?"entregado y pagado":"entregado":c.estado==="cancelado"?"cancelado":c.estado==="activo"?"volver a pendiente":"envio" in c?"el envío":c.confirmada?"que la dirección está bien":c.pagado?"pagado":"quitar el pago"}. Tócalo otra vez.</p>`;
 }
 async function hacer(accion,datos,ok,{mientras="Guardando…",boton}={}){
   const k=JSON.stringify([accion,datos]);if(enFila.has(k))return false;
@@ -526,6 +526,8 @@ const sinPagar=p=>!p.pagado&&p.pago!=="Efectivo";
 /* Sabores que ya no alcanzan para volver a tomar un pedido cancelado */
 const noAlcanza=p=>TIENDA.PRODUCTS.filter(x=>(p.items[x.id]||0)>D.stock[x.id].disponible);
 const boton=p=>(t,x,c="liga")=>{const va=enFila.has(JSON.stringify(["pedido",{id:p.id,...x}]));return `<button type="button" class="${c}" data-id="${p.id}" data-c='${JSON.stringify(x)}'${va?' aria-busy="true"':""}>${va?"Guardando…":t}</button>`};
+/* Google ubicó la calle, pero no el número: puede ser inventado o uno que no conoce */
+const dudosa=p=>p.sin_numero&&p.estado==="activo"?`<p class="error">Google encontró la calle, pero no el número. Confirma la dirección antes de salir.<br>${boton(p)("Ya la confirmé",{confirmada:true})}</p>`:"";
 const deuda=p=>p.pagado&&p.recibido!==null?Math.max(0,p.total-p.recibido):0;
 /* Si se corrigió un pedido pagado y ahora cuesta menos */
 const sobra=p=>p.pagado&&p.recibido!==null?Math.max(0,p.recibido-p.total):0;
@@ -552,6 +554,7 @@ function tarjeta(p){
     <div class="monto">${clp(p.total)}<br>${pago(p)}</div></div>
     <p class="items">${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`<span>${p.items[x.id]} ${esc(x.name)}</span>`).join(" · ")}</p>
     <p class="datos">${esc(donde(p))}${mapa}<br>${[esc(p.contacto),envio,p.origen==="panel"&&"Anotado por ti"].filter(Boolean).join(" · ")}</p>
+    ${dudosa(p)}
     ${conPlazo(p)?`<p class="${atrasado(p)?"error":"suave"}">${atrasado(p)?`Tenía hasta ${horaPlazo(p.plazo)} para transferir. Revisa tu cuenta antes de cancelar.`:`Tiene hasta ${horaPlazo(p.plazo)} para transferir.`}</p>`:""}
     ${debe&&p.estado!=="cancelado"?`<p class="error">Ya recibiste ${clp(p.recibido)}. Falta que te paguen ${clp(debe)}.</p>`:""}
     ${demas&&p.estado!=="cancelado"?`<p class="error">Te pagaron ${clp(demas)} de más. Devuélvelos ${p.pago==="Tarjeta"?"desde SumUp":"por transferencia"}.</p>`:""}
@@ -575,7 +578,7 @@ function parada(p,n,conComuna){
     <p class="cobro">${pago(p,true)}</p>
     <p class="items">${TIENDA.PRODUCTS.filter(x=>p.items[x.id]).map(x=>`<span>${p.items[x.id]} ${esc(x.name)}</span>`).join(" · ")}</p>
     ${listo?"":`<p class="dir">${esc([p.direccion||"Sin dirección anotada",conComuna&&p.comuna].filter(Boolean).join(", "))}${p.referencia?`<small>${esc(p.referencia)}</small>`:""}</p>`}
-    ${nota?`<p class="debe">${nota}</p>`:""}
+    ${dudosa(p)}${nota?`<p class="debe">${nota}</p>`:""}
     ${sinGuardar(p)}<div class="acc">${listo?(cobrar?b("Ya me pagó",{pagado:true},"btn claro"):"")+b("Volver a pendiente",{estado:"activo"})
       :pagando?"":(cobrar?b("Entregado y pagado",{estado:"entregado",pagado:true},"btn"):b("Entregado",{estado:"entregado"},"btn"))+ir+contacto(p)+(cobrar?b("Entregado sin pagar",{estado:"entregado"}):"")}</div>
   </article>`;
@@ -688,6 +691,7 @@ $("pedidos").addEventListener("click",e=>{
   const antes={};if(c.estado)antes.estado=p.estado;if(c.pagado!==undefined&&c.pagado!==p.pagado)antes.pagado=p.pagado;
   const deshacer=!deuda(p)&&!sobra(p)&&!p.vence&&Object.keys(antes).length?["Deshacer",()=>hacer("pedido",{id:p.id,...antes},`El pedido de ${p.nombre} volvió a como estaba.`)]:undefined;
   abiertas.delete("p"+p.id);
+  if(c.confirmada){hacer("pedido",{id:p.id,...c},`${p.nombre}: dirección confirmada.`);return}
   hacer("pedido",{id:p.id,...c},c.estado==="cancelado"?`Pedido de ${p.nombre} cancelado. Sus galletas vuelven a la venta.`:`${p.nombre}: ${c.estado==="entregado"?c.pagado?"entregado y pagado":"entregado":c.estado==="activo"?"de vuelta a pendientes":c.pagado?"pagado":"pago quitado"}.`,{boton:deshacer});
 });
 
@@ -1148,7 +1152,7 @@ function marcarN(faltas){
 }
 const sinMarca=id=>{$("falta-"+id)?.remove();$(id).removeAttribute("aria-invalid");$(id).removeAttribute("aria-describedby")};
 function abrirNuevo(p=null){
-  corrige=p;aMano=false;pideEnvio++;$("nuevoForm").reset();marcarN([]);$("nEnvioNota").textContent="";
+  corrige=p;aMano=dudoso=false;pideEnvio++;$("nuevoForm").reset();marcarN([]);$("nEnvioNota").textContent="";
   const proximo=(D.dias.find((d,i)=>i&&d.cupo)||D.dias[1]).fecha;
   if(p){N={...p.items};claveN="";const v={nNombre:p.nombre,nContacto:p.contacto,nDireccion:p.direccion,nComuna:p.comuna,nReferencia:p.referencia,nEnvio:p.envio??"",nFecha:p.fecha,nPago:p.pago};for(const c in v)$(c).value=v[c]}
   else if(borrador){N={...borrador.N};claveN=borrador.clave;aMano=borrador.aMano;for(const c in borrador.campos)$(c).value=borrador.campos[c];if($("nFecha").value<D.hoy)$("nFecha").value=proximo}
@@ -1171,14 +1175,16 @@ $("nuevoItems").addEventListener("click",e=>{const b=e.target.closest("button");
 $("nuevoForm").addEventListener("input",e=>{if(e.target.id)sinMarca(e.target.id)});
 $("nFecha").addEventListener("change",pintarN);
 $("nEnvio").addEventListener("input",()=>{aMano=$("nEnvio").value!=="";$("nEnvioNota").textContent="";pintarN()});
+let dudoso=false;
 /* Con Google Maps conectado, el envío se calcula solo al escribir la dirección. El que escribes tú manda */
 async function calcularEnvio(){
   const direccion=$("nDireccion").value.trim();
+  dudoso=false;
   if(aMano||!direccion||!envioActivo())return;
   const n=++pideEnvio,nota=$("nEnvioNota"),antes=$("nEnvio").value;nota.textContent="Calculando el envío…";
   let r;try{r=await api("datos","POST",{accion:"medir",direccion,comuna:$("nComuna").value})}catch(e){r={}}
   if(n!==pideEnvio||aMano)return;
-  if(r.estado==="ok"){$("nEnvio").value=r.precio;nota.textContent=`Hasta ${km(r.hasta)}${corrige&&antes&&Number(antes)!==r.precio?`. Antes pagaba ${clp(Number(antes))}`:""}. Puedes cambiarlo.`}
+  if(r.estado==="ok"){dudoso=r.sin_numero===true;$("nEnvio").value=r.precio;nota.textContent=`${dudoso?"Google encontró la calle, pero no el número: confírmalo con el cliente. ":""}Hasta ${km(r.hasta)}${corrige&&antes&&Number(antes)!==r.precio?`. Antes pagaba ${clp(Number(antes))}`:""}. Puedes cambiarlo.`}
   else nota.textContent=r.estado==="no_ubicada"?"Google no ubica esa dirección. Revísala o escribe tú el envío.":r.estado==="fuera"?`Queda a más de ${km(r.maximo)}: escribe tú el envío.`:"No se pudo calcular. Escribe tú el envío.";
   pintarN();
 }
@@ -1191,7 +1197,7 @@ $("nuevoForm").addEventListener("submit",async e=>{
   if(!v.nNombre.trim())faltas.push(["nNombre","Falta el nombre."]);
   if(!v.nFecha)faltas.push(["nFecha","Elige el día."]);
   marcarN(faltas);if(faltas.length)return;
-  const pedido={items:N,fecha:v.nFecha,nombre:v.nNombre,contacto:v.nContacto,comuna:v.nComuna,pago:suyo?.pago==="Tarjeta"?"Tarjeta":v.nPago,direccion:v.nDireccion,referencia:v.nReferencia,envio:v.nEnvio===""?null:Number(v.nEnvio)};
+  const pedido={items:N,fecha:v.nFecha,nombre:v.nNombre,contacto:v.nContacto,comuna:v.nComuna,pago:suyo?.pago==="Tarjeta"?"Tarjeta":v.nPago,direccion:v.nDireccion,referencia:v.nReferencia,envio:v.nEnvio===""?null:Number(v.nEnvio),sin_numero:dudoso};
   const listo=esperando($("nuevoForm").querySelector(".btn"),"Guardando…"),clave=claveN,antes=new Set(D.pedidos.map(p=>p.id));
   if(enFila.has("nuevo"))return;enFila.add("nuevo");
   try{

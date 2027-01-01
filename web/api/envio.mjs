@@ -14,5 +14,5 @@ export const POST = ruta(async request => {
   const quien = huella(request);
   if (await excedido("envio", quien, 15, 60) || await excedido("envio_quien", quien, 25, 1440)) throw new Aviso("Hiciste muchas consultas seguidas. Espera un momento.", 429);
   const r = await cotizar(lugar, ajustes);
-  return json(r.estado === "ok" ? { ...r, cotizacion: await firmarEnvio(lugar, r.precio) } : r);
+  return json(r.estado === "ok" ? { ...r, cotizacion: await firmarEnvio(lugar, r.precio, r.sin_numero) } : r);
 });

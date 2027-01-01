@@ -17,7 +17,7 @@ export const resumenPedido = ({ codigo, fecha, galletas, envio, total, pago, pla
 
 export const POST = ruta(async (request, contexto) => {
   const b = await leer(request);
-  const datos = validarPedido(b, { envio: await leerEnvio(b) }), conTarjeta = datos.pago === "Tarjeta";
+  const { envio, sin_numero } = await leerEnvio(b), datos = { ...validarPedido(b, { envio }), sin_numero }, conTarjeta = datos.pago === "Tarjeta";
   if (conTarjeta && !hayPago()) throw new Aviso("Por ahora no recibimos tarjetas en la página. Elige otro medio de pago.", 409);
   if (conTarjeta && datos.envio === null && envioActivo((await estado()).ajustes))
     throw new Aviso("Para pagar con tarjeta necesitamos calcular tu envío. Revisa la dirección o elige transferencia.", 409, "direccion");

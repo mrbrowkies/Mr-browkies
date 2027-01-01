@@ -38,7 +38,7 @@ globalThis.fetch = async (url, o) => {
     return r(sumup.cobros[id]);
   }
   if (google.falla) return new Response("", { status: 500 });
-  if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna, types: ["locality", "political"] }, { long_name: "Coquimbo", types: ["administrative_area_level_1", "political"] }], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
+  if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna, types: ["locality", "political"] }, { long_name: "Coquimbo", types: ["administrative_area_level_1", "political"] }, ...(google.numero ? [{ long_name: google.numero, types: ["street_number"] }] : [])], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
   if (u.host === "routes.googleapis.com" && /optimizeWaypointOrder/.test(o.body)) { const b = google.ruta = JSON.parse(o.body); return r({ routes: [{ distanceMeters: 18400, duration: "2700s", optimizedIntermediateWaypointIndex: b.intermediates.length > 1 ? b.intermediates.map((_, i) => i).reverse() : [-1] }] }); }
   if (u.host === "routes.googleapis.com") return r({ routes: [{ distanceMeters: google.metros }] });
   throw new Error("Salida inesperada: " + u.host);
@@ -46,7 +46,7 @@ globalThis.fetch = async (url, o) => {
 
 const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await sql.connect();
-beforeEach(async () => { await db.estado(); await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
+beforeEach(async () => { await db.estado(); await sql.query("truncate rutas, apartados, pedidos, dias, ajustes, intentos, stock, clientes, codigos, novedades, stock_sumas, ventas, revisiones"); await db.cambiarStock("sumar", { clasica: 500, oreo: 500, "red-velvet": 500, "bon-o-bon": 500 }); await db.guardarAjustes({ cupo_dia: 24, dias_reparto: [0, 1, 2, 3, 4, 5, 6], partida: "Cocina secreta 1, Coquimbo" }); Object.assign(google, { metros: 8200, comuna: "La Serena", tipos: ["street_address"], numero: "", falla: false }); correos.length = 0; resend.tope = Infinity; Object.assign(sumup, { cobros: {}, ventas: [], pedidas: 0, falla: false }); });
 after(async () => { await sql.end(); await db.cerrar(); });
 
 const req = (b, h = {}) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
@@ -308,6 +308,31 @@ test("calcula el envío sin revelar los km ni el punto de partida", async () => 
   await db.guardarAjustes({ partida: "" });
   assert.equal((await cotizar()).estado, "sin_mapa");
   assert.equal((await (await disponibilidad(new Request("http://x"))).json()).tramos, null);
+});
+
+test("avisa si Google encuentra la calle, pero no el número", async () => {
+  const con = async (tipos, numero, direccion) => { google.tipos = tipos; google.numero = numero; return (await cotizar({ direccion })).sin_numero === true; };
+  assert.equal(await con(["route"], "", "Los Pinos 99999"), true);
+  assert.equal(await con(["street_address"], "1200", "Los Pinos 1250"), true, "se fue al número de al lado");
+  for (const d of ["Los Pinos 1250", "Los Pinos N° 1.250", "Los Pinos 01250, depto 3", "Pasaje 4, casa 1250-B"]) assert.equal(await con(["street_address"], "1250", d), false, d);
+  assert.equal(await con(["premise"], "", "Condominio Los Pinos"), false);
+  google.tipos = ["route"]; google.numero = "";
+  const c = await sesion(), q = await cotizar(), ver = async () => (await accion({ accion: "ajustes", cambios: {} }, c)).pedidos;
+  assert.equal(q.estado, "ok"); assert.equal(q.precio, 2500);
+  /* La marca va firmada: no se puede quitar ni agregar */
+  assert.equal((await enviar({ cotizacion: q.cotizacion.replace(/\.s$/, ""), total: 15300 })).s, 409);
+  const { codigo } = await enviar({ cotizacion: q.cotizacion, total: 15300 }), p = (await ver()).find(x => x.codigo === codigo);
+  assert.equal(p.sin_numero, true);
+  const r = (await accion({ accion: "pedido", id: p.id, confirmada: true }, c)).pedidos.find(x => x.id === p.id);
+  assert.deepEqual([r.sin_numero, r.estado, r.pagado, r.total, r.plazo], [false, "activo", false, 15300, p.plazo]);
+  google.tipos = ["street_address"];
+  const limpia = await cotizar(); assert.equal((await enviar({ cotizacion: limpia.cotizacion + ".s", total: 15300 })).s, 409);
+  /* Al corregir la dirección vale lo que diga la nueva; si no cambia, queda como estaba */
+  const pd = { items: { clasica: 4 }, fecha: p.fecha, nombre: "Ana", contacto: "@ana", comuna: "La Serena", pago: "Transferencia", envio: 2500 };
+  const corregir = async x => (await accion({ accion: "corregir", id: p.id, pedido: { ...pd, ...x } }, c)).pedidos.find(y => y.id === p.id).sin_numero;
+  assert.equal(await corregir({ direccion: "Los Pinos 9", sin_numero: true }), true);
+  assert.equal(await corregir({ direccion: "Los Pinos 9" }), true);
+  assert.equal(await corregir({ direccion: "Los Pinos 1250" }), false);
 });
 
 test("el total incluye el envío y nadie puede cambiarlo", async () => {

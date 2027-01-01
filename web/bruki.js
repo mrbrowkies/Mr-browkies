@@ -29,6 +29,7 @@ document.head.append(Object.assign(document.createElement("style"), {textContent
 /* al final de la página queda espacio para que se pare sin tapar los enlaces */
 .con-bruki footer{padding-bottom:160px}@media (max-width:760px){.con-bruki footer{padding-bottom:116px}}
 .cartbar:not(.fuera)~footer{padding-bottom:110px}.con-bruki .cartbar:not(.fuera)~footer{padding-bottom:190px}
+@media (max-height:500px){.bruki{--bw:74px}.con-bruki footer{padding-bottom:96px}}
 @media print{.bruki{display:none}}
 .bruki svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;transform-origin:50% 25%}
 .bruki-toca{position:absolute;left:12%;right:12%;top:4%;bottom:0;padding:0;border:0;border-radius:40%;background:none;cursor:grab;pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation}
@@ -143,7 +144,12 @@ function ir(pose, golpe) {
 
 /* ---- gestos: una lista de [cuánto esperar, pose, golpe]; uno nuevo reemplaza al anterior ---- */
 let tGesto = 0, ocupado = false, dormido = false;
+function detener() {                                                  // corta una caminata o una caída y sigue suave hasta su esquina
+  clearTimeout(tGesto); pesoNormal(); caminando = false; botas = 0; const x = lugar(caja.dataset.lado); ir({...PARADO, x, piso: piso(x)});
+}
 function gesto(pasos, alFinal) {
+  if (mano?.va) return;
+  if (caminando) detener();
   clearTimeout(tGesto); ocupado = true; dormido = false;
   let i = 0; const sigue = () => {
     if (i === pasos.length) { ocupado = false; botas = 0; ir(PARADO); alFinal?.(); ubicar(); return; }
@@ -162,7 +168,7 @@ function lanzar() {                                                   // tira el
     () => { S.sr.v -= 360; });
 }
 const mostrar = (id, ms) => [ms, {alzaI: 1, galleta: 1, miraX: -.8, miraY: -.3}, {estira: -1}, () => { sabor = id; }];
-function dormir() { if (!listo || ocupado || document.hidden || hablando()) return; dormido = true; ir({ojoI: 0, ojoD: 0, sx: 620, sy: 556, sr: 6, miraX: 0, miraY: 0}); }
+function dormir() { if (!listo) return; if (ocupado || caminando || mano || document.hidden || hablando()) { tSueno = setTimeout(dormir, 4000); return; } dormido = true; ir({ojoI: 0, ojoD: 0, sx: 620, sy: 556, sr: 6, miraX: 0, miraY: 0}); }
 
 /* ---- si lo molestan mucho (agitarlo, tocarlo o tomarlo sin parar), frunce el ceño y mira para otro lado.
    Se le pasa solo en unos segundos, o al tiro si agregas una galleta ---- */
@@ -181,9 +187,10 @@ let tDice = 0;
 const hablando = () => dice.classList.contains("va");
 function decir(t, ms = 2800, toque = false) {
   texto.textContent = t; dice.classList.toggle("toque", toque); dice.classList.add("va"); ir({hunde: 0});
-  clearTimeout(tDice); tDice = setTimeout(callar, ms);
+  clearTimeout(tDice); tDice = setTimeout(terminar, ms);
 }
-function callar() { clearTimeout(tDice); dice.classList.remove("va"); ubicar(); }
+function callar(mueve = true) { clearTimeout(tDice); dice.classList.remove("va"); if (mueve) ubicar(); }
+function terminar() { if (dice.contains(document.activeElement)) tDice = setTimeout(terminar, 1500); else callar(); }   // con el teclado en “Esconder”, espera
 
 /* ---- dónde se para: en la esquina que menos estorbe. Si tapa texto o botones, solo se asoma ---- */
 let listo = false, caminando = false, mano = null, puesto = false;      // puesto: lo dejaron ahí a mano; se respeta hasta que se mueva la página
@@ -223,9 +230,10 @@ function ubicar() {
 }
 function caminar(x1, hunde = 0, alLlegar) {                           // cruza a saltitos, con las botas hacia donde va
   const x0 = S.x.v, n = lim(Math.round(Math.abs(x1 - x0) / 110), 2, 9), dir = Math.sign(x1 - x0) || 1; let i = 0;
-  clearTimeout(tGesto); caminando = true; dormido = false; botas = dir; ir({...PARADO, hunde: 0, piso: piso(x1)});
+  clearTimeout(tGesto); caminando = true; dormido = false; botas = dir; toca.style.pointerEvents = "none";   // al cruzar no le quita el toque a ningún botón
+  ir({...PARADO, hunde: 0, piso: piso(x1)});
   const paso = () => {
-    if (i === n) { caminando = false; botas = 0; ir({...PARADO, x: x1, hunde}, {estira: -1.4}); ocupado = false; if (alLlegar) alLlegar(); else ubicar(); return; }
+    if (i === n) { caminando = false; botas = 0; ir({...PARADO, x: x1, hunde}, {estira: -1.4}); ocupado = false; toca.style.pointerEvents = estorbo(caja.dataset.lado).boton ? "none" : ""; if (alLlegar) alLlegar(); else ubicar(); return; }
     i++; ir({x: x0 + (x1 - x0) * i / n, miraX: dir * .9, alto: 70, sy: 500}); tGesto = setTimeout(() => { ir({alto: 0, sy: 520}); tGesto = setTimeout(paso, 110); }, 120);
   }; paso();
 }
@@ -237,7 +245,7 @@ function actividad() { clearTimeout(tSueno); tSueno = setTimeout(dormir, 25000);
 addEventListener("scroll", () => {
   const dy = scrollY - yAntes, t = ahora(); yAntes = scrollY; if (!listo || !dy) return;
   rapidez += (lim(dy / lim(t - tAntes, 16, 60) * 1000, -5000, 5000) - rapidez) * .25; tAntes = t;
-  actividad(); puesto = false;
+  actividad(); puesto = false; if (!mano?.va) toca.style.pointerEvents = "none";
   if (!menos.matches && !ocupado && !caminando) {
     const f = Math.min(1, Math.abs(rapidez) / 700), v = lim((Math.abs(rapidez) - 1100) / 2200, 0, 1), vaiven = Math.sin(t / 70) * v; maxima = Math.max(maxima, v);
     ir(rapidez > 0
@@ -266,7 +274,7 @@ const pesoNormal = () => { peso([60, 16], [150, 24]); caja.classList.remove("tom
 function tomar() {
   clearTimeout(tGesto); mano.va = arrastro = caminando = true; ocupado = dormido = false; botas = 0;
   mano.dx = mano.x - S.x.v; mano.dy = mano.y - S.piso.v; caja.classList.add("tomado"); peso([420, 36], [420, 36]); actividad();
-  if (ahora() - vezTomado < 5000) molestar(.15); vezTomado = ahora(); mano.sx = mano.sy = 0; mano.gx = mano.x; mano.gy = mano.y;
+  mano.sx = mano.sy = 0; mano.gx = mano.x; mano.gy = mano.y;
   ir({...PARADO, ...FLOTA, hunde: 0}, {estira: .8}); if (!enojado && !dichas.has("tomado")) { dichas.add("tomado"); decir(FRASES.tomado, 2400); }
 }
 function soltar() {
@@ -287,11 +295,13 @@ toca.addEventListener("pointerdown", e => {
 toca.addEventListener("pointermove", e => {
   if (e.pointerId !== mano?.id) return;
   const vx = e.clientX - mano.x; mano.x = e.clientX; mano.y = e.clientY;
+  if (!mano.movio && Math.hypot(mano.x - mano.x0, mano.y - mano.y0) > 8) mano.movio = true;
   if (!mano.va) {
     const dx = Math.abs(mano.x - mano.x0), dy = Math.abs(mano.y - mano.y0); if (Math.hypot(dx, dy) < 7) return;
     if (mano.tipo !== "mouse" && dy > dx) { clearTimeout(mano.espera); mano = null; return; }   // quiere bajar por la página
     tomar();
   }
+  if (mano.movio && !mano.cuenta) { mano.cuenta = true; if (ahora() - vezTomado < 5000) molestar(.15); vezTomado = ahora(); }
   for (const [dir, desde, v] of [["sx", "gx", mano.x], ["sy", "gy", mano.y]]) {   // cada ida y vuelta al agitarlo lo molesta un poco
     const d = v - mano[desde]; if (Math.abs(d) < 40) continue;
     if (mano[dir] && Math.sign(d) !== mano[dir]) molestar(.07); mano[dir] = Math.sign(d); mano[desde] = v;
@@ -303,7 +313,11 @@ toca.addEventListener("pointermove", e => {
 });
 toca.addEventListener("touchmove", e => { if (mano?.va && e.cancelable) e.preventDefault(); }, {passive: false});
 toca.addEventListener("contextmenu", e => { if (mano) e.preventDefault(); });
-for (const t of ["pointerup", "pointercancel"]) toca.addEventListener(t, e => { if (e.pointerId === mano?.id) soltar(); });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) toca.addEventListener(t, e => {
+  if (e.pointerId !== mano?.id) return;
+  if (t === "pointerup" && mano.va && !mano.movio) { clearTimeout(mano.espera); mano = null; detener(); tocar(); return; }   // un toque lento, sin moverlo, también es un toque
+  soltar();
+});
 
 /* Mira lo que tocas */
 let toque = null;
@@ -342,13 +356,13 @@ function cambio() {
   const era = total; hay = q; total = n;
   if (n === era || !listo) return;
   if (mano?.va) return;
-  if (caminando) { clearTimeout(tGesto); pesoNormal(); caminando = false; botas = 0; const x = lugar(caja.dataset.lado); S.x.v = x; ir({...PARADO, x}); }
+  if (caminando) detener();
   if (!n && $("listo") && !$("listo").hidden) return;                  // el pedido se envió: no se vació, se agradece
-  if (n < era) { callar(); pena(); return; }
+  if (n < era) { callar(false); pena(); return; }
   const cruza = k => era < k && n >= k, MIN = TIENDA.MINIMO, DES = TIENDA.DESC_DESDE, premio = cruza(DES), frase = premio ? FRASES.descuento : cruza(MIN) ? FRASES.minimo(DES - n) : n < MIN ? FRASES.faltan(MIN - n) : "";
   const perdona = enojado && !premio && !cruza(MIN); if (enojado) calmar();
   const pocas = nuevas.slice(0, 4), vuelo = menos.matches ? 0 : 500;
-  callar(); S.piso.a = piso(S.x.a); ir({hunde: 0});
+  callar(false); S.piso.a = piso(S.x.a); ir({hunde: 0});
   if (vuelo) pocas.forEach(volar);
   gesto([[vuelo, {alzaI: 1, miraX: -.5, miraY: -1}], ...pocas.map((id, i) => mostrar(id, i < pocas.length - 1 ? 130 : premio ? 350 : 1300))], premio ? () => { lanzar(); } : null);
   if (frase || perdona) setTimeout(() => { if (listo && total === n) decir(perdona ? FRASES.perdon : frase, premio || cruza(MIN) ? 3600 : 2200); }, vuelo + pocas.length * 130);
@@ -367,7 +381,7 @@ function aparecer(saluda) {
   caminar(x, 0, () => { saludar(); decir(FRASES.hola, 2600); });
 }
 function irse() {
-  callar(); guardar(true); clearTimeout(tGesto); pesoNormal(); clearTimeout(tSueno); listo = false;
+  const conTeclado = document.activeElement === esconder; callar(false); guardar(true); if (conTeclado) llamar.focus({preventScroll: true}); clearTimeout(tGesto); pesoNormal(); clearTimeout(tSueno); listo = false;
   const fin = () => { caja.hidden = true; document.documentElement.classList.remove("con-bruki"); caminando = ocupado = false; };
   if (menos.matches) fin(); else caminar(caja.dataset.lado === "der" ? innerWidth + 20 : -ancho - 20, 0, fin);
 }
@@ -377,10 +391,13 @@ function guardar(escondido) { llamar.hidden = !escondido; try { escondido ? loca
 llamar.addEventListener("click", () => { guardar(false); aparecer(true); });
 esconder.addEventListener("click", irse);
 let iToque = 0;
-toca.addEventListener("click", () => { if (arrastro) { arrastro = false; return; } if (!listo || caminando) return; actividad();
+toca.addEventListener("click", () => { if (arrastro) arrastro = false; else tocar(); });
+function tocar() {
+  if (!listo || caminando) return; actividad();
   if (ahora() - vezToque < 1500) molestar(.2); vezToque = ahora();
   if (enojado) { taimarse(); decir(FRASES.enojo, 3000, true); return; }
-  const i = iToque++ % FRASES.toque.length; (i === 1 ? lanzar : i ? saltar : saludar)(); decir(FRASES.toque[i], 4200, true); });
+  const i = iToque++ % FRASES.toque.length; (i === 1 ? lanzar : i ? saltar : saludar)(); decir(FRASES.toque[i], 4200, true);
+}
 
 let escondido = false; try { escondido = localStorage.getItem("mrb-bruki") === "0"; } catch {}
 if (escondido) llamar.hidden = false; else setTimeout(() => aparecer(scrollY < 200), 900);

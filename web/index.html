@@ -238,6 +238,8 @@ p a{position:relative}p a::after{content:"";position:absolute;inset:-10px -4px}
 .retracto small{display:block;font:400 .93rem/1.5 var(--f-body);color:var(--muted);margin-top:4px}
 .falta{color:#A3211B;font-weight:600;font-size:.92rem;margin-top:6px}
 .box [aria-invalid=true]{border-color:#A3211B}
+.quizas{font-size:.92rem;line-height:1.45;margin-top:6px}.quizas:empty{margin:0}
+.quizas button{padding:12px 0;border:0;background:none;color:var(--brown);font:600 .92rem/1.2 var(--f-body);text-decoration:underline;text-underline-offset:3px;text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .alergia{margin-top:18px;color:var(--muted);font-size:.93rem;line-height:1.5}
 .alergia b{display:block}
 .alergia b{color:var(--ink)}
@@ -515,7 +517,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <div><label for="nombre">Nombre</label>
             <input id="nombre" type="text" maxlength="60" autocomplete="name" placeholder="Tu nombre"></div>
             <div data-modo="web" hidden><label for="correo">Correo</label>
-            <input id="correo" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.cl"></div>
+            <input id="correo" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.cl"><p class="quizas" id="quizas" role="status"></p></div>
             <div data-modo="ig"><label for="cuando">Día</label>
             <input id="cuando" type="text" maxlength="60" autocomplete="off" placeholder="Ej: viernes" aria-describedby="cuandoNota"></div>
             <div class="ancho" data-modo="web" hidden><label for="contacto">Tu Instagram o celular</label>
@@ -546,7 +548,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
           </div>
           <div class="actions" data-modo="ig">
             <button class="btn" id="copy" type="button">Copiar pedido</button>
-            <a class="btn ghost ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Abrir Instagram</a>
+            <a class="btn ghost ig-dm" id="abrirIg" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Abrir Instagram</a>
             <button class="enlace" type="button" id="volverWeb" data-cambiar="web" hidden>Pedir en la página</button>
             <button class="vaciar" type="button" data-vaciar>Vaciar pedido</button>
           </div>
@@ -870,8 +872,16 @@ function render(){
       (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
       `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: ${entrega.selectedOptions[0].text}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${[direccion,referencia].map(e=>e.value.trim()).filter(Boolean).join(", ")}\nDía: ${cuando.value.trim()}`
     : "";
-  decir("");pintarMix();
+  decir(pintarCopia());pintarMix();
   if(typeof updateBar==="function")updateBar();
+}
+/* Lo que se copió para Instagram: si el pedido cambia después, hay que copiarlo otra vez */
+let copiado="";
+function pintarCopia(){
+  const m=$("msg").value,listo=Boolean(m)&&m===copiado,cambio=Boolean(copiado&&m)&&!listo;
+  $("copy").textContent=listo?"Copiado ✓":cambio?"Copiar de nuevo":"Copiar pedido";
+  $("copy").classList.toggle("ghost",listo);$("abrirIg").classList.toggle("ghost",!listo);
+  return cambio&&modo==="ig"?"Tu pedido cambió. Cópialo de nuevo antes de enviarlo.":"";
 }
 let pedirVisible=false;
 try{new IntersectionObserver(es=>{pedirVisible=es[0].isIntersecting;updateBar()},{threshold:.15}).observe(document.getElementById("pedir"))}catch(e){}
@@ -887,7 +897,7 @@ function updateBar(){
 const $=id=>document.getElementById(id);
 const contacto=$("contacto"),correo=$("correo"),promos=$("promos"),toast=$("toast"),confirmar=$("confirmar");
 /* `mal`: es un error, y va en rojo como los avisos junto a los campos */
-function decir(t,mal=false){const e=$("toast");e.textContent=t;e.classList.toggle("mal",mal);if(mal&&t)e.scrollIntoView({block:"nearest"})}
+function decir(t,mal=false){const e=$("toast");if(e.textContent!==t)e.textContent=t;e.classList.toggle("mal",mal);if(mal&&t)e.scrollIntoView({block:"nearest"})}
 const fechaLarga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
 const hh=h=>String(h).padStart(2,"0")+":00";
 const parteDia=(f,o)=>new Intl.DateTimeFormat("es-CL",{...o,timeZone:"UTC"}).format(new Date(f+"T12:00:00Z")).replace(".","");
@@ -1018,7 +1028,7 @@ async function pedirCuenta(metodo,cuerpo){
 }
 function ponerCuenta(c,pisar){
   cuenta=c;
-  $("cuentaAbrir").hidden=!!c;$("cuentaDentro").hidden=!c;correo.readOnly=!!c;
+  $("cuentaAbrir").hidden=!!c;$("cuentaDentro").hidden=!c;correo.readOnly=!!c;$("quizas").textContent="";
   if(c){
     $("cuentaForm").hidden=true;$("cuentaNombre").textContent=c.nombre.split(" ")[0];
     const vacia=!direccion.value;
@@ -1094,30 +1104,67 @@ function limpiarFalta(donde){
     if(CAMPOS[d].matches("input")){CAMPOS[d].removeAttribute("aria-invalid");CAMPOS[d].removeAttribute("aria-errormessage")}
   });
 }
+function marcarFalta(donde,texto,alerta){
+  const e=CAMPOS[donde],p=document.createElement("p");
+  p.className="falta";p.id="falta-"+donde;if(alerta)p.role="alert";
+  e.after(p);p.textContent=texto;
+  if(e.matches("input")){e.setAttribute("aria-invalid","true");e.setAttribute("aria-errormessage",p.id)}
+}
 /* Marca todo lo que falta de una vez y lleva a lo primero */
 function avisarEn(...avisos){
   limpiarFalta();decir("");
-  avisos.forEach(([donde,texto],i)=>{
-    const e=CAMPOS[donde],p=document.createElement("p");
-    p.className="falta";p.id="falta-"+donde;if(!i)p.role="alert";
-    e.after(p);p.textContent=texto;
-    if(e.matches("input")){e.setAttribute("aria-invalid","true");e.setAttribute("aria-errormessage",p.id)}
-  });
+  avisos.forEach(([donde,texto],i)=>marcarFalta(donde,texto,!i));
   const [donde]=avisos[0],e=CAMPOS[donde];
   (donde==="dia"?e.querySelector("input:not(:disabled)"):e)?.focus({preventScroll:true});$("falta-"+donde).scrollIntoView({block:"center"});
 }
 ["input","change"].forEach(t=>$("pedir").addEventListener(t,e=>{const d=e.target.name==="dia"?"dia":e.target.id;if(CAMPOS[d])limpiarFalta(d)}));
+/* Lo que está mal escrito, no lo que falta: eso se dice al confirmar */
+const malEscrito={
+  direccion(){const c=lugar().direccion;return c&&tramos&&c.length<5?"Escribe tu dirección completa: calle y número.":""},
+  correo(){return correo.value.trim()&&!correo.validity.valid?"Ese correo está incompleto. Ejemplo: nombre@correo.cl":""}
+};
+/* Un dominio casi igual a uno conocido suele ser un error de tipeo. Se ofrece el correcto, sin obligar */
+const DOMINIOS=["gmail.com","hotmail.com","outlook.com","icloud.com","yahoo.com","live.com","hotmail.cl","outlook.cl","live.cl","yahoo.es","hotmail.es","outlook.es","mail.com","email.com","ymail.com","me.com","mac.com","msn.com","gmx.com"];
+function unaLetra(a,b){
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const x=a.slice(i),y=b.slice(i);
+  return x.slice(1)===y||y.slice(1)===x||x.slice(1)===y.slice(1)||x.length>1&&x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2);
+}
+function correoProbable(mail){
+  const k=mail.lastIndexOf("@"),d=mail.slice(k+1).toLowerCase();
+  if(k<1||DOMINIOS.includes(d))return "";
+  const bien=d.startsWith("gmail.")?"gmail.com":DOMINIOS.slice(0,12).find(x=>unaLetra(d,x));
+  return bien?mail.slice(0,k+1)+bien:"";
+}
+let correoVisto="";
+function ofrecerCorreo(){
+  const mail=correo.value.trim(),otro=correo.readOnly||!correo.validity.valid?"":correoProbable(mail);
+  $("quizas").textContent="";
+  if(!otro)return false;
+  const b=document.createElement("button");b.type="button";b.textContent=otro;
+  b.addEventListener("click",()=>{correo.value=otro;$("quizas").textContent="";decir("");guardarDatos();correo.focus({preventScroll:true})});
+  $("quizas").append("¿Quisiste escribir ",b,"?");
+  const nuevo=correoVisto!==mail;correoVisto=mail;return nuevo;
+}
+correo.addEventListener("input",()=>{$("quizas").textContent="";decir("")});
+/* Con una pausa: si alguien pasa directo a tocar un botón, el aviso no se lo mueve */
+Object.keys(malEscrito).forEach(d=>CAMPOS[d].addEventListener("blur",()=>setTimeout(()=>{
+  if(enviando||document.activeElement===CAMPOS[d]||$("falta-"+d))return;
+  const texto=malEscrito[d]();if(texto)marcarFalta(d,texto,true);else if(d==="correo")ofrecerCorreo();
+},250)));
 
 let intento={};
 confirmar.addEventListener("click",async()=>{
   if(enviando)return;
   const {n}=calc();
-  const calle=lugar().direccion,mail=correo.value.trim();
+  const calle=lugar().direccion,mail=correo.value.trim(),mal={direccion:malEscrito.direccion(),correo:malEscrito.correo()};
   const falta=[[n>=MINIMO,"pedido",`El pedido mínimo es de ${MINIMO} galletas.`],[n<=TIENDA.MAXIMO,"pedido",`En la página se piden hasta ${TIENDA.MAXIMO} galletas. Para más, escríbenos por Instagram.`],[fecha,"dia","Elige el día de entrega."],
-    [calle&&(!tramos||calle.length>=5),"direccion",calle?"Escribe tu dirección completa: calle y número.":"Falta tu dirección."],[nombre.value.trim(),"nombre","Falta tu nombre."],
-    [mail&&correo.validity.valid,"correo",mail?"Ese correo está incompleto. Ejemplo: nombre@correo.cl":"Falta tu correo."],[contacto.value.trim(),"contacto","Falta tu Instagram o celular."]].filter(x=>!x[0]).map(x=>x.slice(1));
+    [calle&&!mal.direccion,"direccion",mal.direccion||"Falta tu dirección."],[nombre.value.trim(),"nombre","Falta tu nombre."],
+    [mail&&!mal.correo,"correo",mal.correo||"Falta tu correo."],[contacto.value.trim(),"contacto","Falta tu Instagram o celular."]].filter(x=>!x[0]).map(x=>x.slice(1));
   if(falta.length){avisarEn(...falta);return}
   limpiarFalta();
+  /* A ese correo llegan los datos para pagar: se pregunta una vez, y si está bien se confirma igual */
+  if(ofrecerCorreo()){decir("Revisa tu correo. Si está bien escrito, confirma de nuevo.",true);$("quizas").scrollIntoView({block:"center"});return}
   if(tramos&&!cot){
     /* nadie confirma sin haber visto el total con su envío */
     decir("Calculando tu envío…");await cotizar();
@@ -1266,7 +1313,7 @@ document.getElementById("copy").addEventListener("click",()=>{
   const {n}=calc();
   if(n<MINIMO){decir(`El pedido mínimo es de ${MINIMO} galletas. Te ${MINIMO-n===1?"falta":"faltan"} ${gal(MINIMO-n)}.`,true);return}
   const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
-  const ok=()=>decir("Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":""));
+  const texto=ta.value,ok=()=>{copiado=texto;if(pintarCopia())return render();decir("Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":""))};
   const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();decir("Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram.")};
   try{navigator.clipboard.writeText(ta.value).then(ok,fallback)}catch(e){fallback()}
 });
@@ -1276,7 +1323,7 @@ document.querySelectorAll("[data-vaciar]").forEach(b=>b.addEventListener("click"
     PRODUCTS.forEach(p=>{const q=Math.min(eran[p.id]||0,tope(p.id));if(q)cart[p.id]=q});
     campos.forEach((e,i)=>e.value=textos[i]);promos.checked=promo;guardarDatos();cotizar();
   });
-  for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");contacto.value=correo.value="";promos.checked=false;olvidarDatos();if(cuenta)ponerCuenta(cuenta,true);else cotizar();render();document.getElementById("tuPedido").focus()}));
+  copiado="";$("quizas").textContent="";for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");contacto.value=correo.value="";promos.checked=false;olvidarDatos();if(cuenta)ponerCuenta(cuenta,true);else cotizar();render();document.getElementById("tuPedido").focus()}));
 
 document.querySelectorAll(".ig-handle").forEach(e=>e.textContent="@"+IG);
 document.querySelectorAll(".ig-link").forEach(a=>a.href="https://instagram.com/"+IG);

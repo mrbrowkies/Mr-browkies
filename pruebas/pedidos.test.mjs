@@ -38,6 +38,8 @@ globalThis.fetch = async (url, o) => {
     return r(sumup.cobros[id]);
   }
   if (google.falla) return new Response("", { status: 500 });
+  if (u.host === "maps.googleapis.com") google.consultas = (google.consultas ?? 0) + 1;
+  if (u.host === "maps.googleapis.com" && google.segun) return r({ status: "OK", results: [google.segun(u.searchParams.get("address"))].filter(Boolean) });
   if (u.host === "maps.googleapis.com") return r(google.tipos ? { status: "OK", results: [{ types: google.tipos, formatted_address: "Calle 1, La Serena, Chile", address_components: [{ long_name: google.comuna, types: ["locality", "political"] }, { long_name: "Coquimbo", types: ["administrative_area_level_1", "political"] }, ...(google.numero ? [{ long_name: google.numero, types: ["street_number"] }] : [])], geometry: { location: { lat: -29.9, lng: -71.2 } } }] } : { status: "ZERO_RESULTS", results: [] });
   if (u.host === "routes.googleapis.com" && /optimizeWaypointOrder/.test(o.body)) { const b = google.ruta = JSON.parse(o.body); return r({ routes: [{ distanceMeters: 18400, duration: "2700s", optimizedIntermediateWaypointIndex: b.intermediates.length > 1 ? b.intermediates.map((_, i) => i).reverse() : [-1] }] }); }
   if (u.host === "routes.googleapis.com") return r({ routes: [{ distanceMeters: google.metros }] });
@@ -770,6 +772,36 @@ test("una dirección de otra ciudad no pasa como Coquimbo por el nombre de la re
   assert.equal((await cotizar({ comuna: "Coquimbo" })).estado, "no_ubicada");
   google.comuna = "Coquimbo";
   assert.equal((await cotizar({ comuna: "Coquimbo" })).estado, "ok");
+});
+
+test("sin decir la comuna, la descubre con la dirección", async () => {
+  await db.guardarAjustes({ partida: "Calle secreta 123, Coquimbo" });
+  const lugar = (comuna, x = {}) => ({ types: [x.calle ? "route" : "street_address"], formatted_address: `Calle 1, ${comuna}, Chile`, partial_match: x.parcial, geometry: { location: { lat: -29.9, lng: -71.2 } },
+    address_components: [{ long_name: comuna, types: ["locality", "political"] }, { long_name: "Coquimbo", types: ["administrative_area_level_1", "political"] }] });
+  const en = (serena, coquimbo, otra) => { google.segun = a => a.includes(", La Serena, Región") ? serena : a.includes(", Coquimbo, Región") ? coquimbo : otra; };
+  const sin = (direccion = "Calle 1") => cotizar({ direccion, comuna: "" });
+  try {
+    en(null, lugar("Coquimbo"));
+    const r = await sin(); assert.equal(r.estado, "ok"); assert.equal(r.comuna, "Coquimbo");
+    /* La cotización vale para la comuna que descubrió, y no para la otra */
+    const con = comuna => pedir(req(pedido({ direccion: "Calle 1", comuna, cotizacion: r.cotizacion, total: 12800 + r.precio })));
+    assert.equal((await con("La Serena")).status, 409); assert.equal((await con("Coquimbo")).status, 201); assert.equal((await con("")).status, 400);
+    en(lugar("La Serena"), lugar("Coquimbo", { calle: true })); assert.equal((await sin()).comuna, "La Serena");
+    en(lugar("La Serena", { parcial: true }), lugar("Coquimbo")); assert.equal((await sin()).comuna, "Coquimbo");
+    en(lugar("La Serena"), lugar("Coquimbo")); assert.deepEqual(await sin(), { estado: "elegir" });
+    assert.equal((await sin("Calle 1, La Serena")).comuna, "La Serena");
+    en(null, null); assert.equal((await sin()).estado, "no_ubicada");
+    en(lugar("La Serena", { parcial: true }), null, lugar("Santiago")); assert.deepEqual(await sin("Calle 1, Santiago, Chile"), { estado: "fuera", maximo: 20, ciudad: "Santiago" });
+    for (const c of ["Ovalle", "Vicuña", "Andacollo"]) { en(null, null, lugar(c)); assert.equal((await sin(`Calle 1, ${c.normalize("NFD").replace(/[\u0300-\u036f]/g, "")}, Región de Coquimbo`)).ciudad, c); }
+    /* Google ubica Ovalle aunque se le pida Coquimbo: no recibe precio, ni con la comuna elegida a mano */
+    en(lugar("Ovalle"), lugar("Ovalle"), lugar("Ovalle")); assert.equal((await sin("Calle 1, Ovalle")).estado, "fuera"); assert.equal((await cotizar({ comuna: "Coquimbo" })).estado, "no_ubicada");
+    /* Tongoy es de la comuna de Coquimbo, pero queda lejos */
+    const tongoy = lugar("Tongoy"); tongoy.address_components.push({ long_name: "Coquimbo", types: ["administrative_area_level_3", "political"] });
+    google.metros = 45000; en(null, tongoy, tongoy); assert.deepEqual(await sin("Calle 1, Tongoy"), { estado: "fuera", maximo: 20 }); google.metros = 8200;
+    /* Un sector de aquí no es otra ciudad, y sin nada al final no se consulta de más */
+    en(lugar("La Serena", { parcial: true }), null, lugar("La Serena")); assert.equal((await sin("Calle 1, La Florida")).estado, "ok");
+    en(null, null, lugar("Santiago")); google.consultas = 0; assert.equal((await sin("Calle Santiago 12")).estado, "no_ubicada"); assert.equal(google.consultas, 2);
+  } finally { google.segun = null; google.metros = 8200; }
 });
 
 test("reintentar una suma de stock no la repite, y el máximo vacío no se guarda", async () => {

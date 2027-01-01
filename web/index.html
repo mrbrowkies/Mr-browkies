@@ -216,8 +216,11 @@ p a{position:relative}p a::after{content:"";position:absolute;inset:-10px -4px}
 .campos .ancho{grid-column:1/-1}
 .ship form{margin:14px 0 4px}.ship label{font-weight:600;font-size:.93rem;color:var(--ink)}
 .ship input,.ship select{min-width:0;width:100%;border-radius:14px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 1rem/1.5 var(--f-body);padding:10px 12px}
-.ve-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0 10px}
-.ve-fila~.envio-nota{margin-top:12px}@media(max-width:360px){.ve-fila{grid-template-columns:minmax(0,1fr)}}
+.ship .otra-zona{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.otra-zona b{font-weight:600}.otra-zona a{color:var(--brown);font-weight:600}
+.ve-fila .btn{justify-content:center}
+.ve-fila{display:grid;gap:8px;margin:6px 0 10px}
+.ve-fila~.envio-nota{margin-top:12px}
 .ship input::placeholder{color:#7A665D;opacity:1}
 .nota{color:var(--muted);font-size:.85rem;line-height:1.45;margin-top:10px}
 .vermsg.vermsg{margin-top:4px;padding-block:0;border:0}
@@ -292,6 +295,14 @@ p a{position:relative}p a::after{content:"";position:absolute;inset:-10px -4px}
 .envio-nota{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--beige);font-size:.92rem;line-height:1.45}
 .envio-nota b{font:700 1.15rem/1.2 var(--f-head)}
 .envio-nota .sin-numero{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-weight:600}
+.comunas{display:flex;gap:8px;margin-top:10px}
+.comunas button,.comunas a{flex:1;display:grid;place-items:center;text-decoration:none;min-height:44px;padding:8px 10px;border:1.5px solid var(--brown);border-radius:12px;background:#fff;color:var(--brown);font:700 1rem/1.2 var(--f-head);cursor:pointer}
+.comunas button[aria-pressed=true],.comunas a:first-child{background:var(--brown);color:#fff}
+.otra-comuna{display:block;min-height:40px;margin-top:2px;padding:0;border:0;background:none;color:var(--brown);font:600 .88rem/1.3 var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.envio-nota:focus{outline:0}
+.envio-nota .lejos-titulo{display:block;margin-bottom:4px}
+.envio-nota small.lejos-listo{margin-top:8px;font-weight:600;color:var(--ink)}
+.envio-nota small.lejos-listo:empty{display:none}
 .envio-nota small{display:block;font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
 .box .acepto{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.45;cursor:pointer}
 .box .acepto input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--brown)}
@@ -495,14 +506,9 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <p class="nota">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Puedes pedir cualquier día de la semana, a más tardar el día anterior.</p>
           </fieldset>
           <div class="campos">
-            <div class="ancho"><label for="entrega">Entrega</label>
-            <select id="entrega">
-              <option value="La Serena">Envío a La Serena</option>
-              <option value="Coquimbo">Envío a Coquimbo</option>
-            </select></div>
             <div class="ancho"><label for="direccion">Dirección</label>
             <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector" aria-describedby="envioNota">
-            <p class="envio-nota" id="envioNota" role="status" hidden></p></div>
+            <p class="envio-nota" id="envioNota" role="status" tabindex="-1" hidden></p></div>
             <div class="ancho"><label for="referencia">Depto, block o referencia (opcional)</label>
             <input id="referencia" type="text" maxlength="80" autocomplete="address-line2" placeholder="Ej: depto 302, portón café"></div>
             <div><label for="nombre">Nombre</label>
@@ -550,11 +556,11 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <form id="verEnvio" novalidate hidden>
               <label for="veDireccion">¿Cuánto cuesta a tu dirección?</label>
               <div class="ve-fila"><input id="veDireccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle y número" aria-describedby="veNota">
-              <select id="veComuna" aria-label="Comuna"><option>La Serena</option><option>Coquimbo</option></select></div>
-              <button class="btn ghost">Ver mi envío</button>
-              <p class="envio-nota" id="veNota" role="status" hidden></p>
+              <button class="btn ghost">Ver mi envío</button></div>
+              <p class="envio-nota" id="veNota" role="status" tabindex="-1" hidden></p>
             </form>
             <ul class="tramos" id="tramos" hidden></ul>
+            <p class="otra-zona"><b>¿Otra comuna o región?</b> Escríbenos por <a class="ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Instagram</a><span data-wsp hidden> o <a class="wsp" target="_blank" rel="noopener" data-texto="Hola, quiero saber si pueden enviarme galletas a otra comuna.">WhatsApp</a></span> y lo coordinamos.</p>
           </div>
         </div>
       </div>
@@ -575,7 +581,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
   <section class="faq" id="faq">
     <div class="wrap">
       <div class="sec-head"><div><h2>Antes de pedir</h2></div></div>
-      <details><summary>¿Adónde y cuándo entregan?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en <a href="#envios">Envíos</a> o en tu pedido y te decimos cuánto es. Llegamos hasta <span id="maximoKm">20</span> km.</span></p><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
+      <details><summary>¿Adónde y cuándo entregan?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en <a href="#envios">Envíos</a> o en tu pedido y te decimos cuánto es. Llegamos hasta <span id="maximoKm">20</span> km. Si estás más lejos, en otra comuna o en otra región, escríbenos y vemos si podemos enviarte.</span></p><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
       <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p><p id="faqPlazo" hidden></p><p>Puedes tener hasta 2 pedidos sin pagar a la vez.</p></details>
       <details><summary>¿Puedo cancelar o cambiar el día?</summary><p>Sí, hasta el día anterior a la entrega. Si cancelas, te devolvemos todo, incluido el envío. El mismo día ya no hay devolución, porque tus galletas ya están horneadas.</p><p>Si algo llega mal, equivocado o incompleto, escríbenos apenas lo notes, hasta 7 días después de recibirlo: te lo reponemos o te devolvemos el dinero, como prefieras. <a href="terminos/">Términos y condiciones</a></p></details>
@@ -746,8 +752,11 @@ function pintarMix(){
   const no=PRODUCTS.some(p=>!tope(p.id))?"Hoy falta un sabor":lleno()?"Llegaste al máximo":"";
   document.querySelectorAll(".add-mix").forEach(b=>{b.dataset.texto??=b.textContent;b.disabled=Boolean(no||b.dataset.listo);b.textContent=b.dataset.listo?"¡Agregadas!":no||b.dataset.texto});
 }
-const entrega=document.getElementById("entrega");
-entrega.addEventListener("change",()=>{render();cotizar()});
+/* La comuna la descubre el mapa con la dirección. Aquí queda solo la que dijo el cliente: al elegirla o en su ficha */
+const COMUNAS=["La Serena","Coquimbo"];
+let dicha="";
+const entrega={get value(){return dicha},set value(v){dicha=COMUNAS.includes(v)?v:""}};
+const comuna=()=>cot?.comuna||dicha;
 const pago={get value(){return document.querySelector("[name=pago]:checked").value},set value(v){document.getElementById("pago-"+v).checked=true}};
 document.getElementById("pago").addEventListener("change",()=>{ponerPlazo();render()});
 /* stock de cada sabor; sin servidor no hay tope */
@@ -757,7 +766,7 @@ const tope=id=>stock?stock[id]??0:Infinity;
 const lleno=()=>modo==="web"&&calc().n>=TIENDA.MAXIMO;
 let modo="ig",dias=[],diasFirma="",fecha="",enviando=false,eligioIg=false;
 /* envío: `tramos` es null si se cobra aparte. `cot` es la respuesta para la dirección escrita */
-let tramos=null,cot=null;
+let tramos=null,cot=null,cargado=false;
 const cotizaciones=new Map();
 const datosCliente=["nombre","direccion","cuando","referencia"].map(id=>document.getElementById(id));
 datosCliente.forEach(el=>el.addEventListener("input",render));
@@ -845,7 +854,7 @@ function render(){
   document.getElementById("discount").textContent="−"+clp(desc);
   document.getElementById("envRow").hidden=envio===null;
   document.getElementById("envio").textContent=clp(envio||0);
-  const notaEnvio=envio!==null?"Envío incluido":!tramos?"Envío por pagar":["no_ubicada","sin_mapa"].includes(cot?.estado)?"+ envío por confirmar":"+ envío según tu dirección";
+  const notaEnvio=envio!==null?"Envío incluido":!tramos?"Envío por pagar":cot?.estado==="fuera"?"Envío por coordinar":["no_ubicada","sin_mapa","elegir"].includes(cot?.estado)?"+ envío por confirmar":"+ envío según tu dirección";
   ["totalNota","totalCercaNota"].forEach(id=>document.getElementById(id).textContent=notaEnvio);
   pintarTramos(envio);
   document.getElementById("totalRow").hidden=!n;
@@ -862,7 +871,7 @@ function render(){
   document.getElementById("msg").value = okMin
     ? `¡Hola Mr Browkies! Quiero hacer este pedido:\n${lines.map(({p,q})=>`• ${q} × ${p.name} (${clp(q*p.price)})`).join("\n")}\n`+
       (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
-      `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: ${entrega.selectedOptions[0].text}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${[direccion,referencia].map(e=>e.value.trim()).filter(Boolean).join(", ")}\nDía: ${cuando.value.trim()}`
+      `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: Envío${comuna()?" a "+comuna():""}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${[direccion,referencia].map(e=>e.value.trim()).filter(Boolean).join(", ")}\nDía: ${cuando.value.trim()}`
     : "";
   decir(pintarCopia());pintarMix();
   if(typeof updateBar==="function")updateBar();
@@ -969,16 +978,19 @@ function pintarEnvio(calculando){
   for(const e of [$("envioNota"),ve])if(!e.hidden||e!==ve)escribirEnvio(e,calculando);
 }
 function escribirEnvio(e,calculando){
-  const ig='<a href="https://ig.me/m/'+IG+'" target="_blank" rel="noopener">Escríbenos por Instagram</a>'+(wsp?` o <a href="${wspLink("Hola, quiero saber si llegan a mi dirección.")}" target="_blank" rel="noopener">por WhatsApp</a>`:"");
-  if(!tramos){e.hidden=true;return}
-  if(e.id==="envioNota")e.hidden=false;
+  /* El mensaje se arma al tocar, con lo que haya en el pedido en ese momento */
+  const escribir=`<span class="comunas">${wsp?`<a data-lejos="wsp" href="${wspLink("Hola")}" target="_blank" rel="noopener">WhatsApp</a>`:""}<a data-lejos="ig" href="https://ig.me/m/${IG}" target="_blank" rel="noopener">Instagram</a></span><small class="lejos-listo"></small>`;
+  const botones=`<span class="comunas" role="group" aria-label="Comuna">${COMUNAS.map(c=>`<button type="button" data-comuna="${c}" aria-pressed="${comuna()===c}">${c}</button>`).join("")}</span>`,aqui=e.id==="envioNota";
+  if(!tramos){e.hidden=!aqui||!cargado;if(aqui)e.innerHTML="¿En qué comuna recibes?"+botones;return}
+  if(aqui)e.hidden=false;
   e.innerHTML=calculando?"Calculando tu envío…":!cot?"Escribe tu dirección y te mostramos el valor del envío.":{
-    ok:()=>`<b>Envío: ${clp(cot.precio)}</b><small>Hasta ${String(cot.hasta).replace(".",",")} km · <span class="ubicada"></span></small>${cot.sin_numero?`<span class="sin-numero">${/\d/.test(cot.escrita)?"Encontramos la calle, pero no el número. Revísalo. Si está bien, sigue igual.":"Falta el número. Agrégalo para que lleguemos bien."}</span>`:""}`,
-    fuera:()=>`Esa dirección queda a más de ${String(cot.maximo).replace(".",",")} km. ${ig} y vemos si podemos llegar.`,
-    no_ubicada:()=>`No encontramos esa dirección en ${entrega.value}. Revisa la calle y el número. ${e.id==="veNota"?"":"También puedes confirmar así, y te escribiremos con el valor del envío."}`,
-    sin_mapa:()=>e.id==="veNota"?"No pudimos calcularlo ahora. Mira la tabla o inténtalo en un momento.":"No pudimos calcular tu envío. Puedes confirmar igual, y te escribiremos con el valor."
+    ok:()=>`<b>Envío a ${cot.comuna}: ${clp(cot.precio)}</b><small>Hasta ${String(cot.hasta).replace(".",",")} km · <span class="ubicada"></span></small>${cot.sin_numero?`<span class="sin-numero">${/\d/.test(cot.escrita)?"Encontramos la calle, pero no el número. Revísalo. Si está bien, sigue igual.":"Falta el número. Agrégalo para que lleguemos bien."}</span>`:""}<button type="button" class="otra-comuna" data-comuna="${COMUNAS.find(c=>c!==cot.comuna)}">¿Es en ${COMUNAS.find(c=>c!==cot.comuna)}?</button>`,
+    elegir:()=>`Esa calle está en las dos comunas. ¿Cuál es la tuya?${botones}`,
+    fuera:()=>`<b class="lejos-titulo">Coordinemos tu entrega</b>${cot.ciudad?`<span class="ubicada"></span> queda`:`Esa dirección queda a más de ${String(cot.maximo).replace(".",",")} km,`} fuera de nuestro reparto habitual. Escríbenos y vemos contigo si podemos enviarte y cuánto cuesta. El mensaje ya lleva tu dirección${calc().n?" y tus galletas":""}.${escribir}`,
+    no_ubicada:()=>`No encontramos esa dirección${dicha?" en "+dicha:""}. Revisa la calle y el número, y si es en otra ciudad, agrégala. ${aqui?"Si está bien, elige tu comuna y confirma así: te escribiremos con el valor del envío."+botones:""}`,
+    sin_mapa:()=>aqui?"No pudimos calcular tu envío. Elige tu comuna y confirma igual: te escribiremos con el valor."+botones:"No pudimos calcularlo ahora. Mira la tabla o inténtalo en un momento."
   }[cot.estado]();
-  if(!calculando&&cot?.estado==="ok")e.querySelector(".ubicada").textContent=cot.direccion;
+  const u=!calculando&&e.querySelector(".ubicada");if(u)u.textContent=cot.direccion||cot.ciudad;
 }
 async function cotizar(){
   clearTimeout(tEnvio);
@@ -995,13 +1007,30 @@ async function cotizar(){
   if(k!==JSON.stringify(lugar()))return;
   cot=c.sin_numero?{...c,escrita:l.direccion}:c;pintarEnvio();render();
 }
-direccion.addEventListener("input",()=>{clearTimeout(tEnvio);cot=null;pintarEnvio();render();if(/\d/.test(direccion.value))tEnvio=setTimeout(cotizar,1200)});
+/* Fuera del reparto: se coordina por interno, con un mensaje que ya dice adónde y qué */
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-lejos]");if(!a)return;
+  const pide=PRODUCTS.filter(p=>cart[p.id]).map(p=>`${cart[p.id]} ${p.name}`).join(", ");
+  const t=`Hola, quiero ${pide?"hacer un pedido":"saber si pueden enviarme galletas"} a una dirección fuera de su reparto.\nDirección: ${lugar().direccion}${pide?"\nGalletas: "+pide:""}\n¿Podemos coordinar la entrega?`;
+  if(a.dataset.lejos==="wsp"){a.href=wspLink(t);return}
+  const nota=a.closest(".envio-nota").querySelector(".lejos-listo");
+  try{navigator.clipboard.writeText(t).then(()=>nota.textContent="Copiamos tu mensaje. Pégalo en el chat de Instagram.",()=>{})}catch(x){}
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-comuna]");if(!b)return;
+  const nota=b.closest(".envio-nota");
+  entrega.value=b.dataset.comuna;guardarDatos();limpiarFalta("comuna");cotizar();
+  /* El botón se vuelve a dibujar: el foco queda en el recuadro */
+  nota.focus({preventScroll:true});
+});
+direccion.addEventListener("input",()=>{clearTimeout(tEnvio);cot=null;dicha="";pintarEnvio();render();if(/\d/.test(direccion.value))tEnvio=setTimeout(cotizar,1200)});
 direccion.addEventListener("change",cotizar);
 /* Para saber el envío sin armar un pedido: la dirección queda puesta para cuando lo armen */
 $("verEnvio").addEventListener("submit",e=>{
   e.preventDefault();const v=$("veDireccion").value.trim(),nota=$("veNota");
   if(v.length<5){nota.hidden=false;nota.textContent="Escribe tu calle y número.";$("veDireccion").focus();return}
-  direccion.value=v;entrega.value=$("veComuna").value;guardarDatos();cotizar();
+  if(direccion.value.trim()!==v)dicha="";
+  direccion.value=v;guardarDatos();cotizar();
 });
 $("veDireccion").addEventListener("input",()=>{if(cot){cot=null;pintarEnvio();render()}$("veNota").hidden=true});
 /* Con el envío ya calculado, la tabla de tramos sobra */
@@ -1009,7 +1038,7 @@ function pintarTramos(envio){
   const vacio=envio===null&&!calc().n;
   $("tramos").hidden=!tramos||envio!==null||vacio&&cot?.estado==="ok";
   /* Con galletas elegidas, la dirección se escribe en el pedido */
-  if($("verEnvio").hidden!==(!tramos||!vacio)){$("verEnvio").hidden=!tramos||!vacio;$("veDireccion").value=direccion.value;$("veComuna").value=entrega.value}
+  if($("verEnvio").hidden!==(!tramos||!vacio)){$("verEnvio").hidden=!tramos||!vacio;$("veDireccion").value=direccion.value}
   $("tramosTexto").textContent=envio!==null?`El envío a tu dirección cuesta ${clp(envio)} y ya está en tu total.`:"El envío se suma a tu total según la distancia"+($("tramos").hidden?".":":");
 }
 function ponerTramos(t){
@@ -1081,7 +1110,7 @@ async function cargarDias(){
     document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
     document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
     stock=d.stock;
-    ponerWsp(d.whatsapp);ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();
+    ponerWsp(d.whatsapp);ponerTramos(d.tramos);activarCuentas(d.cuentas);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();cargado=true;if(!tramos)pintarEnvio();
     const menos=[];
     PRODUCTS.forEach(p=>{
       const q=tope(p.id),c=$("c-"+p.id);
@@ -1098,7 +1127,7 @@ async function cargarDias(){
 document.querySelectorAll("[data-cambiar]").forEach(b=>b.addEventListener("click",()=>{eligioIg=b.dataset.cambiar==="ig";ponerModo(b.dataset.cambiar)}));
 
 /* El aviso va junto a lo que falta: al final quedaría fuera de la pantalla */
-const CAMPOS={nombre,correo,contacto,direccion,dia:$("dias"),pedido:$("tuPedido")};
+const CAMPOS={nombre,correo,contacto,direccion,comuna:$("envioNota"),dia:$("dias"),pedido:$("tuPedido")};
 function limpiarFalta(donde){
   (donde?[donde]:Object.keys(CAMPOS)).forEach(d=>{
     $("falta-"+d)?.remove();
@@ -1116,7 +1145,7 @@ function avisarEn(...avisos){
   limpiarFalta();decir("");
   avisos.forEach(([donde,texto],i)=>marcarFalta(donde,texto,!i));
   const [donde]=avisos[0],e=CAMPOS[donde];
-  (donde==="dia"?e.querySelector("input:not(:disabled)"):e)?.focus({preventScroll:true});$("falta-"+donde).scrollIntoView({block:"center"});
+  (donde==="dia"?e.querySelector("input:not(:disabled)"):donde==="comuna"?e.querySelector("button"):e)?.focus({preventScroll:true});$("falta-"+donde).scrollIntoView({block:"center"});
 }
 ["input","change"].forEach(t=>$("pedir").addEventListener(t,e=>{const d=e.target.name==="dia"?"dia":e.target.id;if(CAMPOS[d])limpiarFalta(d)}));
 /* Lo que está mal escrito, no lo que falta: eso se dice al confirmar */
@@ -1155,12 +1184,13 @@ Object.keys(malEscrito).forEach(d=>CAMPOS[d].addEventListener("blur",()=>setTime
 },250)));
 
 let intento={};
+const FALTA_COMUNA="Elige si es en La Serena o en Coquimbo.";
 confirmar.addEventListener("click",async()=>{
   if(enviando)return;
   const {n}=calc();
   const calle=lugar().direccion,mail=correo.value.trim(),mal={direccion:malEscrito.direccion(),correo:malEscrito.correo()};
   const falta=[[n>=MINIMO,"pedido",`El pedido mínimo es de ${MINIMO} galletas.`],[n<=TIENDA.MAXIMO,"pedido",`En la página se piden hasta ${TIENDA.MAXIMO} galletas. Para más, escríbenos por Instagram.`],[fecha,"dia","Elige el día de entrega."],
-    [calle&&!mal.direccion,"direccion",mal.direccion||"Falta tu dirección."],[nombre.value.trim(),"nombre","Falta tu nombre."],
+    [calle&&!mal.direccion,"direccion",mal.direccion||"Falta tu dirección."],[comuna()||!calle||mal.direccion||tramos&&(!cot||cot.estado==="fuera"),"comuna",FALTA_COMUNA],[nombre.value.trim(),"nombre","Falta tu nombre."],
     [mail&&!mal.correo,"correo",mal.correo||"Falta tu correo."],[contacto.value.trim(),"contacto","Falta tu Instagram o celular."]].filter(x=>!x[0]).map(x=>x.slice(1));
   if(falta.length){avisarEn(...falta);return}
   limpiarFalta();
@@ -1170,11 +1200,12 @@ confirmar.addEventListener("click",async()=>{
     /* nadie confirma sin haber visto el total con su envío */
     decir("Calculando tu envío…");await cotizar();
     if(cot?.estado==="ok"){decir(`Sumamos el envío: tu total es ${clp(calc().total)}. Toca “${textoConfirmar()}” para seguir.`);return}
+    if(cot?.estado!=="fuera"&&!comuna()){avisarEn(["comuna",FALTA_COMUNA]);return}
     if(cot?.estado!=="fuera"){decir("No pudimos calcular tu envío. Revisa la dirección, o confirma igual y te escribiremos con el valor.",true);return}
   }
-  if(cot?.estado==="fuera"){avisarEn(["direccion",`Por ahora repartimos hasta ${cot.maximo} km. Escríbenos por Instagram y vemos si podemos llegar.`]);return}
+  if(cot?.estado==="fuera"){avisarEn(["direccion","Queda fuera de nuestro reparto. Escríbenos para coordinarlo."]);return}
   const {total}=calc();
-  const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),referencia:referencia.value.trim(),cotizacion:cot?.cotizacion,pago:pago.value};
+  const datos={items:{...cart},total,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),comuna:comuna(),referencia:referencia.value.trim(),cotizacion:cot?.cotizacion,pago:pago.value};
   /* misma clave al reintentar el mismo pedido: así no se duplica */
   const firma=JSON.stringify(datos);
   if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};

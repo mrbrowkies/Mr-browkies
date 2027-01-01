@@ -7,7 +7,7 @@ export class Aviso extends Error {
   constructor(mensaje, estado = 400, campo) { super(mensaje); this.estado = estado; this.campo = campo; }
 }
 
-const COMUNAS = ["La Serena", "Coquimbo"];
+export const COMUNAS = ["La Serena", "Coquimbo"];
 /* El efectivo es solo para los pedidos que anotas tú */
 const PAGOS = ["Transferencia", "Tarjeta", "Efectivo"];
 const texto = (v, max) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -28,10 +28,12 @@ export function correoLimpio(v) {
   return /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(t) ? t : null;
 }
 
-export function validarDireccion(b) {
+/* `buscar`: la comuna puede venir vacía y la descubre el mapa */
+export function validarDireccion(b, { buscar = false } = {}) {
   const direccion = texto(b?.direccion, 120);
   if (!direccion) throw new Aviso("Falta la dirección de entrega.");
-  if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.");
+  if (buscar && !b.comuna) return { direccion, comuna: "" };
+  if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.", 400, "comuna");
   return { direccion, comuna: b.comuna };
 }
 
@@ -61,7 +63,7 @@ export function validarPedido(b, { manual = false, envio = null } = {}) {
   if (!contacto && (!manual || texto(b.contacto, 60))) throw new Aviso("Escribe tu Instagram (@usuario) o tu celular (9 1234 5678).", 400, "contacto");
   if (!correo && (!manual || texto(b.correo, 120))) throw new Aviso("Ese correo está incompleto. Ejemplo: nombre@correo.cl", 400, "correo");
   if (!direccion && !manual) throw new Aviso("Falta la dirección de entrega.", 400, "direccion");
-  if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.");
+  if (!COMUNAS.includes(b.comuna)) throw new Aviso("Elige La Serena o Coquimbo.", 400, "comuna");
   if (!PAGOS.includes(b.pago) || (b.pago === "Efectivo" && !manual)) throw new Aviso("Elige un medio de pago. Si no ves el tuyo, recarga la página.");
   if (!esFecha(b.fecha)) throw new Aviso("Elige el día de entrega.", 400, "dia");
   if (!manual && b.total !== c.total) throw new Aviso("Los precios cambiaron. Recarga la página y revisa tu pedido.", 409);

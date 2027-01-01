@@ -26,20 +26,21 @@ const FRASES = {
 };
 /* ====================================== */
 
+const cel = matchMedia("(max-width:760px),(max-height:500px)");     // en el celular habla menos, cruza solo si tapa un botón y se aparta más
 const $ = id => document.getElementById(id), menos = matchMedia("(prefers-reduced-motion: reduce)"), lim = (x, a, b) => Math.min(b, Math.max(a, x)), ahora = () => performance.now();
 const Z = Bruki.brazos, CAFE = Bruki.CAFE, NEGRO = Bruki.NEGRO, CAJA = {x: 60, y: 195, w: 1080, h: 1205};   // lo que ocupa dentro del dibujo
 const LIENZO = {x: -260, y: -560, w: 1720, h: 2060};                  // lo que se pinta: más grande, para que quepan el sombrero en el aire y los brazos
 
 document.head.append(Object.assign(document.createElement("style"), {textContent: `
 .bruki{position:fixed;left:0;top:0;z-index:19;will-change:transform;--bw:132px;width:var(--bw);height:calc(var(--bw)*${CAJA.h / CAJA.w});pointer-events:none;user-select:none;-webkit-user-select:none}
-@media (max-width:760px){.bruki{--bw:92px}}
+@media (max-width:760px){.bruki{--bw:80px}}
 /* al final de la página queda espacio para que se pare sin tapar los enlaces */
 .con-bruki footer{padding-bottom:160px}@media (max-width:760px){.con-bruki footer{padding-bottom:116px}}
 .cartbar:not(.fuera)~footer{padding-bottom:110px}.con-bruki .cartbar:not(.fuera)~footer{padding-bottom:190px}
 @media (max-height:500px){.bruki{--bw:74px}.con-bruki footer{padding-bottom:96px}}
 @media print{.bruki{display:none}}
 .bruki canvas{position:absolute;display:block;max-width:none}
-.bruki-toca{position:absolute;left:12%;right:12%;top:4%;bottom:0;padding:0;border:0;border-radius:40%;background:none;cursor:grab;pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation}
+.bruki-toca{position:absolute;left:12%;right:12%;top:4%;bottom:0;padding:0;border:0;border-radius:40%;background:none;cursor:grab;pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none}
 .bruki.tomado{z-index:25}.tomado .bruki-toca{cursor:grabbing}
 .bruki-toca:focus-visible{outline:3px solid ${CAFE};outline-offset:2px}
 .bruki-dice{position:absolute;margin:0;bottom:42%;width:max-content;max-width:min(230px,calc(100vw - var(--bw) - 34px));background:${NEGRO};color:#fff;font:600 1rem/1.3 var(--f-head);padding:10px 15px;border-radius:18px;opacity:0;transform:translateY(6px) scale(.95);transition:opacity .2s,transform .3s var(--suave),visibility 0s .2s;visibility:hidden}
@@ -49,6 +50,7 @@ document.head.append(Object.assign(document.createElement("style"), {textContent
 .bruki-dice button{display:none;margin:2px 0 -6px;min-height:44px;padding:0;border:0;background:none;color:#F4E9D8;font:500 .88rem/1.2 var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;pointer-events:auto}
 .bruki-dice.toque button{display:block}
 .bruki-dice button:focus-visible{outline:2px solid #F4E9D8;outline-offset:-2px}
+@media (max-width:760px),(max-height:500px){.bruki-toca{left:2%;right:2%;top:-6px;border-radius:24px}.bruki-dice{font-size:.9rem;padding:7px 12px;border-radius:15px}}
 .bruki-vuela{position:fixed;left:0;top:0;z-index:22;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none}
 .bruki-vuelve{border:0;background:none;padding:0;min-height:44px;color:var(--brown);font:500 .9rem/1.3 var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.bruki-dice{transition:none}}`}));
@@ -58,7 +60,9 @@ caja.className = "bruki"; caja.dataset.lado = "der"; caja.hidden = true;
 caja.innerHTML = `<button type="button" class="bruki-toca" aria-label="Bruki, la mascota de Mr Browkies. Tócalo para que te salude."></button>
 <canvas aria-hidden="true"></canvas>
 <p class="bruki-dice"><span></span><button type="button">Esconder a Bruki</button></p>`;
-document.body.append(caja);
+const marca = document.createElement("i"); marca.setAttribute("aria-hidden", "true"); marca.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:0;visibility:hidden;pointer-events:none";
+document.body.append(marca, caja);
+const abajo = () => marca.getBoundingClientRect().top || innerHeight;   // dónde termina la pantalla: en el iPhone cambia al esconderse las barras de Safari, e innerHeight no siempre calza
 const [toca, lienzo, dice] = caja.children, ctx = lienzo.getContext("2d"), texto = dice.firstChild, esconder = dice.lastChild;
 
 /* Galletas planas, con los colores de la marca: [masa, chips] */
@@ -130,7 +134,8 @@ function pintar() {
   const dpr = Math.min(2, devicePixelRatio || 1), W = Math.ceil(LIENZO.w * e), H = Math.ceil(LIENZO.h * e), pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   if (lienzo.width !== pw || lienzo.height !== ph) { lienzo.width = pw; lienzo.height = ph; lienzo.style.cssText = `width:${W}px;height:${H}px;left:${(LIENZO.x - CAJA.x) * e}px;top:${(LIENZO.y - CAJA.y) * e}px`; }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph); ctx.save(); ctx.setTransform(e * dpr, 0, 0, e * dpr, -LIENZO.x * e * dpr, -LIENZO.y * e * dpr);
-  if (baja > 1) { ctx.beginPath(); ctx.rect(LIENZO.x, LIENZO.y, LIENZO.w, CAJA.y + CAJA.h - baja / e - LIENZO.y); ctx.clip(); }   // se asoma: lo que queda bajo el borde no se ve
+  const tras = !mano?.va && !vuelo && conBarra() ? 26 : 0;
+  if (baja > 1) { ctx.beginPath(); ctx.rect(LIENZO.x, LIENZO.y, LIENZO.w, CAJA.y + CAJA.h - (baja - tras) / e - LIENZO.y); ctx.clip(); }   // se asoma: lo que queda bajo el borde no se ve
   if (s("gira")) { ctx.translate(EJE.x, EJE.y); ctx.rotate(s("gira") * Math.PI / 180); ctx.translate(-EJE.x, -EJE.y); }
   const ala = Bruki.toma(s("sx"), s("sy"), s("sr"), .82), suelta = brazo(1, poseD()), t = lim(s("toma"), 0, 1);
   Bruki.pintar(ctx, {
@@ -229,42 +234,47 @@ const taimarse = () => { const l = caja.dataset.lado === "der" ? 1 : -1; gesto([
 let tDice = 0;
 const hablando = () => dice.classList.contains("va");
 function decir(t, ms = 2800, toque = false) {
-  texto.textContent = t; dice.classList.toggle("toque", toque); dice.classList.add("va"); ir({hunde: 0});
+  texto.textContent = t; dice.classList.toggle("toque", toque); dice.classList.add("va"); if (!mano?.va && !vuelo) ir({hunde: toque || !cel.matches ? 0 : Math.min(mira(caja.dataset.lado).hunde, .42)});
   clearTimeout(tDice); tDice = setTimeout(terminar, ms);
 }
 function callar(mueve = true) { clearTimeout(tDice); dice.classList.remove("va"); if (mueve) ubicar(); }
 function terminar() { if (dice.contains(document.activeElement)) tDice = setTimeout(terminar, 1500); else callar(); }   // con el teclado en “Esconder”, espera
 
-/* ---- dónde se para: en la esquina que menos estorbe. Si tapa texto o botones, solo se asoma ---- */
+/* ---- dónde se para: en la esquina, hundido justo lo que haga falta para no tapar textos ni botones ---- */
 let listo = false, caminando = false, mano = null, puesto = false;      // puesto: lo dejaron ahí a mano; se respeta hasta que se mueva la página
-const lugar = lado => lado === "izq" ? 8 : document.documentElement.clientWidth - ancho - 8;
+const conBarra = () => !$("cartbar").classList.contains("fuera");
+const lugar = lado => { const m = cel.matches && conBarra() ? 30 : 8; return lado === "izq" ? m : document.documentElement.clientWidth - ancho - m; };   // sobre la barra, más adentro: sus puntas son redondas
 function piso(x) {                                                    // encima de la barra del pedido o del aviso, si están
-  let y = innerHeight - 2;
+  const fin = abajo(); let y = fin - 2;
   for (const id of ["cartbar", "deshacer"]) { const b = $(id); if (!b || b.hidden || b.classList.contains("fuera")) continue;
-    const izq = b.offsetLeft, sube = id === "deshacer" && !$("cartbar").classList.contains("fuera") ? 78 : 0;
-    if (izq < x + ancho * .8 && izq + b.offsetWidth > x + ancho * .2) y = Math.min(y, b.offsetTop - sube + 2); }
+    const izq = b.offsetLeft, sube = id === "deshacer" && conBarra() ? 78 : 0, arriba = fin - (parseFloat(getComputedStyle(b).bottom) || 0) - b.offsetHeight;
+    if (izq < x + ancho * .8 && izq + b.offsetWidth > x + ancho * .2) y = Math.min(y, arriba - sube + 2); }
   return y;
 }
 const TOCABLE = "a,button,input,select,textarea,summary,label,output,.pill,.mix-price,.total,.sub,.lines,.toast";
-function estorbo(lado) {
-  const x = lugar(lado), y = piso(x), alto = ancho * 1.1; let c = 0, boton = false;
-  for (const fx of [.1, .5, .9]) for (const fy of [.1, .4, .7, .95]) {
-    const el = document.elementsFromPoint(x + ancho * fx, y - alto * (1 - fy)).find(n => !caja.contains(n) && !n.closest("#cartbar,#deshacer,.bruki-vuela"));
-    if (!el) continue;
-    if (el.closest(TOCABLE)) { c += 5; boton = true; } else if ([...el.childNodes].some(n => n.nodeType === 3 && n.data.trim())) c += 2; else if (el.tagName === "IMG") c += el.className === "logo" ? 4 : .5;
+function mira(lado) {                                                 // cuánto hundirse ahí, y si aun así queda sobre un botón
+  const x = lugar(lado), y = piso(x), alto = ancho * 1.1, a = x + ancho * .06, b = x + ancho * .94, vistos = new Set(), botones = []; let fondo = y - alto, letras = fondo;
+  const choca = (r, boton) => { if (r.width && r.right > a && r.left < b && r.bottom > y - alto && r.top < y) { const f = Math.min(r.bottom + 3, y); if (boton) { botones.push(r); fondo = Math.max(fondo, f); } else if (!puesto && r.top < y - 34) letras = Math.max(letras, f); } };
+  for (const fx of [.1, .35, .65, .9]) for (let fy = 0; fy < 1; fy += .12) {
+    const el = document.elementsFromPoint(x + ancho * fx, y - 2 - alto * fy).find(n => !caja.contains(n) && !n.closest("#cartbar,#deshacer,.bruki-vuela")), t = el?.closest(TOCABLE);
+    if (!el || vistos.has(t ?? el)) continue; vistos.add(t ?? el);
+    if (t || el.className === "logo") { choca((t ?? el).getBoundingClientRect(), !!t); continue; }
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.data.trim()) { const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) choca(q); }   // solo donde de verdad hay letras
   }
-  return {c, boton};
+  let hunde = Math.max(lim(1 - (y - fondo) / alto, 0, .7), lim(1 - (y - letras) / alto, 0, cel.matches && !conBarra() && scrollY > 200 ? .7 : .42));   // por un texto se le ven siempre los ojos; solo el sombrero, en el celular y ya leyendo. Una línea que recién asoma abajo no cuenta
+  if (hunde < .06) hunde = 0; else if (hunde > .46) hunde = Math.max(hunde, .62);   // o se le ven los ojos o solo el sombrero, nunca a la mitad
+  const arriba = y - alto * (1 - hunde);
+  return {hunde, boton: botones.some(r => r.bottom > arriba + 2)};
 }
 const escribiendo = () => { const f = document.activeElement; return !!f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !/radio|checkbox/.test(f.type); };
 function ubicar() {
   if (!listo || caminando) return;
-  ancho = caja.offsetWidth || ancho; let lado = caja.dataset.lado, hunde = 0, sobre = estorbo(lado);
+  ancho = caja.offsetWidth || ancho; let lado = caja.dataset.lado, hunde = 0, sobre = mira(lado);
   if (!hablando()) {
-    const otro = lado === "der" ? "izq" : "der", alla = estorbo(otro), cambia = !ocupado && !puesto && alla.c + 5 < sobre.c;
-    if (cambia) { lado = otro; sobre = alla; }
-    hunde = escribiendo() ? 1.3 : sobre.boton ? .7 : sobre.c >= 4 && !puesto ? .42 : 0;
-    if (ocupado) hunde = Math.min(hunde, .42);
-  }
+    if (!ocupado && !puesto && (cel.matches ? sobre.boton : sobre.hunde > .3)) { const otro = lado === "der" ? "izq" : "der", alla = mira(otro); if (cel.matches ? !alla.boton : alla.hunde + .3 < sobre.hunde) { lado = otro; sobre = alla; } }
+    hunde = escribiendo() || cel.matches && sobre.boton && !ocupado ? 1.3 : ocupado ? Math.min(sobre.hunde, .42) : sobre.hunde;
+  } else if (cel.matches && !dice.classList.contains("toque")) hunde = Math.min(sobre.hunde, .42);
+  /* en el celular, si ni con el puro sombrero deja libre un botón, se esconde: a la vista siempre responde */
   toca.style.pointerEvents = sobre.boton ? "none" : "";              // nunca le gana el toque a un botón de la página
   const x = lugar(lado);
   if (lado !== caja.dataset.lado) { caja.dataset.lado = lado; if (!menos.matches) return caminar(x, hunde); S.x.v = x; }
@@ -276,7 +286,7 @@ function caminar(x1, hunde = 0, alLlegar) {                           // cruza a
   clearTimeout(tGesto); vuelo = null; caminando = true; dormido = false; botas = dir; toca.style.pointerEvents = "none";   // al cruzar no le quita el toque a ningún botón
   ir({...PARADO, hunde: 0, piso: piso(x1)});
   const paso = () => {
-    if (i === n) { caminando = false; botas = 0; ir({...PARADO, x: x1, hunde}, {estira: -1.4}); ocupado = false; toca.style.pointerEvents = estorbo(caja.dataset.lado).boton ? "none" : ""; if (alLlegar) alLlegar(); else ubicar(); return; }
+    if (i === n) { caminando = false; botas = 0; ir({...PARADO, x: x1, hunde}, {estira: -1.4}); ocupado = false; toca.style.pointerEvents = mira(caja.dataset.lado).boton ? "none" : ""; if (alLlegar) alLlegar(); else ubicar(); return; }
     i++; ir({x: x0 + (x1 - x0) * i / n, miraX: dir * .9, alto: 70, sy: 500}); tGesto = setTimeout(() => { ir({alto: 0, sy: 520}); tGesto = setTimeout(paso, 110); }, 120);
   }; paso();
 }
@@ -299,16 +309,16 @@ addEventListener("scroll", () => {
   clearTimeout(tQuieto); tQuieto = setTimeout(parar, 160);
 }, {passive: true});
 function parar() {
-  const v = maxima, bajaba = rapidez > 0; rapidez = maxima = 0;
+  const v = maxima, bajaba = rapidez > 0; rapidez = maxima = 0; if (!caminando) toca.style.pointerEvents = mira(caja.dataset.lado).boton ? "none" : "";
   if (ocupado || caminando) { ubicar(); return; }
   if (v < .5 || menos.matches) { ir({...PARADO, viento: 0}, {estira: -Math.min(1.6, S.alto.a / 50) - v * 2}); ubicar(); porSeccion(); return; }
   marear(v, () => { if (!hablando()) porSeccion(); });
   if (bajaba && !dichas.has("rapido") && !escribiendo()) { dichas.add("rapido"); decir(FRASES.rapido, 1900); }
 }
-addEventListener("resize", ubicar); addEventListener("focusin", () => escribiendo() && hablando() ? callar() : ubicar()); addEventListener("focusout", () => setTimeout(ubicar, 60));
+addEventListener("resize", ubicar); visualViewport?.addEventListener("resize", ubicar); addEventListener("focusin", () => escribiendo() && hablando() ? callar() : ubicar()); addEventListener("focusout", () => setTimeout(ubicar, 60));
 
 /* ---- se deja tomar: con el dedo o el mouse flota donde lo lleves y, al soltarlo, baja hasta la esquina más cercana.
-   En el celular, deslizar rápido hacia arriba o abajo sigue moviendo la página; para tomarlo se deja el dedo un momento. ---- */
+   Responde a cualquier lado que lo lleven; en el celular va sobre el dedo, para que se vea. La página se baja desde cualquier otra parte. ---- */
 let arrastro = false;
 const FLOTA = {suelto: 1, alzaI: .45, alzaD: .45, sy: 450, alto: 0, estira: .05};
 function peso(x, piso) { [S.x.fuerza, S.x.freno] = x; [S.piso.fuerza, S.piso.freno] = piso; }
@@ -319,7 +329,7 @@ function tomar() {
   mano.sx = mano.sy = 0; mano.gx = mano.x; mano.gy = mano.y;
   ir({...PARADO, ...FLOTA, hunde: 0}, {estira: .8}); if (!enojado && !dichas.has("tomado")) { dichas.add("tomado"); decir(FRASES.tomado, 2400); }
 }
-const IMPULSO = 650;                                                  // px por segundo al soltarlo: con menos, baja flotando
+const IMPULSO = 800;                                                  // px por segundo al soltarlo: con menos, baja flotando
 function soltar() {
   const era = mano; clearTimeout(era?.espera); clearTimeout(era?.calma); mano = null; if (!era?.va) return;
   const t = ahora(), h = (era.huella ?? []).filter(p => t - p[0] < 110), a = h[0], b = h.at(-1), dt = Math.max(16, b ? b[0] - a[0] : 16) / 1000;
@@ -348,23 +358,22 @@ toca.addEventListener("pointerdown", e => {
   arrastro = false; if (!listo || mano || e.button) return;
   mano = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, tipo: e.pointerType};
   try { toca.setPointerCapture(e.pointerId); } catch {}               // así no se escapa si lo mueven muy rápido
-  if (e.pointerType !== "mouse") mano.espera = setTimeout(() => { if (mano && !mano.va) tomar(); }, 170);
+  if (e.pointerType !== "mouse") mano.espera = setTimeout(() => { if (mano && !mano.va) tomar(); }, 130);
 });
 toca.addEventListener("pointermove", e => {
   if (e.pointerId !== mano?.id) return;
   const vx = e.clientX - mano.x; mano.x = e.clientX; mano.y = e.clientY; (mano.huella ??= []).push([ahora(), mano.x, mano.y]); if (mano.huella.length > 12) mano.huella.shift();
   if (!mano.movio && Math.hypot(mano.x - mano.x0, mano.y - mano.y0) > 8) mano.movio = true;
   if (!mano.va) {
-    const dx = Math.abs(mano.x - mano.x0), dy = Math.abs(mano.y - mano.y0); if (Math.hypot(dx, dy) < 7) return;
-    if (mano.tipo !== "mouse" && dy > dx) { clearTimeout(mano.espera); mano = null; return; }   // quiere bajar por la página
-    tomar();
+    if (Math.hypot(mano.x - mano.x0, mano.y - mano.y0) < 5) return;
+    clearTimeout(mano.espera); tomar();
   }
-  if (mano.movio && !mano.cuenta) { mano.cuenta = true; dichas.add("pista"); if (ahora() - vezTomado < 5000) molestar(.15); vezTomado = ahora(); }
+  if (mano.movio && !mano.cuenta) { mano.cuenta = true; if (mano.tipo !== "mouse") { mano.dx = ancho / 2; mano.dy = 10; } dichas.add("pista"); if (ahora() - vezTomado < 5000) molestar(.15); vezTomado = ahora(); }
   for (const [dir, desde, v] of [["sx", "gx", mano.x], ["sy", "gy", mano.y]]) {   // cada ida y vuelta al agitarlo lo molesta un poco
     const d = v - mano[desde]; if (Math.abs(d) < 40) continue;
     if (mano[dir] && Math.sign(d) !== mano[dir]) { molestar(.07); mano.vaivenes = (mano.vaivenes ?? 0) + 1; } mano[dir] = Math.sign(d); mano[desde] = v;
   }
-  const x = lim(mano.x - mano.dx, 0, innerWidth - ancho), y = lim(mano.y - mano.dy, ancho * 1.12 + 4, innerHeight - 2);
+  const x = lim(mano.x - mano.dx, 0, innerWidth - ancho), y = lim(mano.y - mano.dy, ancho * 1.12 + 4, abajo() - 2);
   caja.dataset.lado = x + ancho / 2 < innerWidth / 2 ? "izq" : "der";
   ir({x, piso: y, gira: lim(vx * 1.6, -18, 18), miraX: lim(vx / 8, -1, 1), miraY: -.3});
   clearTimeout(mano.calma); mano.calma = setTimeout(() => { if (mano?.va) ir({gira: 0, miraX: 0}); }, 90);
@@ -395,6 +404,7 @@ const dichas = new Set();
 function porSeccion() {
   if (!listo || caminando || ocupado || hablando() || escribiendo()) return;
   if (innerHeight + scrollY > document.documentElement.scrollHeight - 80) { if (!total && !dichas.has("final")) { dichas.add("final"); saludar(); decir(FRASES.final, 3400); } return; }
+  if (cel.matches) return;                                              // en el celular los globitos tapan los títulos
   const medio = innerHeight * .5;
   for (const id in FRASES.seccion) { const r = $(id)?.getBoundingClientRect(); if (!r || r.top > medio || r.bottom < medio || dichas.has(id)) continue;
     dichas.add(id); if (id === "carta" && total) return; (id === "nosotros" ? saludar : sorpresa)(); decir(FRASES.seccion[id]); return; }
@@ -417,13 +427,13 @@ function cambio() {
   if (caminando) detener();
   if (!n && $("listo") && !$("listo").hidden) return;                  // el pedido se envió: no se vació, se agradece
   if (n < era) { callar(false); pena(); return; }
-  const ultima = nuevas.at(-1), nuevo = nuevas.length === 1 && !dichas.has(ultima) && FRASES.sabor[ultima]; nuevas.forEach(k => dichas.add(k));
-  const cruza = k => era < k && n >= k, MIN = TIENDA.MINIMO, DES = TIENDA.DESC_DESDE, premio = cruza(DES), frase = premio ? FRASES.descuento : cruza(MIN) ? FRASES.minimo(DES - n) : nuevo ? FRASES.sabor[ultima] : n < MIN ? FRASES.faltan(MIN - n) : "";
+  const ultima = nuevas.at(-1), primera = !dichas.has(ultima), nuevo = nuevas.length === 1 && !dichas.has(ultima) && FRASES.sabor[ultima]; nuevas.forEach(k => dichas.add(k));
+  const cruza = k => era < k && n >= k, MIN = TIENDA.MINIMO, DES = TIENDA.DESC_DESDE, premio = cruza(DES), frase = premio ? FRASES.descuento : cruza(MIN) ? FRASES.minimo(DES - n) : nuevo ? FRASES.sabor[ultima] : n < MIN && !cel.matches ? FRASES.faltan(MIN - n) : "";
   const perdona = enojado && !premio && !cruza(MIN); if (enojado) calmar();
   const pocas = nuevas.slice(0, 4), vuelo = menos.matches ? 0 : 500;
-  callar(false); S.piso.a = piso(S.x.a); ir({hunde: 0});
+  callar(false); S.piso.a = piso(S.x.a); ir({hunde: cel.matches ? Math.min(mira(caja.dataset.lado).hunde, .42) : 0});
   if (vuelo) pocas.forEach(volar);
-  gesto([[vuelo, {alzaI: 1, miraX: -.5, miraY: -1}], ...pocas.map((id, i) => mostrar(id, i < pocas.length - 1 ? 130 : premio ? 350 : 260)), ...(premio ? [] : GUSTO[pocas.at(-1)] ?? [])], premio ? () => { lanzar(); } : null);
+  gesto([[vuelo, {alzaI: 1, miraX: -.5, miraY: -1}], ...pocas.map((id, i) => mostrar(id, i < pocas.length - 1 ? 130 : premio ? 350 : 260)), ...(premio || !primera ? [] : GUSTO[pocas.at(-1)] ?? [])], premio ? () => { lanzar(); } : null);
   if (frase || perdona) setTimeout(() => { if (listo && total === n) decir(perdona ? FRASES.perdon : frase, premio || cruza(MIN) ? 3600 : 2200); }, vuelo + pocas.length * 130);
 }
 const ojea = new MutationObserver(() => { clearTimeout(tPedido); tPedido = setTimeout(cambio, 40); });

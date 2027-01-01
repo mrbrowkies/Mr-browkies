@@ -5,7 +5,7 @@ Pedidos por interno en Instagram: [@mr_browkies](https://instagram.com/mr_browki
 Idioma de todo el contenido: español de Chile.
 
 Frase de marca: "Tus mejores momentos, ¡con el mejor sabor!"
-Frase de portada: "Una mordida **Basta** / Para entenderlo **Todo**", con "Hecho a mano, con chocolate belga." debajo.
+Frase de portada: "Una mordida **Basta** / Para entenderlo **Todo**", sin subtítulo: el chocolate belga se dice en la carta.
 
 ## Galletas
 Precio por unidad. No cambiar los nombres de las galletas.

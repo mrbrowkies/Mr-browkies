@@ -5,7 +5,13 @@
 /* ====== Lo que dice: cambia aquí ====== */
 const FRASES = {
   hola: "¡Hola! Soy Bruki.",
-  toque: ["¿Ya pediste tus galletas?", "El sombrero es por lo de Mr.", "Soy una gota de chocolate."],
+  /* al tocarlo: lo que dice y el gesto con que lo dice */
+  toque: [["¡Un gusto!", "saludar"], ["El sombrero es por lo de Mr.", "lanzar"], ["Soy una gota de chocolate.", "saltar"], ["Tibiecitas son otra cosa.", "saborear"],
+    [`Desde ${TIENDA.DESC_DESDE} galletas, ${Math.round(TIENDA.DESC * 100)}% menos.`, "saludar"], ["Chocolate belga, como yo.", "saltar"], ["¿Cuál es tu favorita?", "sorpresa"], ["Me gusta tu estilo.", "lanzar"]],
+  pista: "Puedes tomarme y moverme.",
+  /* la primera vez que agregas cada sabor */
+  sabor: {clasica: "¡La de siempre!", oreo: "¡Directo a la crema!", "red-velvet": "¡Qué roja!", "bon-o-bon": "¡Sabor bombón!"},
+  lanzado: "¡Voy volando!",
   seccion: { carta: "¿Cuál te llevas primero?", nosotros: "Esta es nuestra historia.", faq: "¿Te quedó alguna duda?" },
   enojo: "Oye, despacito.",
   perdon: "Ya, te perdono.",
@@ -22,16 +28,17 @@ const FRASES = {
 
 const $ = id => document.getElementById(id), menos = matchMedia("(prefers-reduced-motion: reduce)"), lim = (x, a, b) => Math.min(b, Math.max(a, x)), ahora = () => performance.now();
 const Z = Bruki.brazos, CAFE = Bruki.CAFE, NEGRO = Bruki.NEGRO, CAJA = {x: 60, y: 195, w: 1080, h: 1205};   // lo que ocupa dentro del dibujo
+const LIENZO = {x: -260, y: -560, w: 1720, h: 2060};                  // lo que se pinta: más grande, para que quepan el sombrero en el aire y los brazos
 
 document.head.append(Object.assign(document.createElement("style"), {textContent: `
-.bruki{position:fixed;left:0;top:0;z-index:19;--bw:132px;width:var(--bw);height:calc(var(--bw)*${CAJA.h / CAJA.w});pointer-events:none;user-select:none;-webkit-user-select:none}
+.bruki{position:fixed;left:0;top:0;z-index:19;will-change:transform;--bw:132px;width:var(--bw);height:calc(var(--bw)*${CAJA.h / CAJA.w});pointer-events:none;user-select:none;-webkit-user-select:none}
 @media (max-width:760px){.bruki{--bw:92px}}
 /* al final de la página queda espacio para que se pare sin tapar los enlaces */
 .con-bruki footer{padding-bottom:160px}@media (max-width:760px){.con-bruki footer{padding-bottom:116px}}
 .cartbar:not(.fuera)~footer{padding-bottom:110px}.con-bruki .cartbar:not(.fuera)~footer{padding-bottom:190px}
 @media (max-height:500px){.bruki{--bw:74px}.con-bruki footer{padding-bottom:96px}}
 @media print{.bruki{display:none}}
-.bruki svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;transform-origin:50% 25%}
+.bruki canvas{position:absolute;display:block;max-width:none}
 .bruki-toca{position:absolute;left:12%;right:12%;top:4%;bottom:0;padding:0;border:0;border-radius:40%;background:none;cursor:grab;pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation}
 .bruki.tomado{z-index:25}.tomado .bruki-toca{cursor:grabbing}
 .bruki-toca:focus-visible{outline:3px solid ${CAFE};outline-offset:2px}
@@ -49,16 +56,19 @@ document.head.append(Object.assign(document.createElement("style"), {textContent
 const caja = document.createElement("div");
 caja.className = "bruki"; caja.dataset.lado = "der"; caja.hidden = true;
 caja.innerHTML = `<button type="button" class="bruki-toca" aria-label="Bruki, la mascota de Mr Browkies. Tócalo para que te salude."></button>
-<svg viewBox="${CAJA.x} ${CAJA.y} ${CAJA.w} ${CAJA.h}" aria-hidden="true"></svg>
+<canvas aria-hidden="true"></canvas>
 <p class="bruki-dice"><span></span><button type="button">Esconder a Bruki</button></p>`;
 document.body.append(caja);
-const [toca, dibujo, dice] = caja.children, texto = dice.firstChild, esconder = dice.lastChild;
+const [toca, lienzo, dice] = caja.children, ctx = lienzo.getContext("2d"), texto = dice.firstChild, esconder = dice.lastChild;
 
 /* Galletas planas, con los colores de la marca: [masa, chips] */
 const SABOR = {clasica: ["#F1E1B8", NEGRO], oreo: [NEGRO, "#fff"], "red-velvet": [CAFE, "#fff"], "bon-o-bon": ["#F1E1B8", CAFE]};
 const CHIPS = [[-44, -40, 17], [22, -58, 14], [52, 2, 18], [-8, 0, 15], [-58, 26, 13], [6, 56, 17]];
 const galleta = id => { const [masa, chip] = SABOR[id] ?? SABOR.clasica; return `<circle r="104" fill="${masa}"/>${CHIPS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${chip}"/>`).join("")}`; };
-const enMano = (id, k) => `<defs><mask id="bk-aire-galleta" maskUnits="userSpaceOnUse" x="-60" y="400" width="500" height="600"><rect x="-60" y="400" width="500" height="600" fill="#fff"/><circle cx="206" cy="826" r="64"/></mask></defs><g mask="url(#bk-aire-galleta)"><g transform="translate(160 ${690 + 60 * (1 - k)}) scale(${k.toFixed(3)})">${galleta(id)}</g></g>`;
+function enMano(id, k) {                                              // la galleta en la mano izquierda, con el corte alrededor de los dedos
+  const [masa, chip] = SABOR[id] ?? SABOR.clasica;
+  return c => { c.save(); Bruki.salvo(c, 206, 826, 64); c.translate(160, 690 + 60 * (1 - k)); c.scale(k, k); Bruki.disco(c, masa, 0, 0, 104); for (const [x, y, r] of CHIPS) Bruki.disco(c, chip, x, y, r); c.restore(); };
+}
 
 /* ---- movimiento: cada valor es un resorte; cuando todos llegan, se deja de dibujar ---- */
 const S = {}, R = (k, v, fuerza = 170, freno = 20) => { S[k] = {v, a: v, d: 0, fuerza, freno}; };
@@ -117,18 +127,38 @@ function brazo(lado, pose) {                                          // de la c
 function pintar() {
   const e = ancho / CAJA.w, alto = ancho * CAJA.h / CAJA.w, s = k => S[k].v, baja = Math.max(0, s("hunde")) * alto;
   caja.style.transform = `translate3d(${s("x").toFixed(1)}px,${(s("piso") - alto + baja).toFixed(1)}px,0)`;
-  caja.style.clipPath = baja > 1 ? `inset(-60vh -100vw ${baja.toFixed(1)}px)` : "";   // se asoma: lo que queda bajo el borde no se ve
-  dibujo.style.transform = s("gira") ? `rotate(${s("gira").toFixed(2)}deg)` : "";
+  const dpr = Math.min(2, devicePixelRatio || 1), W = Math.ceil(LIENZO.w * e), H = Math.ceil(LIENZO.h * e), pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+  if (lienzo.width !== pw || lienzo.height !== ph) { lienzo.width = pw; lienzo.height = ph; lienzo.style.cssText = `width:${W}px;height:${H}px;left:${(LIENZO.x - CAJA.x) * e}px;top:${(LIENZO.y - CAJA.y) * e}px`; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph); ctx.save(); ctx.setTransform(e * dpr, 0, 0, e * dpr, -LIENZO.x * e * dpr, -LIENZO.y * e * dpr);
+  if (baja > 1) { ctx.beginPath(); ctx.rect(LIENZO.x, LIENZO.y, LIENZO.w, CAJA.y + CAJA.h - baja / e - LIENZO.y); ctx.clip(); }   // se asoma: lo que queda bajo el borde no se ve
+  if (s("gira")) { ctx.translate(EJE.x, EJE.y); ctx.rotate(s("gira") * Math.PI / 180); ctx.translate(-EJE.x, -EJE.y); }
   const ala = Bruki.toma(s("sx"), s("sy"), s("sr"), .82), suelta = brazo(1, poseD()), t = lim(s("toma"), 0, 1);
-  dibujo.innerHTML = Bruki.dibujar({
+  Bruki.pintar(ctx, {
     sx: s("sx"), sy: s("sy"), sr: s("sr"), agarra: t > .85 ? (t - .85) / .15 : 0, brazoI: brazo(0, poseI()), brazoD: mez(suelta, ala.brazoD, t),
     ojoI: lim(s("ojoI"), 0, 1.3), ojoD: lim(s("ojoD"), 0, 1.3), miraX: lim(s("miraX"), -1, 1), miraY: lim(s("miraY"), -1, 1),
     ceno: lim(s("ceno"), 0, 1), botas, alto: Math.max(0, s("alto")), estira: lim(s("estira"), -.16, .12), destellos: lim(s("destellos"), 0, 1)
-  }, s("galleta") > .05 ? enMano(sabor, lim(s("galleta"), 0, 1.15)) : "");
+  }, s("galleta") > .05 ? enMano(sabor, lim(s("galleta"), 0, 1.15)) : null);
+  ctx.restore();
+}
+/* ---- si lo sueltan con impulso, sale volando, rebota en los bordes y en el piso ---- */
+let vuelo = null;
+function volando(h) {
+  vuelo.vy += 2100 * h; S.x.v += vuelo.vx * h; S.piso.v += vuelo.vy * h; S.x.d = S.piso.d = 0;
+  const ancha = innerWidth - ancho, techo = ancho * 1.12 + 4, suelo = piso(S.x.v);
+  if (S.x.v < 0 || S.x.v > ancha) { S.x.v = lim(S.x.v, 0, ancha); vuelo.vx *= -.62; vuelo.golpes++; S.gira.d += vuelo.vx * .25; }
+  if (S.piso.v < techo && vuelo.vy < 0) { S.piso.v = techo; vuelo.vy *= -.35; }
+  if (S.piso.v > suelo) {
+    S.piso.v = suelo; const fuerte = Math.min(1, vuelo.vy / 1300); S.estira.d -= 3.4 * fuerte; S.sy.d += 900 * fuerte; vuelo.vx *= .68;
+    if (vuelo.vy < 330) { const fue = vuelo; vuelo = null; S.x.a = S.x.v; S.piso.a = suelo; fue.fin(); return; }
+    vuelo.vy *= -.48; vuelo.golpes++;
+  }
+  S.x.a = S.x.v; S.piso.a = S.piso.v; const lado = S.x.v + ancho / 2 < innerWidth / 2 ? "izq" : "der"; if (lado !== caja.dataset.lado) caja.dataset.lado = lado;
+  S.sy.a = 520 - lim(vuelo.vy * .16, -25, 230); S.gira.a = lim(vuelo.vx * .016, -22, 22); S.miraX.a = lim(vuelo.vx / 600, -1, 1); S.miraY.a = lim(vuelo.vy / 700, -1, 1);   // el sombrero siempre llega después
 }
 function cuadro(t) {
   let h = lim((t - antes) / 1000, .002, .05), vivo = false; antes = t;
   const pasos = Math.ceil(h / .009), estaba = cuerpo(); h /= pasos;
+  if (vuelo) { volando(h * pasos); vivo = true; }
   for (const k in S) { const r = S[k], fin = k === "viento" ? 2 : k === "x" || k === "piso" ? .3 : k === "alto" || k === "sx" || k === "sy" ? .6 : k === "sr" || k === "gira" ? .1 : .003;
     for (let i = 0; i < pasos; i++) { r.d += ((r.a - r.v) * r.fuerza - r.d * r.freno) * h; r.v += r.d * h; }
     if (Math.abs(r.a - r.v) < fin && Math.abs(r.d) < fin * 12) { r.v = r.a; r.d = 0; } else vivo = true; }
@@ -145,7 +175,7 @@ function ir(pose, golpe) {
 /* ---- gestos: una lista de [cuánto esperar, pose, golpe]; uno nuevo reemplaza al anterior ---- */
 let tGesto = 0, ocupado = false, dormido = false;
 function detener() {                                                  // corta una caminata o una caída y sigue suave hasta su esquina
-  clearTimeout(tGesto); pesoNormal(); caminando = false; botas = 0; const x = lugar(caja.dataset.lado); ir({...PARADO, x, piso: piso(x)});
+  clearTimeout(tGesto); vuelo = null; pesoNormal(); caminando = false; botas = 0; const x = lugar(caja.dataset.lado); ir({...PARADO, x, piso: piso(x)});
 }
 function gesto(pasos, alFinal) {
   if (mano?.va) return;
@@ -160,6 +190,7 @@ const LEVANTA = {toma: 1, sx: 672, sy: 398, sr: 20, ojoI: 0};
 const saludar = () => gesto([[240, {toma: 1}], [1100, LEVANTA], [260, {toma: 1, ojoI: 0}]]);
 const saltar = () => gesto([[130, {estira: -.1}], [230, {alto: 210, alzaI: 1, alzaD: 1, sy: 470, miraY: -.5}], [260, {alzaI: 1, alzaD: 1}]]);
 const sorpresa = () => gesto([[420, {sy: 455, alto: 40}]]);
+const saborear = () => gesto([[420, {ojoI: 0, ojoD: 0, gira: 5}], [420, {ojoI: 0, ojoD: 0, gira: -5}], [300, {ojoI: 0, ojoD: 0}]]);
 const pena = () => gesto([[1100, {miraY: .9, ojoI: .6, ojoD: .6, sy: 540}]]);
 const FESTEJO = {alzaI: 1, alzaD: 1, miraY: -.9};
 function lanzar() {                                                   // tira el sombrero, da una vuelta y le cae puesto
@@ -168,6 +199,18 @@ function lanzar() {                                                   // tira el
     () => { S.sr.v -= 360; });
 }
 const mostrar = (id, ms) => [ms, {alzaI: 1, galleta: 1, miraX: -.8, miraY: -.3}, {estira: -1}, () => { sabor = id; }];
+/* cada sabor le gusta a su manera, con la galleta todavía en la mano */
+const CON = {alzaI: 1, galleta: 1}, GUSTO = {
+  clasica: [[260, {...CON, toma: 1}], [800, {...CON, toma: 1, sx: 655, sy: 440, sr: 17, ojoI: 0}], [200, {...CON, toma: 1}]],        // le hace una reverencia con el sombrero
+  oreo: [[750, {...CON, miraX: -1, miraY: -.2, ojoI: 1.28, ojoD: 1.28, gira: -7}], [350, {...CON, miraX: -1, gira: -3}]],              // se le van los ojos
+  "red-velvet": [[300, {...CON, alzaD: 1, alto: 150, sy: 420, miraY: -.5, destellos: 1}], [650, {...CON, alzaD: 1, destellos: 1}, {estira: -1.4}]],   // salta de gusto
+  "bon-o-bon": [[420, {...CON, ojoI: 0, ojoD: 0, gira: 6}], [420, {...CON, ojoI: 0, ojoD: 0, gira: -5}], [260, {...CON, ojoI: 0, ojoD: 0}]]   // la saborea con los ojos cerrados
+};
+function marear(fuerza, luego) {
+  const M = {suelto: 1, sy: 545};
+  gesto([[170, {...M, estira: -.15, ojoI: .25, ojoD: .25, alzaI: .6, alzaD: .6}, {estira: -2.5 * fuerza}], [240, {...M, sr: 19, gira: 5, miraX: .9, miraY: -.5, sy: 510}], [240, {...M, sr: 1, gira: -4, miraX: -.9, miraY: -.5, sy: 525}],
+    ...(fuerza > 1 ? [[240, {...M, sr: 18, gira: 5, miraX: .8, miraY: .6, sy: 512}], [240, {...M, sr: 3, gira: -3, miraX: -.8, miraY: .5, sy: 525}]] : []), [200, {ojoI: 0, ojoD: 0}]], luego);
+}
 function dormir() { if (!listo) return; if (ocupado || caminando || mano || document.hidden || hablando()) { tSueno = setTimeout(dormir, 4000); return; } dormido = true; ir({ojoI: 0, ojoD: 0, sx: 620, sy: 556, sr: 6, miraX: 0, miraY: 0}); }
 
 /* ---- si lo molestan mucho (agitarlo, tocarlo o tomarlo sin parar), frunce el ceño y mira para otro lado.
@@ -230,7 +273,7 @@ function ubicar() {
 }
 function caminar(x1, hunde = 0, alLlegar) {                           // cruza a saltitos, con las botas hacia donde va
   const x0 = S.x.v, n = lim(Math.round(Math.abs(x1 - x0) / 110), 2, 9), dir = Math.sign(x1 - x0) || 1; let i = 0;
-  clearTimeout(tGesto); caminando = true; dormido = false; botas = dir; toca.style.pointerEvents = "none";   // al cruzar no le quita el toque a ningún botón
+  clearTimeout(tGesto); vuelo = null; caminando = true; dormido = false; botas = dir; toca.style.pointerEvents = "none";   // al cruzar no le quita el toque a ningún botón
   ir({...PARADO, hunde: 0, piso: piso(x1)});
   const paso = () => {
     if (i === n) { caminando = false; botas = 0; ir({...PARADO, x: x1, hunde}, {estira: -1.4}); ocupado = false; toca.style.pointerEvents = estorbo(caja.dataset.lado).boton ? "none" : ""; if (alLlegar) alLlegar(); else ubicar(); return; }
@@ -259,8 +302,7 @@ function parar() {
   const v = maxima, bajaba = rapidez > 0; rapidez = maxima = 0;
   if (ocupado || caminando) { ubicar(); return; }
   if (v < .5 || menos.matches) { ir({...PARADO, viento: 0}, {estira: -Math.min(1.6, S.alto.a / 50) - v * 2}); ubicar(); porSeccion(); return; }
-  const MAREO = {suelto: 1, viento: 0, sy: 545};
-  gesto([[170, {...MAREO, estira: -.15, ojoI: .25, ojoD: .25, alzaI: .6, alzaD: .6}, {estira: -2.5 * v}], [240, {...MAREO, sr: 19, gira: 5, miraX: .9, miraY: -.5, sy: 510}], [240, {...MAREO, sr: 1, gira: -4, miraX: -.9, miraY: -.5, sy: 525}], [200, {ojoI: 0, ojoD: 0}]], () => { if (!hablando()) porSeccion(); });
+  marear(v, () => { if (!hablando()) porSeccion(); });
   if (bajaba && !dichas.has("rapido") && !escribiendo()) { dichas.add("rapido"); decir(FRASES.rapido, 1900); }
 }
 addEventListener("resize", ubicar); addEventListener("focusin", () => escribiendo() && hablando() ? callar() : ubicar()); addEventListener("focusout", () => setTimeout(ubicar, 60));
@@ -272,18 +314,34 @@ const FLOTA = {suelto: 1, alzaI: .45, alzaD: .45, sy: 450, alto: 0, estira: .05}
 function peso(x, piso) { [S.x.fuerza, S.x.freno] = x; [S.piso.fuerza, S.piso.freno] = piso; }
 const pesoNormal = () => { peso([60, 16], [150, 24]); caja.classList.remove("tomado"); };
 function tomar() {
-  clearTimeout(tGesto); mano.va = arrastro = caminando = true; ocupado = dormido = false; botas = 0;
+  clearTimeout(tGesto); vuelo = null; mano.va = arrastro = caminando = true; ocupado = dormido = false; botas = 0;
   mano.dx = mano.x - S.x.v; mano.dy = mano.y - S.piso.v; caja.classList.add("tomado"); peso([420, 36], [420, 36]); actividad();
   mano.sx = mano.sy = 0; mano.gx = mano.x; mano.gy = mano.y;
   ir({...PARADO, ...FLOTA, hunde: 0}, {estira: .8}); if (!enojado && !dichas.has("tomado")) { dichas.add("tomado"); decir(FRASES.tomado, 2400); }
 }
+const IMPULSO = 650;                                                  // px por segundo al soltarlo: con menos, baja flotando
 function soltar() {
-  const va = mano?.va; clearTimeout(mano?.espera); mano = null; if (!va) return;
+  const era = mano; clearTimeout(era?.espera); clearTimeout(era?.calma); mano = null; if (!era?.va) return;
+  const t = ahora(), h = (era.huella ?? []).filter(p => t - p[0] < 110), a = h[0], b = h.at(-1), dt = Math.max(16, b ? b[0] - a[0] : 16) / 1000;
+  let vx = a && t - b[0] < 60 ? (b[1] - a[1]) / dt : 0, vy = a && t - b[0] < 60 ? (b[2] - a[2]) / dt : 0; const v = Math.hypot(vx, vy), tope = Math.min(1, 1900 / (v || 1));
+  const llegar = golpes => {                                          // ya en el piso: mareado si lo agitaron o chocó harto; taimado si está enojado
+    pesoNormal(); caminando = false; ocupado = false; puesto = true; ir(PARADO, {estira: -1.2});
+    const luego = () => { if (enojado) taimarse(); };
+    if (era.vaivenes > 4 || golpes > 3) marear(1.3, luego); else if (enojado) taimarse(); else ubicar();
+  };
+  if (v > IMPULSO && !menos.matches) {
+    vuelo = {vx: vx * tope, vy: vy * tope, golpes: 0, fin() {
+      const n = this.golpes, lado = S.x.v + ancho / 2 < innerWidth / 2 ? "izq" : "der", x = lugar(lado); caja.dataset.lado = lado; pesoNormal();
+      if (Math.abs(x - S.x.v) < 30) { ir({x}); llegar(n); } else caminar(x, 0, () => llegar(n));
+    }};
+    caja.classList.remove("tomado"); ir({...PARADO, suelto: 1, alzaI: .6, alzaD: .6}); if (!enojado && !dichas.has("lanzado")) { dichas.add("lanzado"); decir(FRASES.lanzado, 1800); }
+    return;
+  }
   const lado = S.x.a + ancho / 2 < innerWidth / 2 ? "izq" : "der", x = lugar(lado), y = piso(x); let n = 0;
   caja.dataset.lado = lado; peso([14, 7.5], [14, 7.5]); ir({...PARADO, ...FLOTA, alzaI: 1, alzaD: 1, x, piso: y, gira: 0, miraY: .8});
   const baja = () => {
     if (++n < 50 && !menos.matches && Math.abs(S.piso.v - y) > 4) { ir({gira: Math.sin(n / 5) * 7}); tGesto = setTimeout(baja, 60); return; }
-    pesoNormal(); caminando = false; puesto = true; ir(PARADO, {estira: -1.6}); if (enojado) taimarse(); else ubicar();
+    llegar(0);
   }; baja();
 }
 toca.addEventListener("pointerdown", e => {
@@ -294,17 +352,17 @@ toca.addEventListener("pointerdown", e => {
 });
 toca.addEventListener("pointermove", e => {
   if (e.pointerId !== mano?.id) return;
-  const vx = e.clientX - mano.x; mano.x = e.clientX; mano.y = e.clientY;
+  const vx = e.clientX - mano.x; mano.x = e.clientX; mano.y = e.clientY; (mano.huella ??= []).push([ahora(), mano.x, mano.y]); if (mano.huella.length > 12) mano.huella.shift();
   if (!mano.movio && Math.hypot(mano.x - mano.x0, mano.y - mano.y0) > 8) mano.movio = true;
   if (!mano.va) {
     const dx = Math.abs(mano.x - mano.x0), dy = Math.abs(mano.y - mano.y0); if (Math.hypot(dx, dy) < 7) return;
     if (mano.tipo !== "mouse" && dy > dx) { clearTimeout(mano.espera); mano = null; return; }   // quiere bajar por la página
     tomar();
   }
-  if (mano.movio && !mano.cuenta) { mano.cuenta = true; if (ahora() - vezTomado < 5000) molestar(.15); vezTomado = ahora(); }
+  if (mano.movio && !mano.cuenta) { mano.cuenta = true; dichas.add("pista"); if (ahora() - vezTomado < 5000) molestar(.15); vezTomado = ahora(); }
   for (const [dir, desde, v] of [["sx", "gx", mano.x], ["sy", "gy", mano.y]]) {   // cada ida y vuelta al agitarlo lo molesta un poco
     const d = v - mano[desde]; if (Math.abs(d) < 40) continue;
-    if (mano[dir] && Math.sign(d) !== mano[dir]) molestar(.07); mano[dir] = Math.sign(d); mano[desde] = v;
+    if (mano[dir] && Math.sign(d) !== mano[dir]) { molestar(.07); mano.vaivenes = (mano.vaivenes ?? 0) + 1; } mano[dir] = Math.sign(d); mano[desde] = v;
   }
   const x = lim(mano.x - mano.dx, 0, innerWidth - ancho), y = lim(mano.y - mano.dy, ancho * 1.12 + 4, innerHeight - 2);
   caja.dataset.lado = x + ancho / 2 < innerWidth / 2 ? "izq" : "der";
@@ -359,12 +417,13 @@ function cambio() {
   if (caminando) detener();
   if (!n && $("listo") && !$("listo").hidden) return;                  // el pedido se envió: no se vació, se agradece
   if (n < era) { callar(false); pena(); return; }
-  const cruza = k => era < k && n >= k, MIN = TIENDA.MINIMO, DES = TIENDA.DESC_DESDE, premio = cruza(DES), frase = premio ? FRASES.descuento : cruza(MIN) ? FRASES.minimo(DES - n) : n < MIN ? FRASES.faltan(MIN - n) : "";
+  const ultima = nuevas.at(-1), nuevo = nuevas.length === 1 && !dichas.has(ultima) && FRASES.sabor[ultima]; nuevas.forEach(k => dichas.add(k));
+  const cruza = k => era < k && n >= k, MIN = TIENDA.MINIMO, DES = TIENDA.DESC_DESDE, premio = cruza(DES), frase = premio ? FRASES.descuento : cruza(MIN) ? FRASES.minimo(DES - n) : nuevo ? FRASES.sabor[ultima] : n < MIN ? FRASES.faltan(MIN - n) : "";
   const perdona = enojado && !premio && !cruza(MIN); if (enojado) calmar();
   const pocas = nuevas.slice(0, 4), vuelo = menos.matches ? 0 : 500;
   callar(false); S.piso.a = piso(S.x.a); ir({hunde: 0});
   if (vuelo) pocas.forEach(volar);
-  gesto([[vuelo, {alzaI: 1, miraX: -.5, miraY: -1}], ...pocas.map((id, i) => mostrar(id, i < pocas.length - 1 ? 130 : premio ? 350 : 1300))], premio ? () => { lanzar(); } : null);
+  gesto([[vuelo, {alzaI: 1, miraX: -.5, miraY: -1}], ...pocas.map((id, i) => mostrar(id, i < pocas.length - 1 ? 130 : premio ? 350 : 260)), ...(premio ? [] : GUSTO[pocas.at(-1)] ?? [])], premio ? () => { lanzar(); } : null);
   if (frase || perdona) setTimeout(() => { if (listo && total === n) decir(perdona ? FRASES.perdon : frase, premio || cruza(MIN) ? 3600 : 2200); }, vuelo + pocas.length * 130);
 }
 const ojea = new MutationObserver(() => { clearTimeout(tPedido); tPedido = setTimeout(cambio, 40); });
@@ -390,13 +449,15 @@ document.querySelector("footer .pie")?.append(llamar);
 function guardar(escondido) { llamar.hidden = !escondido; try { escondido ? localStorage.setItem("mrb-bruki", "0") : localStorage.removeItem("mrb-bruki"); } catch {} }
 llamar.addEventListener("click", () => { guardar(false); aparecer(true); });
 esconder.addEventListener("click", irse);
-let iToque = 0;
+let iToque = 0, iFrase = 0;
 toca.addEventListener("click", () => { if (arrastro) arrastro = false; else tocar(); });
 function tocar() {
   if (!listo || caminando) return; actividad();
   if (ahora() - vezToque < 1500) molestar(.2); vezToque = ahora();
   if (enojado) { taimarse(); decir(FRASES.enojo, 3000, true); return; }
-  const i = iToque++ % FRASES.toque.length; (i === 1 ? lanzar : i ? saltar : saludar)(); decir(FRASES.toque[i], 4200, true);
+  const n = iToque++;
+  if (n && !dichas.has("pista")) { dichas.add("pista"); gesto([[500, {alzaI: 1, alzaD: 1, miraY: -.6, alto: 60}], [500, {alzaI: 1, alzaD: 1, miraY: -.6}]]); decir(FRASES.pista, 4200, true); return; }   // al segundo toque, una sola vez
+  const [dice, como] = FRASES.toque[iFrase++ % FRASES.toque.length]; ({saludar, lanzar, saltar, saborear, sorpresa})[como](); decir(dice, 4200, true);
 }
 
 let escondido = false; try { escondido = localStorage.getItem("mrb-bruki") === "0"; } catch {}

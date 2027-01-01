@@ -1,0 +1,19 @@
+/* Lo usan los términos y la política de privacidad */
+:root{--ink:#291612;--muted:#6E5A52;--brown:#5A231C;--line:#EFE5DA;--f-head:"Jost","Futura","Avenir Next","Segoe UI",sans-serif;--f-body:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:400 1rem/1.65 var(--f-body)}
+.wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:12px}
+header img{display:block;height:44px;width:auto}
+a{color:var(--brown);font-weight:600;text-underline-offset:3px}
+.volver{display:inline-flex;align-items:center;min-height:44px}
+:focus-visible{outline:3px solid var(--brown);outline-offset:3px;border-radius:8px}
+main{padding-block:40px 56px}
+h1,h2{font-family:var(--f-head);text-wrap:balance;margin:0}
+h1{font-size:clamp(2.1rem,7vw,3.2rem);line-height:1.05;font-weight:800}
+.fecha{color:var(--muted);font-size:.9rem;margin:10px 0 0}
+h2{font-size:1.4rem;line-height:1.2;font-weight:700}
+section{padding-top:32px;scroll-margin-top:8px}
+section p{margin:8px 0 0;color:var(--muted)}
+@media print{header .volver{display:none}section p{color:#000}}

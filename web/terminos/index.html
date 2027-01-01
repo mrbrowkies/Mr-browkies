@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Términos y condiciones · Mr Browkies</title>
+<link rel="icon" type="image/png" sizes="96x96" href="/img/icono-pestana.png">
+<link rel="apple-touch-icon" href="/img/isotipo-180.png">
+<meta name="description" content="Cómo funcionan los pedidos, el pago, las entregas, las cancelaciones y las devoluciones en Mr Browkies.">
+<link rel="canonical" href="https://www.mrbrowkies.com/terminos/">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@700;800&family=Poppins:wght@400;600&display=swap">
+<link rel="stylesheet" href="/terminos/estilo.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a href="/" aria-label="Mr Browkies, inicio"><img src="/img/logo-w.png" alt="Mr Browkies" width="1106" height="336"></a>
+  <a class="volver" href="/#pedir">Volver al pedido</a>
+</div></header>
+<main class="wrap">
+  <h1>Términos y condiciones</h1>
+  <p class="fecha" id="fecha"></p>
+  <div id="texto"></div>
+  <noscript><p>Activa JavaScript para leer los términos, o pídelos por Instagram: @mr_browkies.</p></noscript>
+</main>
+<script src="/datos.js"></script>
+<script src="/terminos/texto.js"></script>
+<script src="/terminos/pintar.js"></script>
+<script>pintarTexto(v=>TERMINOS(TIENDA,v),"Actualizados",ACTUALIZADOS)</script>
+</body>
+</html>

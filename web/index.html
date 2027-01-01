@@ -76,7 +76,6 @@ h1,h2,h3{font-family:var(--f-head);font-weight:700;line-height:1;letter-spacing:
 p{margin:0}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--brown);outline-offset:3px;border-radius:8px}
-.eyebrow{font-family:var(--f-body);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
 .logo{display:block;height:52px;width:auto}
 
 .btn{display:inline-flex;align-items:center;gap:.6em;font:700 1.05rem/1 var(--f-head);padding:.9em 1.5em .8em;border-radius:999px;border:2px solid var(--brown);background:var(--brown);color:var(--white);text-decoration:none;cursor:pointer}
@@ -95,7 +94,7 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
 .nav nav{display:flex;gap:24px;align-items:center}
 .nav nav a{text-decoration:none;font-weight:500;color:var(--muted)}
-.nav nav a:hover{color:var(--ink)}
+.nav nav a:not(.btn):hover{color:var(--ink)}
 .nav .btn{padding:.1em 1.25em 0;min-height:44px;font-size:.95rem;color:var(--white)}
 @media (max-width:760px){.nav nav a.hide-sm{display:none}.logo{height:40px}.nav .wrap{padding-block:12px}}
 
@@ -138,7 +137,7 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 /* sections */
 section{padding-block:80px}
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 40px;margin-bottom:36px}
-.sec-head h2{font-size:clamp(2.6rem,6vw,4.2rem);margin-top:8px}
+.sec-head h2{font-size:clamp(2.6rem,6vw,4.2rem)}
 .sec-head p{color:var(--muted);max-width:42ch}
 
 /* carta */
@@ -182,14 +181,10 @@ p{text-wrap:pretty}
   .cookie .flip{left:12px;bottom:10px}
   .dots{right:12px;bottom:12px}
 }
-.note{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;background:var(--white);box-shadow:var(--sombra);border-radius:var(--r);padding:var(--pad)}
-@media (max-width:760px){.note{margin-top:16px}}
-.note h3{font-size:1.5rem}
-.note p{color:var(--muted)}
 
 /* nuestra galleta */
 .inside .wrap{max-width:860px}
-.inside .copy>p:not(.eyebrow){font-size:clamp(1.1rem,2vw,1.3rem);line-height:1.6;color:var(--muted);max-width:52ch;margin-top:18px}
+.inside .copy>p{font-size:clamp(1.1rem,2vw,1.3rem);line-height:1.6;color:var(--muted);max-width:52ch;margin-top:18px}
 .tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:24px 0 0}
 .tags li{font:500 .88rem/1 var(--f-body);color:var(--ink);background:var(--beige);padding:.6em 1em;border-radius:999px}
 .more{display:inline-flex;align-items:center;gap:.4em;margin-top:26px;font:700 1.15rem/1 var(--f-head);color:var(--brown);text-decoration:none;border-bottom:2px solid currentColor;padding-bottom:4px}
@@ -230,7 +225,7 @@ p{text-wrap:pretty}
 @media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar,.box .actions .enlace{margin:0 auto}}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 /* La ley pide que este aviso no sea más chico que los precios: el mayor es 1.4rem */
-.retracto{font:700 1.4rem/1.25 var(--f-head);margin:18px 0 0}
+.retracto{font:700 1.4rem/1.35 var(--f-head);margin:18px 0 0}
 .retracto small{display:block;font:400 .93rem/1.5 var(--f-body);color:var(--muted);margin-top:4px}
 .falta{color:#A3211B;font-weight:600;font-size:.92rem;margin-top:6px}
 .box [aria-invalid=true]{border-color:#A3211B}
@@ -345,6 +340,8 @@ details li b{color:var(--ink);font-weight:600}
 footer{background:var(--bg);border-top:1px solid var(--line);padding-block:40px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
 footer .logo{height:64px}
+footer .pie{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+@media (max-width:760px){footer .pie>span{flex-basis:100%}}
 footer .legal{display:inline-block;padding:12px 0}
 footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
 #listoTitulo:focus,#pagandoTitulo:focus,#tuPedido:focus{outline:none}#pagandoNota{margin-top:10px}
@@ -380,7 +377,6 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <p class="eyebrow">La carta</p>
           <h2>Nuestras Cookies</h2>
         </div>
         <p>Pulsa + en las que quieras. <span data-modo="ig">Tu pedido se arma solo y lo envías por interno en Instagram.</span><span data-modo="web" hidden>Tu pedido se arma solo y lo confirmas aquí mismo.</span></p>
@@ -398,13 +394,6 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         </div>
         <div class="mix-buy"><span class="mix-price" id="mixPrice"></span><button type="button" class="btn add-mix">Agregar las 4</button></div>
       </div>
-      <div class="note">
-        <div>
-          <h3>Novedades en camino</h3>
-          <p>Estamos preparando cosas nuevas. Síguenos en Instagram para enterarte primero.</p>
-        </div>
-        <a class="btn ghost ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">Seguir en Instagram</a>
-      </div>
     </div>
   </section>
 
@@ -413,7 +402,6 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <p class="eyebrow"><span data-modo="ig">Pedidos por interno</span><span data-modo="web" hidden>Haz tu pedido</span></p>
           <h2>Pide en 3 pasos</h2>
         </div>
         <ol class="steps">
@@ -540,9 +528,9 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
   <section class="inside" id="nosotros">
     <div class="wrap">
       <div class="copy">
-        <p class="eyebrow">Nuestra historia</p>
-        <h2 style="font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08;margin-top:8px">¿Por qué no hacer la galleta que siempre quisimos encontrar?</h2>
+        <h2 style="font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08">¿Por qué no hacer la galleta que siempre quisimos encontrar?</h2>
         <p>Así empezó Mr. Browkies en 2026. Probamos, fallamos y volvimos a hornear hasta dar con ella. Somos un equipo pequeño con una obsesión: que devores una galleta y ya estés pensando en la siguiente.</p>
+        <p>Estamos preparando cosas nuevas. <a class="ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">Síguenos en Instagram</a> para enterarte primero.</p>
         <a class="more" href="#carta">Ver la carta <span aria-hidden="true">→</span></a>
       </div>
     </div>
@@ -550,7 +538,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
 
   <section class="faq" id="faq">
     <div class="wrap">
-      <div class="sec-head"><div><p class="eyebrow">Preguntas frecuentes</p><h2>Antes de pedir</h2></div></div>
+      <div class="sec-head"><div><h2>Antes de pedir</h2></div></div>
       <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en el pedido y lo ves antes de confirmar. Llegamos hasta <span id="maximoKm">20</span> km.</span></p></details>
       <details><summary>¿Qué días entregan y a qué hora?</summary><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
       <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
@@ -580,7 +568,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
       <span class="ig-handle">@mr_browkies</span>
     </a>
-    <p>© <span id="year"></span> Mr Browkies · <a class="legal" href="terminos/">Términos y condiciones</a> · <a class="legal" href="privacidad/">Privacidad</a></p>
+    <p class="pie"><span>© <span id="year"></span> Mr Browkies</span><a class="legal" href="terminos/">Términos y condiciones</a><a class="legal" href="privacidad/">Privacidad</a></p>
   </div>
 </footer>
 

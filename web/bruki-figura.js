@@ -19,6 +19,7 @@ const toma = (sx, sy, sr, talla = 1) => { const a = sr * Math.PI / 180, u = 334 
 const base = {                   // la pose oficial: se toma el sombrero y guiña
   ojoI: 0, ojoD: 1,              // 1 abierto, 0 guiño
   miraX: 0, miraY: 0,            // -1 a 1
+  ceno: 0,                       // 1 frunce el ceño: dos párpados color chocolate, más bajos hacia el centro
   brazoI: abajoI,
   ...toma(puesto.sx, puesto.sy, puesto.sr, TALLA),   // agarra 1: la mano derecha sujeta el ala y se abre el corte
   sombrero: 1,
@@ -29,7 +30,7 @@ const base = {                   // la pose oficial: se toma el sombrero y guiñ
 function ojo(x, ab, p) {
   if (ab < .2) return `<path d="M${x - 60} 866 Q${x} 812 ${x + 60} 866" fill="none" stroke="#fff" stroke-width="27" stroke-linecap="round"/>`;
   const mx = p.miraX * 24, my = p.miraY * 24;
-  return `<g transform="translate(0 ${n(850 * (1 - ab))}) scale(1 ${n(ab)})"><circle cx="${x}" cy="850" r="69" fill="#fff"/><circle cx="${n(x + 4 + mx)}" cy="${n(852 + my)}" r="37" fill="${NEGRO}"/><circle cx="${n(x + 18 + mx)}" cy="${n(837 + my)}" r="11" fill="#fff"/></g>`;
+  return `<g transform="translate(0 ${n(850 * (1 - ab))}) scale(1 ${n(ab)})"><circle cx="${x}" cy="850" r="69" fill="#fff"/><circle cx="${n(x + 4 + mx)}" cy="${n(852 + my)}" r="37" fill="${NEGRO}"/><circle cx="${n(x + 18 + mx)}" cy="${n(837 + my)}" r="11" fill="#fff"/>${p.ceno > .01 ? `<path fill="${CAFE}" d="M${x - 82} 764 H${x + 82} V${n(774 + p.ceno * (x < 600 ? 48 : 6))} L${x - 82} ${n(774 + p.ceno * (x < 600 ? 6 : 48))} Z"/>` : ""}</g>`;
 }
 const brazo = b => `<path d="M${n(b[0])} ${n(b[1])} C${b.slice(2, 8).map(n).join(" ")}"/>`;
 let serie = 0;

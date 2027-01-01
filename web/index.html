@@ -212,6 +212,7 @@ p{text-wrap:pretty}
 .nota{color:var(--muted);font-size:.85rem;line-height:1.45;margin-top:10px}
 .vermsg.vermsg{margin-top:10px;padding-block:6px;border:0}
 .vermsg.vermsg summary{font:600 .93rem/1.3 var(--f-body);justify-content:flex-start;gap:8px;color:var(--brown);padding:6px 0}
+#deshacer{color:var(--brown)}
 .vaciar{background:none;border:0;padding:12px 8px;font:600 .93rem/1 var(--f-body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar{margin:0 auto}}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
@@ -341,6 +342,7 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         <div class="box" aria-live="polite">
           <h3 id="tuPedido" tabindex="-1">Tu pedido</h3>
           <div class="empty" id="empty">
+            <p id="deshacerFila" hidden>Vaciaste tu pedido. <button type="button" class="vaciar" id="deshacer">Deshacer</button></p>
             <p>Aún no eliges galletas. Parte con una de cada sabor o arma tu mezcla en la carta.</p>
             <div class="actions"><button type="button" class="btn add-mix">Agregar una de cada</button><a class="btn ghost" href="#carta">Ir a la carta</a></div>
           </div>
@@ -544,6 +546,14 @@ function nudgeText(n){
 }
 /* la caja: un espacio por galleta, con el mínimo y el descuento marcados */
 let antes=null;
+let copiado=false;   // el mensaje copiado es el del pedido actual
+let porRecopiar=false; // cambió después de copiarlo
+let vaciado=null;    // lo que había antes de vaciar, para deshacer
+function pintarCopia(){
+  const c=document.getElementById("copy"),ig=document.querySelector("#datos .ig-dm");
+  c.textContent=copiado?"Copiado ✓":"Copiar pedido";
+  c.classList.toggle("ghost",copiado);ig.classList.toggle("ghost",!copiado);
+}
 function pintarCaja(n){
   const TOPE=12,ids=[],nuevas=[];
   PRODUCTS.forEach(p=>{const q=cart[p.id]||0,q0=antes?antes[p.id]||0:q;
@@ -583,7 +593,12 @@ function render(){
       (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+
       `Total: ${clp(total)} + envío por pagar\n\nEntrega: ${entrega.value}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía y hora: ${cuando.value.trim()}`
     : "";
-  const tt=document.getElementById("toast");if(tt)tt.textContent="";
+  if(copiado)porRecopiar=true;
+  if(!n)porRecopiar=false;
+  document.getElementById("toast").textContent=porRecopiar&&okMin?"Cambiaste tu pedido. Cópialo de nuevo antes de enviarlo.":"";
+  copiado=false;pintarCopia();
+  if(n)vaciado=null;
+  document.getElementById("deshacerFila").hidden=!vaciado;
   if(typeof updateBar==="function")updateBar();
 }
 let pedirVisible=false;
@@ -607,11 +622,16 @@ document.getElementById("copy").addEventListener("click",()=>{
   const {n}=calc();
   if(n<MINIMO){toast.textContent=`El pedido mínimo es de ${MINIMO} galletas. Te ${MINIMO-n===1?"falta":"faltan"} ${gal(MINIMO-n)}.`;return}
   const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día y hora"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
-  const ok=()=>{medir("/pedido-copiado");toast.textContent="Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":"")};
+  const ok=()=>{medir("/pedido-copiado");copiado=true;porRecopiar=false;pintarCopia();toast.textContent="Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":"")};
   const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();toast.textContent="Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram."};
   try{navigator.clipboard.writeText(ta.value).then(ok,fallback)}catch(e){fallback()}
 });
-document.getElementById("clear").addEventListener("click",()=>{for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");render();document.getElementById("tuPedido").focus()});
+document.getElementById("clear").addEventListener("click",()=>{copiado=false;vaciado={cart:{...cart},datos:datosCliente.map(el=>el.value)};for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");render();document.getElementById("tuPedido").focus()});
+
+document.getElementById("deshacer").addEventListener("click",()=>{
+  if(!vaciado)return;
+  const v=vaciado;Object.assign(cart,v.cart);datosCliente.forEach((el,i)=>el.value=v.datos[i]);render();document.getElementById("tuPedido").focus();
+});
 
 document.querySelectorAll(".ig-handle").forEach(e=>e.textContent="@"+IG);
 document.querySelectorAll(".ig-link").forEach(a=>a.href="https://instagram.com/"+IG);

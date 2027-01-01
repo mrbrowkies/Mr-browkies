@@ -1,3 +1,4 @@
+/* BORRADOR ANTIGUO: sirve por las reacciones en la página. El dibujo no es el oficial: usar bruki.js. */
 /* Bruki, la mascota. Es el punto de la "s" del logo: despierta, se vuelve una gota de chocolate,
    salta a la página y le cae el sombrero, que es el "Mr.". Dibujado igual que en el video "Les presentamos a Bruki".
    Este archivo trae todo (dibujo, estilos y reacciones). Para quitarlo, basta sacar su <script> de index.html. */

@@ -55,7 +55,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
   - `web/img/logo-w.png`: original sobre fondo blanco, el que usa la página.
   - `marca/logo-cafe.png` y `marca/logo-crema.png`: versiones con fondo transparente.
 - **Isotipo:** `web/img/isotipo-64.png` y `web/img/isotipo-180.png`, para íconos.
-- **Mascota:** Bruki, una galleta con sombrero. Por ahora no aparece en la página; se espera un mejor diseño.
+- **Mascota:** Bruki, una gota de chocolate con sombrero bombín y botas oscuras. El sombrero es el "Mr.". El dibujo oficial y sus reglas están en la skill `bruki`; `marca/bruki/` tiene el SVG oficial y `bruki.js`, que lo anima sin cambiar sus piezas. Todavía no aparece en la página: falta aprobar cómo se mueve.
 - **Estilo de la página:** limpia y blanca, sin amarillo, sin exceso de café y sin contornos en las galletas.
 - **Tono:** cercano y directo, tuteando, antojable. Hablar de "galletas" o "cookies" y de pedir "por interno".
 
@@ -64,6 +64,7 @@ Mr. Browkies empezó en 2026 con una pregunta: ¿por qué no hacer la galleta qu
 - `web/img/`: `portada.webp`, fotos en plato para la carta (`*-plato.webp` entera y `*-cut-plato.webp` partida), galletas recortadas sin fondo (las enteras se usan en la caja del pedido), logo, isotipo y `og.jpg` (imagen que aparece al compartir el enlace).
 - `web/robots.txt` y `web/sitemap.xml`: para Google.
 - Dominio: https://www.mrbrowkies.com (comprado en HostGator; `mrbrowkies.com` redirige a `www`). Publicada en Vercel, proyecto `mrbrowkiesweb`, también en https://mrbrowkiesweb.vercel.app (se actualiza sola al subir cambios a `main`; carpeta raíz del proyecto: `web`). Si cambia la dirección, actualizar `canonical`, `og:url`, `og:image` y el JSON-LD en `web/index.html`, además de `robots.txt` y `sitemap.xml`.
+- `.claude/skills/bruki`: cómo dibujar a Bruki.
 - `.claude/skills/ig-*`: skills de Instagram, tomadas de github.com/Jakeschincariol/instagram-agent-skill. La licencia está incluida.
 
 En `web/index.html`, los precios, el mínimo, el descuento y el usuario de Instagram se configuran al inicio del `<script>`: `PRODUCTS`, `MINIMO`, `DESC_DESDE`, `DESC` e `IG`. Si cambian, actualizar también este archivo.

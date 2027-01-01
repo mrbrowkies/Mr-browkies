@@ -1,68 +1,60 @@
-/* La figura de Bruki, medida sobre el video "Les presentamos a Bruki".
-   Bruki.dibujar(pose) devuelve el contenido de un <svg viewBox="10 0 180 220">: cuerpo en (100,138) con radio 52, suelo en y 214.
-   Todo en la pose es un número, así que entre dos poses se puede animar con Bruki.entre(a, b, t). */
+/* Bruki en movimiento. Las piezas son las del dibujo oficial (bruki-oficial.svg, skill "bruki"): aquí solo se mueven.
+   Bruki.dibujar(pose) devuelve el contenido de un <svg viewBox="0 0 1200 1450">. Sin cambios en la pose, sale el oficial.
+   Todo en la pose son números, así que se puede animar con Bruki.entre(a, b, t). */
 const Bruki = (() => {
-const CAFE = "#5A231C", NEGRO = "#291612", n = v => +v.toFixed(2), mez = (a, b, t) => a + (b - a) * t;
-const base = {
-  gota: 1,                       // 0: el punto de la "s" · 1: gota
-  punta: 0,                      // hacia dónde se inclina la punta: -1 izquierda · 0 derecha al centro · 1 derecha
-  giro: 0,                       // hacia dónde mira la cara
-  ojoI: 1, ojoD: 1,              // 1 abierto · 0 cerrado
+const CAFE = "#5A231C", NEGRO = "#291612", n = v => +v.toFixed(2), mez = (a, b, t) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t;
+const CUERPO = "M600 470 C640 470 668 520 730 572 C830 650 890 745 890 860 A290 290 0 0 1 310 860 C310 745 370 650 470 572 C532 520 560 470 600 470 Z";
+const COPA = "M-196 -20 C-208 -215 -140 -318 0 -318 C140 -318 208 -215 196 -20 C100 -6 -100 -6 -196 -20 Z";
+const ALA = "M-334 -66 C-300 -28 -250 -18 -196 -3 C-100 12 100 12 196 -3 C250 -18 300 -28 334 -66 C350 -70 352 -54 346 -42 C316 22 250 44 190 52 C70 66 -70 66 -190 52 C-250 44 -316 22 -346 -42 C-352 -54 -350 -70 -334 -66 Z";
+const BOTA = `<path fill="${CAFE}" d="M-34 1080 H34 V1180 H-34 Z"/><rect x="-56" y="1192" width="112" height="30" rx="13" fill="${NEGRO}"/><path fill="${NEGRO}" d="M-46 1232 H46 C46 1262 60 1272 86 1279 C118 1288 136 1306 136 1332 C136 1354 122 1366 100 1366 H-26 C-44 1366 -54 1356 -53 1340 C-52 1326 -46 1316 -46 1300 Z"/><path d="M76 1298 C94 1302 105 1309 110 1320" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="10" stroke-linecap="round"/>`;
+const DESTELLOS = ["M1010 180 Q1020.66 251.34 1092 262 Q1020.66 272.66 1010 344 Q999.34 272.66 928 262 Q999.34 251.34 1010 180 Z", "M1088 384 Q1092.68 415.32 1124 420 Q1092.68 424.68 1088 456 Q1083.32 424.68 1052 420 Q1083.32 415.32 1088 384 Z", "M214 514 Q219.98 554.02 260 560 Q219.98 565.98 214 606 Q208.02 565.98 168 560 Q208.02 554.02 214 514 Z"];
+// un brazo: los 8 números de su curva y los 2 del centro de la mano
+const espejo = b => b.map((v, i) => i % 2 ? v : 1200 - v);
+const abajoI = [330, 965, 295, 985, 262, 1015, 240, 1046, 216, 1082], arribaI = [330, 930, 285, 925, 245, 900, 222, 862, 206, 826];
+const abajoD = espejo(abajoI), arribaD = espejo(arribaI), sombreroD = [872, 800, 915, 740, 940, 670, 944, 600, 944, 560];
+const base = {                   // la pose oficial: se toma el sombrero y guiña
+  ojoI: 0, ojoD: 1,              // 1 abierto, 0 guiño
   miraX: 0, miraY: 0,            // -1 a 1
-  brazos: 1, manoIx: 34, manoIy: 170, curvaI: 0, manoDx: 166, manoDy: 170, curvaD: 0,
-  piernas: 1, pies: 0,           // zapatitos: -1 van a la izquierda · 0 de frente · 1 a la derecha
-  sombrero: 1, sx: 99, sy: 102.2, sr: -8,
-  lado: 0, alto: 0, estira: 0,   // lado y alto: dónde va en el salto · estira: + alargado, - aplastado
-  estrellas: 0
+  brazoI: abajoI, brazoD: sombreroD,
+  agarra: 1,                     // 1: la mano derecha sujeta el ala y se abre el corte
+  sombrero: 1, sx: 640, sy: 478, sr: 10,
+  botas: 0,                      // -1 caminan a la izquierda, 0 de frente, 1 a la derecha
+  lado: 0, alto: 0, estira: 0,
+  destellos: 1, sombra: 0
 };
-const mezcla = (A, B, t) => A.map((v, i) => n(mez(v, B[i], t)));
-// contorno con los mismos 7 tramos para poder pasar de punto a gota
-const FRENTE = [103, 62, 109.500, 71.500, 117.500, 84.500, 125.500, 95.500, 137, 109.500, 152, 120, 152, 138, 152, 167, 129, 190, 100, 190, 71, 190, 48, 167, 48, 138, 48, 120, 63, 109.500, 74.500, 95.500, 82.500, 84.500, 90.500, 71.500, 97, 62, 99, 60, 101, 60];
-const CON_SOMBRERO = [103, 72.500, 110, 78, 118, 82.500, 126, 88, 144, 101, 152, 117, 152, 138, 152, 167, 129, 190, 100, 190, 71, 190, 48, 167, 48, 138, 48, 117, 56, 101, 74, 88, 82, 82.500, 90, 78, 97, 72.500, 99, 71, 101, 71];
-const LADO = [85.800, 59.500, 97, 67, 107, 76, 119, 83.5, 140.500, 97, 152, 115, 152, 138, 152, 167, 129, 190, 100, 190, 71, 190, 48, 167, 48, 138, 48, 117, 56, 102.500, 65, 87.500, 70.500, 78, 74.500, 68.500, 79.200, 61, 80.800, 58, 83.400, 58];
-const PUNTO = [100, 86, 109, 86, 118, 88.500, 126, 93, 142, 102, 152, 119, 152, 138, 152, 167, 129, 190, 100, 190, 71, 190, 48, 167, 48, 138, 48, 119, 58, 102, 74, 93, 82, 88.500, 91, 86, 100, 86, 100, 86, 100, 86];
-const espejo = P => { const q = []; for (let i = P.length - 6; i >= 0; i -= 2) q.push(200 - P[i], P[i + 1]); q.push(200 - P[P.length - 2], P[P.length - 1], 200 - P[P.length - 4], P[P.length - 3]); return q; };
-const LADO_D = espejo(LADO);
-function cuerpo(p) {
-  const g = mezcla(mezcla(FRENTE, CON_SOMBRERO, Math.min(1, p.sombrero)), p.punta < 0 ? LADO : LADO_D, Math.min(1, Math.abs(p.punta))), a = mezcla(PUNTO, g, p.gota);
-  return `M${a[0]} ${a[1]}C${a.slice(2, 8)}C${a.slice(8, 14)}C${a.slice(14, 20)}C${a.slice(20, 26)}C${a.slice(26, 32)}C${a.slice(32, 38)}C${a.slice(38, 42)} ${a[0]} ${a[1]}Z`;
+function ojo(x, ab, p) {
+  if (ab < .2) return `<path d="M${x - 60} 866 Q${x} 812 ${x + 60} 866" fill="none" stroke="#fff" stroke-width="27" stroke-linecap="round"/>`;
+  const mx = p.miraX * 24, my = p.miraY * 24;
+  return `<g transform="translate(0 ${n(850 * (1 - ab))}) scale(1 ${n(ab)})"><circle cx="${x}" cy="850" r="69" fill="#fff"/><circle cx="${n(x + 4 + mx)}" cy="${n(852 + my)}" r="37" fill="${NEGRO}"/><circle cx="${n(x + 18 + mx)}" cy="${n(837 + my)}" r="11" fill="#fff"/></g>`;
 }
-const ESTRELLA = "M0-11C1.500-3 3-1.500 11 0C3 1.500 1.500 3 0 11C-1.500 3-3 1.500-11 0C-3-1.500-1.500-3 0-11Z";
-const blanco = `stroke="#fff" stroke-width="6.500" stroke-linejoin="round" paint-order="stroke"`;
-function pierna(l, p) {                                               // pierna recta y corta, con su zapatito
-  const c = 100 + l * 17, a = c - 7, b = c + 7, f = p.pies, i = a - (f < 0 ? 3 - 3.200 * f : 3 * (1 - f)), d = b + (f > 0 ? 3 + 3.200 * f : 3 * (1 + f)), y = 214 - 30 * (1 - p.piernas), r = 3.700, t = y - 2 * r, ri = Math.min(r, Math.max(.01, a - i)), rd = Math.min(r, Math.max(.01, d - b));
-  return `<path d="M${n(a)} 176H${n(b)}V${n(t)}H${n(d - rd)}Q${n(d)} ${n(t)} ${n(d)} ${n(t + r)}T${n(d - r)} ${n(y)}H${n(i + r)}Q${n(i)} ${n(y)} ${n(i)} ${n(t + r)}T${n(i + ri)} ${n(t)}H${n(a)}Z" fill="${CAFE}" ${blanco}/>`;
-}
-function brazo(l, x, y, c, p) {
-  const k = p.brazos, ox = 100 + l * 48, oy = y < 110 ? 133 : mez(147, 143, c), hx = mez(ox, x, k), hy = mez(oy, y, k), mx = (ox + hx) / 2 + l * 2 * c, my = (oy + hy) / 2 + 7 * c, d = Math.hypot(hx - mx, hy - my) || 1, bx = hx - (hx - mx) / d * 6, by = hy - (hy - my) / d * 6, D = `M${n(ox)} ${n(oy)}Q${n(mx)} ${n(my)} ${n(bx)} ${n(by)}`;
-  return `<g fill="none"><path d="${D}" stroke="#fff" stroke-width="12"/><circle cx="${n(hx)}" cy="${n(hy)}" r="6.100" stroke="#fff" stroke-width="10.500"/><path d="${D}" stroke="${CAFE}" stroke-width="5.400"/><circle cx="${n(hx)}" cy="${n(hy)}" r="6.100" stroke="${CAFE}" stroke-width="4" fill="#fff"/></g>`;
-}
-function ojo(l, ab, p) {
-  const x = 100 + l * 20.300 + p.giro * 3.500, y = 136;
-  if (ab < .18) return `<rect x="${n(x - 12.400)}" y="${y - 2.200}" width="24.800" height="4.400" rx="2.200" fill="#fff"/>`;
-  return `<ellipse cx="${n(x)}" cy="${y}" rx="12.400" ry="${n(12.400 * ab)}" fill="#fff"/><ellipse cx="${n(x + p.miraX * 5.300)}" cy="${n(y + p.miraY * 5.300 * ab)}" rx="6.200" ry="${n(6.200 * Math.min(1, ab * 1.100))}" fill="${NEGRO}"/>`;
-}
-const SOMBRERO = `<path d="M-36-3.400C-40-33-26-57-1-57C24-57 40-33 36-3.400Z" fill="${NEGRO}" ${blanco}/><path d="M-36.900-12.200H36.900L36-3.400H-36Z" fill="${CAFE}"/><path d="M-20-44C-14-50-7-52.500 5-51.500" fill="none" stroke="#fff" stroke-opacity=".56" stroke-width="4" stroke-linecap="round"/><path d="M-57-5.500C-50 1-41 2.500-29 0C-10 .5 10 .5 29 0C41 2.500 50 1 57-5.500C54 4 43 8.500 28 8C10 8.500-10 8.500-28 8C-43 8.500-54 4-57-5.500Z" fill="${NEGRO}" ${blanco}/>`;
+const brazo = b => `<path d="M${n(b[0])} ${n(b[1])} C${b.slice(2, 8).map(n).join(" ")}"/>`;
 let serie = 0;
-function dibujar(pose) {
-  const p = {...base, ...pose}, e = 1 + p.estira, a = p.estira < 0 ? 1 - p.estira * .5 : 1;
-  const piernas = p.piernas > .02 ? pierna(-1, p) + pierna(1, p) : "", brazos = p.brazos > .02 ? brazo(-1, p.manoIx, p.manoIy, p.curvaI, p) + brazo(1, p.manoDx, p.manoDy, p.curvaD, p) : "";
-  const som = p.sombrero > .01 ? `<g transform="translate(${n(p.sx)} ${n(p.sy)}) rotate(${n(p.sr)})" opacity="${n(Math.min(1, p.sombrero))}">${SOMBRERO}</g>` : "";
-  // el cuerpo no se ve por encima del ala del sombrero
-  const c = som && Math.abs(p.sr) < 50 && p.sy > 60 ? "bk" + (serie = (serie + 1) % 1e6) : "", tapa = c ? `<clipPath id="${c}"><path clip-rule="evenodd" transform="translate(${n(p.sx)} ${n(p.sy)}) rotate(${n(p.sr)})" d="M-400-400H400V400H-400ZM-56-70V1H56V-70Z"/></clipPath>` : "";
-  const est = p.estrellas > .02 ? [[36, 66, .8, 0], [162, 30, 1.150, 20], [172, 92, .7, 45]].map(([x, y, s, r]) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${n(s * p.estrellas)})" d="${ESTRELLA}" fill="${CAFE}"/>`).join("") : "";
-  return `<g transform="translate(${n(p.lado)} ${n(-p.alto)})">${piernas}<g transform="translate(100 190) scale(${n(a)} ${n(e)}) translate(-100 -190)">${brazos}${tapa}<g${c ? ` clip-path="url(#${c})"` : ""}><path d="${cuerpo(p)}" fill="${CAFE}" ${blanco}/></g>${ojo(-1, p.ojoI, p)}${ojo(1, p.ojoD, p)}${som}</g>${est}</g>`;
+function dibujar(pose, objeto = "") {
+  const p = {...base, ...pose}, k = "b" + (serie = (serie + 1) % 1e6), son = p.sombrero > .01, zona = `maskUnits="userSpaceOnUse" x="-60" y="-420" width="1320" height="1880"`, todo = `<rect x="-60" y="-420" width="1320" height="1880" fill="#fff"/>`;
+  const lugar = `translate(${n(p.sx)} ${n(p.sy)}) rotate(${n(p.sr)})`, bi = p.botas > .5 ? 1 : -1, bd = p.botas < -.5 ? -1 : 1, ab = Math.abs(p.botas) > .5 ? 14 : 0, ey = 1 + p.estira, ex = 1 - p.estira * .5;
+  return `<defs>${son ? `<mask id="${k}s" ${zona}>${todo}<g transform="${lugar}" stroke="#000" stroke-width="28" stroke-linejoin="round"><path d="${COPA}"/><path d="${ALA}"/></g></mask><mask id="${k}m" ${zona}>${todo}<circle cx="${n(p.brazoD[8])}" cy="${n(p.brazoD[9])}" r="${n(64 * p.agarra)}"/></mask><clipPath id="${k}c"><path d="${COPA}"/></clipPath>` : ""}<mask id="${k}b" ${zona}>${todo}<path d="${CUERPO}" stroke="#000" stroke-width="28"/></mask></defs>`
+  + (p.sombra > .01 ? `<ellipse cx="${n(600 + p.lado)}" cy="1384" rx="${n(270 * p.sombra * (1 - Math.min(.5, p.alto / 700)))}" ry="20" fill="#F4E9D8"/>` : "")
+  + `<g transform="translate(${n(p.lado)} ${n(-p.alto)})"><g transform="translate(600 1366) scale(${n(ex)} ${n(ey)}) translate(-600 -1366)">`
+  + `<g mask="url(#${k}b)"><g transform="translate(${512 - ab} 0) scale(${bi} 1)">${BOTA}</g><g transform="translate(${688 + ab} 0) scale(${bd} 1)">${BOTA}</g></g>`
+  + `<g mask="url(#${k}b)" fill="none" stroke="${CAFE}" stroke-width="34" stroke-linecap="round">${brazo(p.brazoD)}${brazo(p.brazoI)}</g>`
+  + `<g${son ? ` mask="url(#${k}s)"` : ""}><path d="${CUERPO}" fill="${CAFE}"/><path d="M372 800 C384 742 410 700 446 664" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="26" stroke-linecap="round"/></g>`
+  + ojo(488, p.ojoI, p) + ojo(712, p.ojoD, p)
+  + (son ? `<g mask="url(#${k}m)"><g transform="${lugar}"><path d="${COPA}" fill="${NEGRO}"/><path clip-path="url(#${k}c)" d="M-230 -98 C-100 -80 100 -80 230 -98 V10 H-230 Z" fill="${CAFE}"/><path d="M-136 -196 C-120 -242 -84 -268 -32 -276" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="20" stroke-linecap="round"/><path d="${ALA}" fill="${NEGRO}"/></g></g>` : "")
+  + objeto + `<g fill="none" stroke="${CAFE}" stroke-width="28"><circle cx="${n(p.brazoD[8])}" cy="${n(p.brazoD[9])}" r="36"/><circle cx="${n(p.brazoI[8])}" cy="${n(p.brazoI[9])}" r="36"/></g>`
+  + (p.destellos > .02 ? `<g fill="${CAFE}" opacity="${n(Math.min(1, p.destellos))}">${DESTELLOS.map(d => `<path d="${d}"/>`).join("")}</g>` : "") + `</g></g>`;
 }
 const entre = (A, B, t) => { const o = {}; for (const k in base) o[k] = mez(A[k] ?? base[k], B[k] ?? base[k], t); return o; };
-const arriba = {manoIx: 32.500, manoIy: 120.500, curvaI: 1, manoDx: 167.500, manoDy: 120.500, curvaD: 1};
+// la mano derecha sujeta siempre el mismo punto del ala, esté donde esté el sombrero
+const toma = (sx, sy, sr) => { const a = (sr - 10) * Math.PI / 180, x = sx + 304 * Math.cos(a) - 82 * Math.sin(a) - 944, y = sy + 304 * Math.sin(a) + 82 * Math.cos(a) - 560; return {sx, sy, sr, agarra: 1, brazoD: sombreroD.map((v, i) => i < 2 ? v : v + (i % 2 ? y : x) * (i < 4 ? .3 : i < 6 ? .7 : 1))}; };
+const reposo = {ojoI: 1, ojoD: 1, brazoD: abajoD, agarra: 0, destellos: 0};
 const poses = {
-  punto: {gota: 0, brazos: 0, piernas: 0, sombrero: 0},
-  gota: {punta: -1, giro: -1, miraX: .3, miraY: -.9, sombrero: 0, pies: -1},
-  salto: {punta: -1, giro: -1, miraX: .55, miraY: -.4, sombrero: 0, pies: -1, estira: .08, ...arriba},
-  mr: {},
-  ajusta: {manoIx: 48, manoIy: 113, manoDx: 151, manoDy: 101},
-  saluda: {ojoI: 0, manoDx: 159, manoDy: 77, curvaD: .9, sx: 108.5, sy: 66, sr: 11}
+  oficial: {}, reposo,
+  toma: {...reposo, ...toma(640, 478, 10)},
+  saluda: {...toma(688, 376, 20), ojoI: 0, ojoD: 1, destellos: 0},
+  salta: {...reposo, brazoI: arribaI, brazoD: arribaD, sy: 430},
+  duerme: {...reposo, ojoI: 0, ojoD: 0, sy: 530, sr: 4},
+  galleta: {...reposo, brazoI: arribaI, miraX: -.8, miraY: -.4}
 };
-return {dibujar, entre, base, poses, arriba, CAFE, NEGRO, SOMBRERO};
+return {dibujar, entre, base, poses, toma, CAFE, NEGRO, brazos: {abajoI, abajoD, arribaI, arribaD, sombreroD}};
 })();
 if (typeof module !== "undefined") module.exports = Bruki;

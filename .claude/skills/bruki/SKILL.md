@@ -63,7 +63,7 @@ Responde en español de Chile, con tono cercano, y cuenta en una línea qué cam
 - **De lado, caminando:** las dos botas apuntan al mismo lado. Sepáralas 14 más cada una (498 y 702) para que no se junten en una mancha.
 - **Sostener algo** (galleta, caja, cartel): dibuja el objeto justo antes de `manos`, para que la mano quede por delante. Ejemplo probado con la mano izquierda arriba: brazo `M330 930 C285 925 245 900 222 862`, mano en `cx="206" cy="826"`, galleta con centro en `160 690` y radio 104.
 - **Mover o inclinar el sombrero:** usa el mismo `transform` en `sombrero` y en la máscara `aire-sombrero`, y conserva el `scale(.82)`.
-- **Animarlo:** en el repositorio de Mr. Browkies, `marca/bruki/bruki.js` mueve estas mismas piezas.
+- **Animarlo:** en el repositorio de Mr. Browkies, `web/bruki-figura.js` mueve estas mismas piezas.
 - **Accesorios de temporada:** agrégalos como piezas nuevas, planas y con los colores de la marca. Mantén el bombín, salvo que pidan otro gorro.
 - **Sombra de piso** (solo con fondo blanco): justo después de `</defs>`, `<ellipse cx="600" cy="1384" rx="270" ry="20" fill="#F4E9D8"/>`.
 

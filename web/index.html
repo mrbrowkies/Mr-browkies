@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mr Browkies · Cookies New York en La Serena y Coquimbo</title>
-<link rel="icon" type="image/png" sizes="64x64" href="img/isotipo-64.png">
+<link rel="icon" type="image/png" sizes="96x96" href="img/icono-pestana.png">
 <link rel="apple-touch-icon" href="img/isotipo-180.png">
-<meta name="description" content="Cookies estilo New York rellenas, hechas a mano en Coquimbo con chocolate belga: Red Velvet, Oreo, Clásica y Bombón. Envíos a La Serena y Coquimbo. Pide por interno en Instagram.">
+<meta name="description" content="Cookies estilo New York rellenas, hechas a mano en Coquimbo con chocolate belga: Red Velvet, Oreo, Clásica y Bombón. Envíos a La Serena y Coquimbo. Pide en la página o por interno en Instagram.">
 <link rel="canonical" href="https://www.mrbrowkies.com/">
 <meta name="theme-color" content="#FFFFFF">
 <meta property="og:type" content="website">
@@ -32,7 +32,7 @@
   "servesCuisine": "Cookies estilo New York",
   "priceRange": "$3.200 - $3.500",
   "currenciesAccepted": "CLP",
-  "paymentAccepted": "Transferencia, Efectivo",
+  "paymentAccepted": "Transferencia, Tarjeta",
   "address": { "@type": "PostalAddress", "addressLocality": "Coquimbo", "addressRegion": "Coquimbo", "addressCountry": "CL" },
   "areaServed": [
     { "@type": "City", "name": "La Serena" },
@@ -47,7 +47,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* El menú fijo no tapa el comienzo de las secciones */
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 81px)}
+@media (max-width:760px){html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 69px)}}
 body{margin:0}
 [hidden]{display:none!important}
 img{max-width:100%}
@@ -57,9 +59,13 @@ img{max-width:100%}
   --brown:#5A231C; --beige:#F4E9D8; --marco:0; --line:#EFE5DA; --white:#FFFFFF;
   --f-head:"Jost","Futura","Avenir Next","Segoe UI",sans-serif;
   --f-body:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --r:24px;
+  /* todos los recuadros comparten esquina, sombra y espacio interior */
+  --r:24px; --sombra:0 1px 3px rgba(41,22,18,.08),0 12px 28px -14px rgba(41,22,18,.22); --pad:26px;
+  /* movimiento: `rebote` para lo que se toca, `suave` para lo que se desliza */
+  --rebote:cubic-bezier(.34,1.56,.64,1); --suave:cubic-bezier(.22,1,.36,1);
   color-scheme:light;
 }
+@media (max-width:760px){:root{--pad:20px}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
@@ -70,11 +76,15 @@ h1,h2,h3{font-family:var(--f-head);font-weight:700;line-height:1;letter-spacing:
 p{margin:0}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--brown);outline-offset:3px;border-radius:8px}
-.eyebrow{font-family:var(--f-body);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
 .logo{display:block;height:52px;width:auto}
 
-.btn{display:inline-flex;align-items:center;gap:.6em;font:700 1.05rem/1 var(--f-head);padding:.9em 1.5em .8em;border-radius:999px;border:2px solid var(--brown);background:var(--brown);color:var(--white);text-decoration:none;cursor:pointer;transition:transform .15s ease}
-.btn:hover{transform:translateY(-2px)}
+.btn{display:inline-flex;align-items:center;gap:.6em;font:700 1.05rem/1 var(--f-head);padding:.9em 1.5em .8em;border-radius:999px;border:2px solid var(--brown);background:var(--brown);color:var(--white);text-decoration:none;cursor:pointer}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}}
+/* Todo lo que se toca se hunde al apretar y rebota al soltar */
+.btn,.qty button,.cookie .flip{transition:transform .4s var(--rebote);touch-action:manipulation}
+.btn:active,.cookie .flip:active{transform:scale(.94);transition-duration:.08s}
+.qty button:not(:disabled):active{transform:scale(.84);transition-duration:.08s}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
 .btn svg{width:1.15em;height:1.15em;flex:none}
 .pill{display:inline-block;font:800 1.35rem/1 var(--f-head);background:var(--beige);color:var(--ink);padding:.42em .75em .3em;border-radius:999px;font-variant-numeric:tabular-nums}
@@ -84,9 +94,9 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
 .nav nav{display:flex;gap:24px;align-items:center}
 .nav nav a{text-decoration:none;font-weight:500;color:var(--muted)}
-.nav nav a:hover{color:var(--ink)}
-.nav .btn{padding:.7em 1.15em .6em;font-size:.95rem;color:var(--white)}
-@media (max-width:760px){.nav nav a.hide-sm{display:none}.logo{height:40px}}
+.nav nav a:not(.btn):hover{color:var(--ink)}
+.nav .btn{padding:.1em 1.25em 0;min-height:44px;font-size:.95rem;color:var(--white)}
+@media (max-width:760px){.nav nav a.hide-sm{display:none}.logo{height:40px}.nav .wrap{padding-block:12px}}
 
 /* portada: una foto grande y el lema */
 .hero{padding:0;display:grid;grid-template-columns:max(43%,calc(50vw - 70px)) minmax(0,1fr);align-items:center}
@@ -95,8 +105,7 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
 .lema span{display:block;white-space:nowrap}
 .lema em{display:block;font-style:normal;font-weight:800;color:var(--brown);font-size:1.85em;line-height:.82;letter-spacing:-.02em;margin:.02em 0 .1em -.01em}
 .lema span+span em{margin-left:.015em}
-.hero .lead{font-size:1.15rem;color:var(--muted);margin-top:26px;max-width:36ch}
-.hero .btn{margin-top:26px;font-size:1.2rem}
+.hero .btn{margin-top:36px;font-size:1.2rem}
 .hero-foto{display:block;width:100%;height:auto;aspect-ratio:1.18;max-height:760px;align-self:end;object-fit:cover;border-top-left-radius:32px}
 @media (max-width:700px){
   .hero{grid-template-columns:minmax(0,1fr)}
@@ -104,51 +113,47 @@ header.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background
   .hero-txt{padding:18px max(20px,env(safe-area-inset-right,0px)) 32px max(20px,env(safe-area-inset-left,0px))}
   .lema{font-size:min(12.6vw,4.6rem)}
   .lema em{font-size:1.75em}
-  .hero .lead{font-size:1rem;line-height:1.5;margin-top:16px;max-width:none}
-  .hero .btn{width:100%;justify-content:center;margin-top:18px}
+  .hero .btn{width:100%;justify-content:center;margin-top:24px}
 }
 
 .toast:empty{min-height:0;margin:0}
+@media (min-width:701px) and (max-width:1000px){.hero-foto{align-self:stretch;height:100%;min-height:0;aspect-ratio:auto}}
 /* prueba las 4 */
-.rules{list-style:none;margin:-10px 0 26px;padding:0;display:flex}
-.rules li{padding:0 28px;border-left:1px solid var(--line);font-size:.92rem;line-height:1.35;color:var(--muted);white-space:nowrap}
-.rules li:first-child{padding-left:0;border-left:0}
-.rules b{display:block;font:700 1.25rem/1.2 var(--f-head);color:var(--ink)}
-@media (max-width:760px){.rules{margin:0 0 20px;padding:12px 0;justify-content:space-between;border-block:1px solid var(--line)}.rules li{padding:0 0 0 clamp(6px,3vw,16px);font-size:.78rem}.rules b{font-size:1.1rem}}
-@media (max-width:359px){.rules li{font-size:.68rem}.rules b{font-size:.95rem}}
-.mix{background:#fff;border-radius:var(--r);box-shadow:0 6px 18px rgba(41,22,18,.08);padding:24px 28px;margin-top:22px;display:grid;grid-template-columns:1fr auto;gap:16px 32px;align-items:center}
+.mix{background:#fff;border-radius:var(--r);box-shadow:var(--sombra);padding:var(--pad);margin-top:22px;display:grid;grid-template-columns:1fr auto;gap:16px 32px;align-items:center}
 .mix h3{font-size:clamp(1.8rem,3vw,2.2rem)}
 .mix p{margin-top:6px}
 .mix-buy{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
-.mix-price{font:800 1.7rem/1 var(--f-head);font-variant-numeric:tabular-nums}
-@media (max-width:760px){.mix{grid-template-columns:1fr;padding:22px}.mix-buy{gap:12px}}
+.mix-price{font:800 1.4rem/1 var(--f-head);font-variant-numeric:tabular-nums}
+@media (max-width:760px){.mix{grid-template-columns:1fr;margin-top:16px}.mix-buy{gap:12px}}
 
 /* sections */
 section{padding-block:80px}
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 40px;margin-bottom:36px}
-.sec-head h2{font-size:clamp(2.6rem,6vw,4.2rem);margin-top:8px}
+.sec-head h2{font-size:clamp(2.6rem,6vw,4.2rem)}
 .sec-head p{color:var(--muted);max-width:42ch}
 
 /* carta */
 #carta{background:var(--soft);padding-block:48px 40px}
 p{text-wrap:pretty}
 .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-.cookie{background:var(--white);border:var(--marco);box-shadow:0 1px 3px rgba(41,22,18,.08),0 12px 28px -14px rgba(41,22,18,.22);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.cookie{background:var(--white);border:var(--marco);box-shadow:var(--sombra);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .cookie .photo{position:relative;background:var(--beige);aspect-ratio:4/3;max-width:100%;min-width:0}
 .slides{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.slides:focus-visible{outline-offset:-5px;border-radius:var(--r) var(--r) 0 0}
 .slides::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
 .slide img{display:block;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none;user-select:none;pointer-events:none}
 .cookie .flip{position:absolute;left:16px;bottom:14px;font:600 .78rem/1 var(--f-body);letter-spacing:.04em;text-transform:uppercase;background:var(--white);color:var(--brown);border:1.5px solid var(--brown);padding:.6em .95em;border-radius:999px;cursor:pointer}
+.cookie .flip::after{content:"";position:absolute;inset:-10px}
 .cookie.open .flip{background:var(--brown);color:var(--white)}
 .dots{position:absolute;right:14px;bottom:18px;display:flex;gap:6px;background:var(--white);padding:6px 8px;border-radius:99px}
-.dots button{width:9px;height:9px;padding:0;border-radius:50%;border:1.5px solid var(--brown);background:transparent;cursor:pointer}
-.dots button[aria-current="true"]{background:var(--brown)}
-.cookie .info{padding:20px 24px 24px;display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
+.dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--brown)}
+.cookie:not(.open) .dots i:first-child,.cookie.open .dots i:last-child{background:var(--brown)}
+.cookie .info{padding:20px var(--pad) 24px;display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
 .cookie h3{font-size:clamp(1.7rem,3vw,2.1rem);text-transform:uppercase}
 .cookie p{font-size:.95rem;color:var(--muted);flex:1}
 .cookie .fill{flex:none;font:700 1.2rem/1.25 var(--f-head);color:var(--brown)}
-.cookie{scroll-margin-top:90px}
+.cookie{scroll-margin-top:12px}
 .cookie .buy{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{position:relative;width:38px;height:38px;border-radius:50%;border:2px solid var(--brown);background:transparent;color:var(--brown);font:700 1.2rem/1 var(--f-body);cursor:pointer}
@@ -159,7 +164,8 @@ p{text-wrap:pretty}
   .menu{grid-template-columns:1fr;gap:16px}
   .cookie .photo{aspect-ratio:16/10}
   .cookie .slide img{object-position:50% 68%}
-  .cookie .info{padding:14px 18px 16px;gap:5px}
+  .cookie .slide+.slide img{object-position:50% 55%}
+  .cookie .info{padding:14px var(--pad) 18px;gap:5px}
   .cookie h3{font-size:1.5rem}
   .cookie .fill{font-size:1.08rem}
   .cookie p:not(.fill){font-size:.9rem;line-height:1.5}
@@ -167,16 +173,16 @@ p{text-wrap:pretty}
   .cookie .flip{left:12px;bottom:10px}
   .dots{right:12px;bottom:12px}
 }
-.note{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;background:var(--white);border:1.5px dashed var(--line);border-radius:var(--r);padding:20px 24px}
-.note h3{font-size:1.5rem}
-.note p{color:var(--muted)}
 
 /* nuestra galleta */
 .inside .wrap{max-width:860px}
-.inside .copy>p:not(.eyebrow){font-size:clamp(1.1rem,2vw,1.3rem);line-height:1.6;color:var(--muted);max-width:52ch;margin-top:18px}
+.inside .copy>p{font-size:clamp(1.1rem,2vw,1.3rem);line-height:1.6;color:var(--muted);max-width:52ch;margin-top:18px}
 .tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:24px 0 0}
 .tags li{font:500 .88rem/1 var(--f-body);color:var(--ink);background:var(--beige);padding:.6em 1em;border-radius:999px}
 .more{display:inline-flex;align-items:center;gap:.4em;margin-top:26px;font:700 1.15rem/1 var(--f-head);color:var(--brown);text-decoration:none;border-bottom:2px solid currentColor;padding-bottom:4px}
+/* Más lugar para el dedo, sin cambiar cómo se ven */
+p a{position:relative}p a::after{content:"";position:absolute;inset:-10px -4px}
+.more{position:relative}.more::after{content:"";position:absolute;inset:-11px -8px}
 .more span{transition:transform .2s ease}
 .more:hover span{transform:translateX(4px)}
 
@@ -184,14 +190,16 @@ p{text-wrap:pretty}
 #pedir{background:var(--soft);padding-top:40px}
 .order{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
 .lado{display:grid;gap:22px}
+/* En pantallas anchas el pedido acompaña al bajar. Si es más alto que la pantalla, se ve su final: ahí está el total */
+@media (min-width:861px){.resumen{position:sticky;top:min(97px,calc(100vh - var(--alto,0px) - 16px))}}
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,auto);gap:12px 28px}
 .steps li{font:700 1.05rem/1.2 var(--f-head);display:flex;align-items:center;gap:10px}
 .steps .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--brown);color:var(--white);display:grid;place-items:center;padding-top:2px}
 @media (max-width:760px){.steps{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.steps li{flex-direction:column;align-items:flex-start;font-size:1rem}}
-.ship{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.ship{background:var(--white);border-radius:var(--r);box-shadow:var(--sombra);padding:var(--pad);scroll-margin-top:16px}
 .ship b{font-family:var(--f-head);font-size:1.2rem;line-height:1.25;display:block;color:var(--ink)}
 .ship p{color:var(--muted);font-size:.93rem;margin-top:4px}
-.box{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:26px;min-width:0;box-shadow:0 10px 30px -18px rgba(41,22,18,.35)}
+.box{background:var(--white);border-radius:var(--r);padding:var(--pad);min-width:0;box-shadow:var(--sombra)}
 .box h3{font-size:1.9rem}
 .box .empty{color:var(--muted);margin-top:10px}
 [hidden]{display:none!important}
@@ -203,55 +211,167 @@ p{text-wrap:pretty}
 .box label{display:block;font-weight:600;font-size:.9rem;margin-top:18px}
 .box select,.box input,.box textarea{width:100%;margin-top:6px;border-radius:14px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 .93rem/1.5 var(--f-body);padding:11px 12px}
 .box textarea{min-height:310px;resize:vertical}
-.box input::placeholder{color:#8A756C;opacity:1}
+.box input::placeholder{color:#7A665D;opacity:1}
 .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .campos .ancho{grid-column:1/-1}
+.ship form{margin:14px 0 4px}.ship label{font-weight:600;font-size:.93rem;color:var(--ink)}
+.ship input,.ship select{min-width:0;width:100%;border-radius:14px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 1rem/1.5 var(--f-body);padding:10px 12px}
+.ship .otra-zona{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.otra-zona b{font-weight:600}.otra-zona a{color:var(--brown);font-weight:600}
+.ve-fila .btn{justify-content:center}
+.ve-fila{display:grid;gap:8px;margin:6px 0 10px}
+.ve-fila~.envio-nota{margin-top:12px}
+.ship input::placeholder{color:#7A665D;opacity:1}
 .nota{color:var(--muted);font-size:.85rem;line-height:1.45;margin-top:10px}
-.vermsg.vermsg{margin-top:10px;padding-block:6px;border:0}
-.vermsg.vermsg summary{font:600 .93rem/1.3 var(--f-body);justify-content:flex-start;gap:8px;color:var(--brown);padding:6px 0}
-.vaciar{background:none;border:0;padding:12px 8px;font:600 .93rem/1 var(--f-body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-@media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar{margin:0 auto}}
+.vermsg.vermsg{margin-top:4px;padding-block:0;border:0}
+.vermsg.vermsg summary{font:600 .93rem/1.3 var(--f-body);justify-content:flex-start;gap:8px;color:var(--brown);padding:13px 0}
+.vaciar{background:none;border:0;padding:15px 8px;font:600 .93rem/1 var(--f-body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media (max-width:480px){.campos{grid-template-columns:minmax(0,1fr)}.box select,.box input{font-size:16px}.box textarea{min-height:400px}.box .actions .btn{width:100%;justify-content:center}.vaciar,.box .actions .enlace{margin:0 auto}}
 .box .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+/* La ley pide que este aviso no sea más chico que los precios: el mayor es 1.4rem */
+.retracto{font:700 1.4rem/1.35 var(--f-head);margin:18px 0 0}
+.retracto small{display:block;font:400 .93rem/1.5 var(--f-body);color:var(--muted);margin-top:4px}
+.falta{color:#A3211B;font-weight:600;font-size:.92rem;margin-top:6px}
+.box [aria-invalid=true]{border-color:#A3211B}
+.quizas{font-size:.92rem;line-height:1.45;margin-top:6px}.quizas:empty{margin:0}
+.quizas button{padding:12px 0;border:0;background:none;color:var(--brown);font:600 .92rem/1.2 var(--f-body);text-decoration:underline;text-underline-offset:3px;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.alergia{margin-top:18px;color:var(--muted);font-size:.93rem;line-height:1.5}
+.alergia b{display:block}
+.alergia b{color:var(--ink)}
+.alergia a{color:var(--brown);font-weight:600}
 .toast{font-size:.92rem;color:var(--brown);font-weight:600;min-height:1.4em;margin-top:10px}
+.toast.mal{color:#A3211B}
 @media (max-width:860px){.order{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){section{padding-block:56px}.sec-head{margin-bottom:24px}}
+
+/* pedido en la página: día y confirmación */
+.dias{border:0;margin:18px 0 0;padding:0;min-width:0}
+.dias legend{font-weight:600;font-size:.9rem;padding:0}
+.dias-fila{position:relative;display:flex;gap:8px;overflow-x:auto;margin:0 calc(-1*var(--pad));padding:8px var(--pad) 10px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.dia{position:relative;flex:1 0 76px;border:1.5px solid var(--line);border-radius:14px;background:var(--soft)}
+.dia:has(:disabled){background:transparent;border-style:dashed}
+/* El color del día elegido se desliza de uno a otro: pasa sobre el fondo y bajo el texto */
+.marca{position:absolute;z-index:1;left:0;top:0;border-radius:14px;background:var(--brown);opacity:0;pointer-events:none;transition:transform .45s var(--suave),width .45s var(--suave),opacity .2s}
+.marca.ver{opacity:1}
+/* en celular siempre asoma medio día más, para que se note que la fila sigue */
+@media (max-width:480px){.dia{flex:0 0 calc((100% + var(--pad) - 24px)/3.5)}}
+.box .dia input{z-index:3;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.box .dia label{position:relative;z-index:2;transition:color .25s;display:grid;justify-items:center;gap:3px;margin:0;padding:10px 4px 9px;border-radius:14px;font:500 .78rem/1.2 var(--f-body);color:var(--muted);text-align:center}
+.dia b{transition:color .25s;font:700 1.45rem/1 var(--f-head);color:var(--ink)}
+.box .dia input:checked+label{color:var(--white)}
+.dia input:checked+label b{color:var(--white)}
+.dia input:focus-visible+label{outline:3px solid var(--brown);outline-offset:2px}
+.dia input:disabled{cursor:not-allowed}
+.dia input:disabled+label b{color:var(--muted);font-weight:500;text-decoration:line-through}
+/* medio de pago: se elige igual que el día */
+.pagos{border:0;margin:20px 0 0;padding:0;min-width:0}
+.pagos legend{font-weight:600;font-size:.9rem;padding:0}
+.pagos-fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.opcion{position:relative}
+.opcion:first-child:has(+[hidden]){grid-column:1/-1}
+.box .opcion input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.box .opcion label{display:grid;align-content:start;gap:3px;height:100%;margin:0;padding:12px 14px 11px;border:1.5px solid var(--line);border-radius:14px;background:var(--soft);color:var(--muted);font:500 .8rem/1.3 var(--f-body);transition:color .25s,background-color .25s,border-color .25s}
+.opcion b{font:700 1.1rem/1.2 var(--f-head);color:var(--ink);transition:color .25s}
+.box .opcion input:checked+label{background:var(--brown);border-color:var(--brown);color:var(--white)}
+.opcion input:checked+label b{color:var(--white)}
+.opcion input:focus-visible+label{outline:3px solid var(--brown);outline-offset:2px}
+.enlace{background:none;border:0;padding:15px 8px;font:600 .93rem/1 var(--f-body);color:var(--brown);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cookie.pausada .slides{opacity:.55}
+.cookie.pausada .qty{display:none}
+.noHay{font-weight:600;font-size:.92rem;color:var(--brown)}
+.cookie.pausada .noHay{color:var(--muted)}
+.qty button:disabled{opacity:.35;cursor:not-allowed}
+.listo{max-width:640px;margin:0 auto}
+.listo .codigo{display:inline-block;margin-top:14px;font:800 1.5rem/1 var(--f-head);letter-spacing:.04em;background:var(--beige);padding:.5em .8em .4em;border-radius:12px}
+.listo dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:20px 0 0}
+.listo dt{color:var(--muted)}
+.listo dd{margin:0;font-weight:600;text-align:right}
+.listo .banco{margin-top:20px;padding:18px 20px;border-radius:18px;background:var(--soft);border:1px solid var(--line)}
+.listo .banco .limite{margin-top:6px;font:700 1.2rem/1.3 var(--f-head);color:var(--ink);text-wrap:balance}
+.listo .banco pre{margin:8px 0 0;font:500 .95rem/1.6 var(--f-body);white-space:pre-wrap;overflow-wrap:anywhere}
+.listo .banco p{color:var(--muted);font-size:.93rem;margin-top:8px}
+
+/* envío por distancia y cuenta con correo */
+.envio-nota{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--beige);font-size:.92rem;line-height:1.45}
+.envio-nota b{font:700 1.15rem/1.2 var(--f-head)}
+.envio-nota .sin-numero{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-weight:600}
+.comunas{display:flex;gap:8px;margin-top:10px}
+.comunas button,.comunas a{flex:1;display:grid;place-items:center;text-decoration:none;min-height:44px;padding:8px 10px;border:1.5px solid var(--brown);border-radius:12px;background:#fff;color:var(--brown);font:700 1rem/1.2 var(--f-head);cursor:pointer}
+.comunas button[aria-pressed=true],.comunas a:first-child{background:var(--brown);color:#fff}
+.otra-comuna{display:block;min-height:40px;margin-top:2px;padding:0;border:0;background:none;color:var(--brown);font:600 .88rem/1.3 var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.envio-nota:focus{outline:0}
+.envio-nota .lejos-titulo{display:block;margin-bottom:4px}
+.envio-nota small.lejos-listo{margin-top:8px;font-weight:600;color:var(--ink)}
+.envio-nota small.lejos-listo:empty{display:none}
+.envio-nota small{display:block;font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.box .acepto{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.45;cursor:pointer}
+.box .acepto input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--brown)}
+.box input[readonly]{background:transparent;color:var(--muted)}
+.cuenta{font-size:.95rem}
+.cuenta .enlace{padding-inline:0;line-height:1.3;text-align:left}
+.cuenta form{padding-bottom:12px}
+.cuenta form label{margin-top:4px}
+.cuenta .toast{margin-top:8px}
+.cuenta .dentro{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tramos{list-style:none;margin:12px 0 0;padding:0;font-variant-numeric:tabular-nums}
+.tramos li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.tramos b{display:inline;font-size:1.08rem}
 
 /* reglas del pedido */
 /* la caja que se llena */
 .nudge{margin-top:16px}
 .caja{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+@media (min-width:600px) and (max-width:860px){.caja{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .hueco{aspect-ratio:4/3;min-width:0;display:grid;place-items:center;border:2px dashed #D9C8B8;border-radius:14px;font:700 .95rem/1.1 var(--f-head);color:var(--muted);text-align:center}
 .hueco.lleno{border-color:transparent;background:#F8F2EA;padding:6px;overflow:hidden}
 .hueco img{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
-.hueco.nueva img{animation:cae .45s cubic-bezier(.34,1.56,.64,1) backwards}
+.hueco.nueva img{animation:cae .45s var(--rebote) backwards}
 @keyframes cae{from{transform:translateY(-26px) scale(.7);opacity:0}}
 @media (prefers-reduced-motion:reduce){.hueco.nueva img{animation:none}}
 /* celulares angostos */
-@media (max-width:360px){.box{padding:26px 16px!important}.lines li{gap:8px!important;font-size:.88rem}.lines .qty{gap:0}.lines .qty button{width:34px;height:34px}}
+@media (max-width:360px){:root{--pad:16px}.lines li{gap:8px!important;font-size:.88rem}.lines .qty{gap:0}.lines .qty button{width:34px;height:34px}.box .opcion label{padding-inline:10px}.opcion b{font-size:1rem}}
 .nudge[hidden],.sub[hidden]{display:none}
+.nudge p:empty{display:none}
 .nudge p{font-weight:600;font-size:.95rem;line-height:1.4}
 .nudge.ok p{color:var(--brown)}
 .sub{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .sub+.sub{margin-top:4px}
+.codigo{margin-top:8px}.codigo .enlace{padding:12px 0;line-height:1.3;text-align:left}
+.codigo-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:6px}.box .codigo-fila input{margin:0;text-transform:uppercase}.codigo-fila input::placeholder{text-transform:none}
+.codigo p{font-size:.92rem;line-height:1.45}.codigo p.mal{color:#A3211B;font-weight:600;margin-top:8px}.codigo p.bien{padding:10px 14px;border-radius:14px;background:var(--beige)}
 .sub.disc{color:var(--brown);font-weight:600}
-.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none}
+.btn[aria-disabled="true"],.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 /* barra de pedido */
-.cartbar{position:fixed;z-index:20;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--brown);color:var(--white);text-decoration:none;border-radius:999px;padding:12px 14px 12px 24px;box-shadow:0 14px 30px -10px rgba(41,22,18,.55)}
-.cartbar[hidden]{display:none}
-.cartbar b{display:block;font:700 1.05rem/1.1 var(--f-head)}
+.cartbar{position:fixed;z-index:20;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--brown);color:var(--white);text-decoration:none;border-radius:999px;padding:12px 14px 12px 24px;box-shadow:0 14px 30px -10px rgba(41,22,18,.55);transition:transform .45s var(--suave),opacity .25s,visibility 0s}
+.cartbar:active{transform:scale(.97);transition-duration:.08s}
+.cartbar.fuera{transform:translateY(calc(100% + 24px));opacity:0;visibility:hidden;transition:transform .35s var(--suave),opacity .25s,visibility 0s .35s}
+/* aviso para deshacer */
+.deshacer{position:fixed;z-index:21;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:420px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 6px 20px;border-radius:16px;background:var(--ink);color:var(--white);font-weight:500;font-size:.95rem;box-shadow:0 14px 30px -10px rgba(41,22,18,.55);transition:transform .45s var(--suave),opacity .25s,visibility 0s}
+.deshacer.fuera{transform:translateY(calc(100% + 24px));opacity:0;visibility:hidden;transition:transform .35s var(--suave),opacity .25s,visibility 0s .35s}
+.cartbar:not(.fuera)~.deshacer:not(.fuera){transform:translateY(-78px)}
+.deshacer button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--beige);font:700 1rem/1 var(--f-head);cursor:pointer}
+.deshacer button:focus-visible{outline-color:var(--beige);outline-offset:-3px}
+.cartbar b{font-variant-numeric:tabular-nums;display:block;font:700 1.05rem/1.1 var(--f-head);white-space:nowrap}
 .cartbar small{font-size:.8rem;opacity:.85;font-variant-numeric:tabular-nums}
 .cartbar .go{background:var(--beige);color:var(--ink);font:700 .95rem/1 var(--f-head);padding:.8em 1.1em .7em;border-radius:999px;white-space:nowrap}
+@media (max-width:380px){.cartbar{padding:10px 10px 10px 18px;gap:8px}.cartbar b{font-size:.98rem}.cartbar .go{font-size:.88rem;padding-inline:.9em}}
+@media (max-width:420px){.cartbar .ancha{display:none}}
 .total[hidden]{display:none}
 
 /* faq */
 .faq .wrap{max-width:860px}
-details{border-bottom:1px solid var(--line);padding-block:18px}
-summary{cursor:pointer;font:700 1.3rem/1.2 var(--f-head);list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq .otra{margin-top:18px;color:var(--muted);font-size:.95rem}
+.faq .otra b{color:var(--ink);font-weight:600}
+.faq .otra a{color:var(--brown);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+details{border-bottom:1px solid var(--line)}
+details[open]{padding-bottom:16px}
+summary{padding-block:14px;cursor:pointer;font:700 1.12rem/1.3 var(--f-head);list-style:none;display:flex;justify-content:space-between;gap:16px}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";align-self:flex-start;font-weight:700;color:var(--brown);transition:transform .2s}
-details[open] summary::after{transform:rotate(45deg)}
-details p{color:var(--muted);margin-top:10px;max-width:62ch}
+summary::after{content:"+";align-self:flex-start;font-weight:700;color:var(--brown);transition:transform .35s var(--suave)}
+details[open]:not(.cierra) summary::after{transform:rotate(45deg)}
+details p{color:var(--muted);margin-top:0;max-width:62ch}
+details p+p{margin-top:10px}
 details ul{color:var(--muted);margin:10px 0 0;padding-left:1.2em;max-width:62ch}
 details li+li{margin-top:6px}
 details li b{color:var(--ink);font-weight:600}
@@ -259,7 +379,12 @@ details li b{color:var(--ink);font-weight:600}
 footer{background:var(--bg);border-top:1px solid var(--line);padding-block:40px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
 footer .logo{height:64px}
+footer .redes{display:flex;flex-wrap:wrap;gap:10px}
+footer .pie{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+@media (max-width:760px){footer .pie>span{flex-basis:100%}}
+footer .legal{display:inline-block;padding:12px 0}
 footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
+#listoTitulo:focus,#pagandoTitulo:focus,#tuPedido:focus{outline:none}#pagandoNota{margin-top:10px}
 </style>
 </head>
 <body>
@@ -282,7 +407,6 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
   <section class="hero">
     <div class="hero-txt">
       <h1 class="lema"><span>Una mordida <em>Basta</em></span> <span>Para entenderlo <em>Todo</em></span></h1>
-      <p class="lead">Hecho a mano, con chocolate belga.</p>
       <a class="btn" href="#carta">Armar mi pedido</a>
     </div>
     <img class="hero-foto" src="img/portada.webp" width="1480" height="1110" fetchpriority="high" alt="Galleta Red Velvet partida, con el relleno de cheesecake a la vista">
@@ -292,16 +416,10 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <p class="eyebrow">La carta</p>
           <h2>Nuestras Cookies</h2>
         </div>
-        <p>Pulsa + en las que quieras. Tu pedido se arma solo y lo envías por interno en Instagram.</p>
+        <p>Todas llevan chocolate belga.</p>
       </div>
-      <ul class="rules" aria-label="Condiciones del pedido">
-        <li><b>4 galletas</b> pedido mínimo</li>
-        <li><b>10% dcto.</b> desde 6</li>
-        <li><b>24 horas</b> de anticipación</li>
-      </ul>
       <div class="menu" id="menu"></div>
       <div class="mix">
         <div>
@@ -310,33 +428,54 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
         </div>
         <div class="mix-buy"><span class="mix-price" id="mixPrice"></span><button type="button" class="btn add-mix">Agregar las 4</button></div>
       </div>
-      <div class="note">
-        <div>
-          <h3>Novedades en camino</h3>
-          <p>Estamos preparando cosas nuevas. Síguenos en Instagram para enterarte primero.</p>
-        </div>
-        <a class="btn ghost ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">Seguir en Instagram</a>
-      </div>
     </div>
   </section>
 
 
   <section id="pedir">
     <div class="wrap">
-      <div class="sec-head">
+      <div class="sec-head" id="pedirTitulo">
         <div>
-          <p class="eyebrow">Pedidos por interno</p>
           <h2>Pide en 3 pasos</h2>
         </div>
         <ol class="steps">
           <li><span class="n">1</span>Elige tus galletas</li>
-          <li><span class="n">2</span>Copia el pedido</li>
-          <li><span class="n">3</span>Pégalo en Instagram</li>
+          <li><span class="n">2</span><span data-modo="ig">Copia el pedido</span><span data-modo="web" hidden>Elige el día</span></li>
+          <li><span class="n">3</span><span data-modo="ig">Pégalo en Instagram</span><span data-modo="web" hidden>Confirma aquí</span></li>
         </ol>
       </div>
-      <div class="order">
-        <div class="box" aria-live="polite">
+      <div class="box listo" id="listo" hidden>
+        <h3 id="listoTitulo" tabindex="-1">¡Recibimos tu pedido!</h3>
+        <span class="codigo" id="listoCodigo"></span>
+        <dl id="listoDatos"></dl>
+        <div class="banco" id="listoBanco">
+          <b id="listoPago"></b>
+          <p class="limite" id="listoHasta" hidden></p>
+          <pre id="listoCuenta" hidden></pre>
+          <p id="listoNota"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="copiarCuenta">Copiar datos</button>
+          <a class="btn ghost ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Escribir por Instagram</a>
+          <a class="btn ghost wsp" id="listoWsp" data-wsp hidden target="_blank" rel="noopener">Escribir por WhatsApp</a>
+          <button class="vaciar" type="button" id="otro">Hacer otro pedido</button>
+        </div>
+        <p class="toast" id="listoToast" role="status"></p>
+        <p class="nota">¿Necesitas <a href="terminos/#cancelar" target="_blank" rel="noopener">cancelar o cambiar el día</a>? Puedes hasta el día anterior a la entrega. Escríbenos por Instagram<span data-wsp hidden> o WhatsApp</span> con tu número de pedido.</p>
+      </div>
+      <div class="box listo" id="pagando" hidden>
+        <h3 id="pagandoTitulo" tabindex="-1">Tu pago está pendiente</h3>
+        <p id="pagandoNota" role="status"></p>
+        <div class="actions">
+          <a class="btn" id="pagandoIr" hidden>Ir a pagar</a>
+          <button class="btn ghost" type="button" id="pagandoRevisar">Ya pagué, revisar</button>
+          <button class="vaciar" type="button" id="pagandoSoltar">Volver a mi pedido</button>
+        </div>
+      </div>
+      <div class="order" id="armar">
+        <div class="box resumen" id="resumen">
           <h3 id="tuPedido" tabindex="-1">Tu pedido</h3>
+          <p class="sr" id="voz" role="status"></p>
           <div class="empty" id="empty">
             <p>Aún no eliges galletas. Parte con una de cada sabor o arma tu mezcla en la carta.</p>
             <div class="actions"><button type="button" class="btn add-mix">Agregar una de cada</button><a class="btn ghost" href="#carta">Ir a la carta</a></div>
@@ -345,45 +484,93 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
             <div class="caja" id="caja" aria-hidden="true"></div>
             <p id="nudgeText"></p>
           </div>
+          <p class="falta" id="ajuste" role="status" hidden></p>
           <ul class="lines" id="lines"></ul>
+          <div class="codigo" id="codigoCaja" hidden>
+            <button type="button" class="enlace" id="codigoAbrir" aria-expanded="false" aria-controls="codigoForm">¿Tienes un código de descuento?</button>
+            <form id="codigoForm" novalidate hidden><label for="codigo">Código de descuento</label>
+              <div class="codigo-fila"><input id="codigo" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MRB-ABC123" aria-describedby="codigoNota"><button class="btn ghost">Usar</button></div></form>
+            <p id="codigoNota" role="status"></p><button type="button" class="enlace" id="codigoQuitar" hidden>Quitar código</button>
+          </div>
           <div class="sub" id="subRow" hidden><span>Subtotal</span><span id="subtotal">$0</span></div>
-          <div class="sub disc" id="discRow" hidden><span>Descuento 10%</span><span id="discount">−$0</span></div>
-          <div class="total" id="totalRow" hidden><span>Total<small>Envío por pagar</small></span><span id="total">$0</span></div>
+          <div class="sub disc" id="discRow" hidden><span id="discTexto">Descuento 10%</span><span id="discount">−$0</span></div>
+          <div class="sub" id="envRow" hidden><span>Envío</span><span id="envio">$0</span></div>
+          <div class="total" id="totalRow" hidden><span>Total<small id="totalNota">Envío por pagar</small></span><span><span class="sr" id="total">$0</span><span id="totalVe" aria-hidden="true">$0</span></span></div>
         </div>
         <div class="lado">
           <div class="box" id="datos" hidden>
           <h3>Envío y pago</h3>
+          <div data-modo="web" hidden><div class="cuenta" id="cuenta" hidden>
+            <button class="enlace" type="button" id="cuentaAbrir" aria-expanded="false" aria-controls="cuentaForm">¿Ya pediste? Entra con tu correo</button>
+            <form id="cuentaForm" novalidate hidden>
+              <div id="paso1"><label for="cCorreo">Tu correo</label><input id="cCorreo" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.cl"></div>
+              <div id="paso2" hidden><label for="cCodigo">Código de 6 números</label><input id="cCodigo" type="text" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></div>
+              <div class="actions"><button class="btn ghost" id="cuentaBoton">Enviarme un código</button></div>
+              <p class="toast" id="cuentaToast" role="status"></p>
+            </form>
+            <div class="dentro" id="cuentaDentro" hidden><span>¡Hola, <b id="cuentaNombre"></b>!</span><button class="enlace" type="button" id="cuentaSalir">Salir</button></div>
+          </div></div>
+          <fieldset class="dias" data-modo="web" hidden>
+            <legend>¿Qué día las quieres?</legend>
+            <div class="dias-fila" id="dias"></div>
+            <p class="nota">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Puedes pedir cualquier día de la semana, a más tardar el día anterior.</p>
+          </fieldset>
           <div class="campos">
-            <div><label for="entrega">Entrega</label>
-            <select id="entrega">
-              <option value="Envío a La Serena (por pagar)">Envío a La Serena</option>
-              <option value="Envío a Coquimbo (por pagar)">Envío a Coquimbo</option>
-            </select></div>
-            <div><label for="pago">Medio de pago</label>
-            <select id="pago">
-              <option value="Transferencia">Transferencia</option>
-              <option value="Efectivo">Efectivo</option>
-            </select></div>
+            <div class="ancho"><label for="direccion">Dirección</label>
+            <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector" aria-describedby="envioNota">
+            <p class="envio-nota" id="envioNota" role="status" tabindex="-1" hidden></p></div>
+            <div class="ancho"><label for="referencia">Depto, block o referencia (opcional)</label>
+            <input id="referencia" type="text" maxlength="80" autocomplete="address-line2" placeholder="Ej: depto 302, portón café"></div>
             <div><label for="nombre">Nombre</label>
             <input id="nombre" type="text" maxlength="60" autocomplete="name" placeholder="Tu nombre"></div>
-            <div><label for="cuando">Día y hora</label>
-            <input id="cuando" type="text" maxlength="60" autocomplete="off" placeholder="Ej: viernes a las 17:00" aria-describedby="cuandoNota"></div>
-            <div class="ancho"><label for="direccion">Dirección</label>
-            <input id="direccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle, número y sector"></div>
+            <div data-modo="web" hidden><label for="correo">Correo</label>
+            <input id="correo" type="email" maxlength="120" autocomplete="email" placeholder="nombre@correo.cl"><p class="quizas" id="quizas" role="status"></p></div>
+            <div data-modo="ig"><label for="cuando">Día</label>
+            <input id="cuando" type="text" maxlength="60" autocomplete="off" placeholder="Ej: viernes" aria-describedby="cuandoNota"></div>
+            <div class="ancho" data-modo="web" hidden><label for="contacto">Tu Instagram o celular</label>
+            <input id="contacto" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@tu_usuario o 9 1234 5678" aria-describedby="contactoNota">
+            <p class="nota" id="contactoNota">Por ahí coordinamos la entrega contigo.</p></div>
+            <div class="ancho" data-modo="web" hidden><label class="acepto"><input type="checkbox" id="promos"><span>Quiero recibir promociones y sabores nuevos en mi correo</span></label></div>
           </div>
-          <p class="nota" id="cuandoNota">Pide con 24 horas de anticipación. Tus datos solo van en el mensaje: la página no los guarda.</p>
+          <p class="nota" id="cuandoNota" data-modo="ig">Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. Pide como mínimo el día anterior. Tus datos solo van en el mensaje: no los guardamos.</p>
+          <p class="nota" data-modo="web" hidden>Al confirmar nos autorizas a guardar tus datos para entregar tu pedido y recordarlos la próxima vez, según la <a href="privacidad/" target="_blank" rel="noopener">política de privacidad</a>.</p>
+          <p class="alergia"><b>¿Tienes alguna alergia?</b> Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos. Se preparan en la misma cocina: escríbenos antes de pedir por <a class="ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Instagram</a><span data-wsp hidden> o <a class="wsp" target="_blank" rel="noopener" data-texto="Hola, tengo una alergia y quiero consultarles antes de pedir.">WhatsApp</a></span>.</p>
+          <fieldset class="pagos" id="pago">
+            <legend>Medio de pago</legend>
+            <div class="pagos-fila">
+              <div class="opcion"><input type="radio" name="pago" id="pago-Transferencia" value="Transferencia" checked><label for="pago-Transferencia"><b>Transferencia</b><span>Desde tu banco</span></label></div>
+              <div class="opcion" id="pagoTarjeta" hidden><input type="radio" name="pago" id="pago-Tarjeta" value="Tarjeta"><label for="pago-Tarjeta"><b>Tarjeta</b><span>Débito o crédito</span></label></div>
+            </div>
+            <p class="nota" id="plazoNota" role="status" hidden></p>
+          </fieldset>
           <details id="msgWrap" class="vermsg" hidden><summary>Ver el mensaje</summary>
           <textarea id="msg" readonly placeholder="Tu mensaje aparecerá aquí cuando tengas al menos 4 galletas." aria-label="Mensaje para enviar por Instagram"></textarea></details>
-          <div class="actions">
-            <button class="btn" id="copy" type="button">Copiar pedido</button>
-            <a class="btn ghost ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Abrir Instagram</a>
-            <button class="vaciar" id="clear" type="button">Vaciar pedido</button>
-          </div>
+          <div class="total" id="totalCerca"><span>Total<small id="totalCercaNota"></small></span><span id="totalCercaVe">$0</span></div>
+          <p class="retracto">Sin derecho a retracto: son alimentos frescos. <small>Puedes cancelar sin costo hasta el día anterior a la entrega. <span data-modo="web" hidden>Al confirmar</span><span data-modo="ig">Al pedir</span> aceptas los <a href="terminos/" target="_blank" rel="noopener">términos y condiciones</a>.</small></p>
           <p class="toast" id="toast" role="status"></p>
+          <div class="actions" data-modo="web" hidden>
+            <button class="btn" id="confirmar" type="button">Confirmar pedido</button>
+            <button class="enlace" type="button" data-cambiar="ig">Prefiero Instagram</button>
+            <button class="vaciar" type="button" data-vaciar>Vaciar pedido</button>
+          </div>
+          <div class="actions" data-modo="ig">
+            <button class="btn" id="copy" type="button">Copiar pedido</button>
+            <a class="btn ghost ig-dm" id="abrirIg" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Abrir Instagram</a>
+            <button class="enlace" type="button" id="volverWeb" data-cambiar="web" hidden>Pedir en la página</button>
+            <button class="vaciar" type="button" data-vaciar>Vaciar pedido</button>
+          </div>
           </div>
         <div class="ship" id="envios">
             <b>Entregas en Coquimbo y La&nbsp;Serena</b>
-            <p>El envío lo pagas al recibir y su valor depende de tu dirección.</p>
+            <p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, desde las <span class="salida">17:00</span>. <span data-envio="pagar">El envío lo pagas al recibir y su valor depende de tu dirección.</span><span id="tramosTexto" data-envio="tramos" hidden></span></p>
+            <form id="verEnvio" novalidate hidden>
+              <label for="veDireccion">¿Cuánto cuesta a tu dirección?</label>
+              <div class="ve-fila"><input id="veDireccion" type="text" maxlength="120" autocomplete="street-address" placeholder="Calle y número" aria-describedby="veNota">
+              <button class="btn ghost">Ver mi envío</button></div>
+              <p class="envio-nota" id="veNota" role="status" tabindex="-1" hidden></p>
+            </form>
+            <ul class="tramos" id="tramos" hidden></ul>
+            <p class="otra-zona"><b>¿Otra comuna o región?</b> Escríbenos por <a class="ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Instagram</a><span data-wsp hidden> o <a class="wsp" target="_blank" rel="noopener" data-texto="Hola, quiero saber si pueden enviarme galletas a otra comuna.">WhatsApp</a></span> y lo coordinamos.</p>
           </div>
         </div>
       </div>
@@ -393,9 +580,9 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
   <section class="inside" id="nosotros">
     <div class="wrap">
       <div class="copy">
-        <p class="eyebrow">Nuestra historia</p>
-        <h2 style="font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08;margin-top:8px">¿Por qué no hacer la galleta que siempre quisimos encontrar?</h2>
+        <h2 style="font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08">¿Por qué no hacer la galleta que siempre quisimos encontrar?</h2>
         <p>Así empezó Mr. Browkies en 2026. Probamos, fallamos y volvimos a hornear hasta dar con ella. Somos un equipo pequeño con una obsesión: que devores una galleta y ya estés pensando en la siguiente.</p>
+        <p>Estamos preparando cosas nuevas. <a class="ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">Síguenos en Instagram</a> para enterarte primero.</p>
         <a class="more" href="#carta">Ver la carta <span aria-hidden="true">→</span></a>
       </div>
     </div>
@@ -403,21 +590,23 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
 
   <section class="faq" id="faq">
     <div class="wrap">
-      <div class="sec-head"><div><p class="eyebrow">Preguntas frecuentes</p><h2>Antes de pedir</h2></div></div>
-      <details><summary>¿Adónde envían y cuánto cuesta?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</p></details>
-      <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y con 24 horas de anticipación. Las horneamos la mañana siguiente, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
-      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia o en efectivo.</p></details>
+      <div class="sec-head"><div><h2>Antes de pedir</h2></div></div>
+      <details><summary>¿Adónde y cuándo entregan?</summary><p>Estamos en Coquimbo y enviamos a Coquimbo y La Serena. <span data-envio="pagar">El envío es por pagar: lo pagas al recibir tu pedido y el valor depende de la dirección.</span><span data-envio="tramos" hidden>El valor depende de la distancia: escribe tu dirección en <a href="#envios">Envíos</a> o en tu pedido y te decimos cuánto es. Llegamos hasta <span id="maximoKm">20</span> km. Si estás más lejos, en otra comuna o en otra región, escríbenos y vemos si podemos enviarte.</span></p><p>Repartimos <span class="reparto">viernes, sábado y domingo</span>, en un solo recorrido desde las <span class="salida">17:00</span>, así que no agendamos una hora exacta. Puedes pedir cualquier día de la semana y elegir qué día recibes.</p></details>
+      <details><summary>¿Cuántas galletas pido y con cuánta anticipación?</summary><p>Desde 4 galletas y como mínimo el día anterior, a cualquier hora. Las horneamos la mañana de la entrega, para que te lleguen frescas. Si pides 6 o más, tienes un 10% de descuento en las galletas.</p></details>
+      <details><summary>¿Cómo puedo pagar?</summary><p>Puedes pagar por transferencia<span id="faqTarjeta" hidden> o con tarjeta en la página. La tarjeta se paga en el sitio de SumUp y nosotros no vemos sus datos</span>.</p><p id="faqPlazo" hidden></p><p>Puedes tener hasta 2 pedidos sin pagar a la vez.</p></details>
+      <details><summary>¿Puedo cancelar o cambiar el día?</summary><p>Sí, hasta el día anterior a la entrega. Si cancelas, te devolvemos todo, incluido el envío. El mismo día ya no hay devolución, porque tus galletas ya están horneadas.</p><p>Si algo llega mal, equivocado o incompleto, escríbenos apenas lo notes, hasta 7 días después de recibirlo: te lo reponemos o te devolvemos el dinero, como prefieras. <a href="terminos/">Términos y condiciones</a></p></details>
       <details><summary>¿Qué alérgenos tienen?</summary><p>Todas contienen gluten (trigo), huevo, leche y soya. La Bombón además lleva maní y puede contener trazas de frutos secos.</p><p>Limpiamos bien los utensilios, pero todas se preparan en la misma cocina. Si tienes alguna alergia, escríbenos antes de pedir y te contamos qué lleva cada sabor.</p></details>
-      <details id="conservacion"><summary>¿Cómo las guardo?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p></details>
-      <details><summary>¿Cómo las caliento?</summary><p>Sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
+      <details id="conservacion"><summary>¿Cómo las guardo y las caliento?</summary><p>Guárdalas en el refrigerador apenas las recibas, en un envase bien sellado. Mientras más frescas, más ricas: te recomendamos comerlas lo antes posible.</p><p>También puedes congelarlas. Descongélalas en el refrigerador antes de calentarlas.</p><p>Para comerlas, sácalas del refrigerador y caliéntalas justo antes de comerlas. Así quedan blanditas, como recién horneadas.</p><ul><li><b>Horno:</b> 5 minutos a 180 °C.</li><li><b>Microondas:</b> en tandas de 15 segundos, hasta que estén blanditas.</li><li><b>Freidora de aire:</b> de a poco, revisando que no se doren de más.</li></ul></details>
+      <p class="otra"><b>¿Otra duda?</b> Escríbenos por <a class="ig-dm" href="https://ig.me/m/mr_browkies" target="_blank" rel="noopener">Instagram</a><span data-wsp hidden> o <a class="wsp" target="_blank" rel="noopener" data-texto="Hola, tengo una consulta.">WhatsApp</a></span>. <span id="wspHorario"></span> Lo que hacemos con tus datos está en la <a href="privacidad/">política de privacidad</a>.</p>
     </div>
   </section>
 </main>
 
-<a class="cartbar" id="cartbar" href="#pedir" hidden>
+<a class="cartbar fuera" id="cartbar" href="#pedir">
   <span><b id="cbCount">0 cookies</b><small id="cbTotal">$0 + envío</small></span>
-  <span class="go">Ver mi pedido <span aria-hidden="true">→</span></span>
+  <span class="go">Ver <span class="ancha">mi </span>pedido<span class="ancha" aria-hidden="true"> →</span></span>
 </a>
+<div class="deshacer fuera" id="deshacer"><span id="deshacerTexto" role="status"></span><button type="button" id="deshacerBoton">Deshacer</button></div>
 
 <footer>
   <div class="wrap">
@@ -425,29 +614,64 @@ footer p{color:var(--muted);font-size:.9rem;margin-top:8px}
       <img class="logo" src="img/logo-w.png" alt="Mr Browkies" width="1106" height="336">
       <p>Tus mejores momentos, ¡con el mejor sabor!<br>Cookies estilo New York · Coquimbo y La Serena, Chile</p>
     </div>
+    <div class="redes">
     <a class="btn ghost ig-link" href="https://instagram.com/mr_browkies" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
       <span class="ig-handle">@mr_browkies</span>
     </a>
-    <p>© <span id="year"></span> Mr Browkies</p>
+    <a class="btn ghost wsp" data-wsp hidden target="_blank" rel="noopener" data-texto="Hola, tengo una consulta.">Consultas por WhatsApp</a>
+    </div>
+    <p class="pie"><span>© <span id="year"></span> Mr Browkies</span><a class="legal" href="terminos/">Términos y condiciones</a><a class="legal" href="privacidad/">Privacidad</a></p>
   </div>
 </footer>
 
+<script src="datos.js"></script>
 <script>
-/* ====== Datos del negocio: cambia aquí ====== */
-const IG = "mr_browkies";
-const MINIMO = 4;          // pedido mínimo de galletas
-const DESC_DESDE = 6;      // desde cuántas galletas hay descuento
-const DESC = 0.10;         // 10% de descuento
-const PRODUCTS = [
-  {id:"clasica",name:"Clásica",fill:"Rellena de ganache de chocolate",desc:"Masa de vainilla con chips de chocolate semiamargo belga. La de siempre, con corazón de chocolate.",price:3200,img:"img/clasica.webp"},
-  {id:"oreo",name:"Oreo",fill:"Rellena de cheesecake",desc:"Masa de Oreo con chips de chocolate semiamargo belga. Para quienes van directo a la crema.",price:3200,img:"img/oreo.webp"},
-  {id:"red-velvet",name:"Red Velvet",fill:"Rellena de cheesecake",desc:"Masa de cacao con chips de chocolate blanco belga. Tan roja como cremosa.",price:3500,img:"img/red-velvet.webp"},
-  {id:"bon-o-bon",name:"Bombón",fill:"Relleno cremoso sabor bombón",desc:"Masa de vainilla con chips de chocolate de leche belga. El sabor de toda la vida, hecho galleta. Contiene maní.",price:3200,img:"img/bon-o-bon.webp"}
-];
-/* ============================================ */
+/* Precios, mínimo, descuento e Instagram se cambian en datos.js */
+const {IG,MINIMO,DESC_DESDE,PRODUCTS}=TIENDA;
 
 const clp = n => "$" + n.toLocaleString("es-CL");
+/* ---- movimiento ----
+   Todo se puede interrumpir: si tocas de nuevo, sigue desde donde iba. Con "reducir movimiento" no se anima. */
+const quieto=()=>matchMedia("(prefers-reduced-motion: reduce)").matches||document.hidden;
+const SUAVE="cubic-bezier(.22,1,.36,1)";
+/* Safari solo muestra el botón apretado si alguien escucha el toque */
+document.addEventListener("touchstart",()=>{},{passive:true});
+/* Un número que sube o baja hasta su valor */
+const cuentas=new WeakMap();
+function contar(el,hasta,escribir){
+  const c=cuentas.get(el);
+  if(c?.hasta===hasta){c.escribir=escribir;el.textContent=escribir(c.va);return}
+  if(c)cancelAnimationFrame(c.id);
+  const x={va:c?.va??hasta,hasta,escribir};cuentas.set(el,x);
+  const de=x.va;
+  if(!c||quieto()){x.va=hasta;el.textContent=escribir(hasta);return}
+  let t0;
+  const paso=t=>{t0??=t;const k=Math.min(1,(t-t0)/450),e=1-(1-k)**4;
+    x.va=k<1?Math.round((de+(hasta-de)*e)/10)*10:hasta;el.textContent=x.escribir(x.va);
+    if(k<1)x.id=requestAnimationFrame(paso)};
+  x.id=requestAnimationFrame(paso);
+}
+/* La cantidad entra desde abajo si sube y desde arriba si baja */
+function ponerCantidad(el,q){
+  const q0=Number(el.textContent);if(q0===q)return;
+  el.textContent=q;
+  if(!quieto())el.animate([{transform:`translateY(${q>q0?9:-9}px)`,opacity:0},{transform:"none",opacity:1}],{duration:240,easing:SUAVE});
+}
+/* Preguntas: se abren y se cierran deslizando */
+document.addEventListener("click",e=>{
+  const s=e.target.closest("summary"),d=s?.parentElement;
+  if(!s||quieto())return;
+  e.preventDefault();
+  const de=d.offsetHeight,abre=!d.open||d.classList.contains("cierra");
+  d.anim?.cancel();
+  if(abre){d.open=true;d.classList.remove("cierra")}else d.classList.add("cierra");
+  const hasta=abre?d.offsetHeight:s.offsetHeight+d.offsetHeight-d.clientHeight;
+  d.style.overflow="hidden";
+  const a=d.anim=d.animate([{height:de+"px"},{height:hasta+"px"}],{duration:380,easing:SUAVE});
+  a.onfinish=()=>{if(!abre){d.open=false;d.classList.remove("cierra")}d.style.overflow="";d.anim=null};
+});
+
 const menu = document.getElementById("menu");
 menu.innerHTML = PRODUCTS.map(p=>`
   <article class="cookie" id="c-${p.id}">
@@ -457,7 +681,7 @@ menu.innerHTML = PRODUCTS.map(p=>`
         <div class="slide"><img loading="lazy" src="img/${p.id}-plato.webp" alt="Cookie ${p.name} entera" draggable="false"></div>
       </div>
       <button type="button" class="flip" id="flip-${p.id}">Ver entera →</button>
-      <div class="dots"><button type="button" id="dot0-${p.id}" data-go="0" aria-label="Ver relleno" aria-current="true"></button><button type="button" id="dot1-${p.id}" data-go="1" aria-label="Ver entera" aria-current="false"></button></div>
+      <div class="dots" aria-hidden="true"><i></i><i></i></div>
     </div>
     <div class="info">
       <h3>${p.name}</h3>
@@ -485,7 +709,6 @@ function setSlide(sl,i){
   const c=sl.closest(".cookie");if(c.classList.contains("open")===(i===1))return;
   c.classList.toggle("open",i===1);
   c.querySelector(".flip").textContent=i===1?"← Ver relleno":"Ver entera →";
-  c.querySelectorAll("[data-go]").forEach(d=>d.setAttribute("aria-current",String(Number(d.dataset.go)===i)));
 }
 document.querySelectorAll(".slides").forEach(sl=>{
   let t;
@@ -498,46 +721,109 @@ try{Object.assign(cart, JSON.parse(localStorage.getItem("mrb-cart")||"{}"))}catc
 for(const k in cart) if(!PRODUCTS.some(p=>p.id===k)) delete cart[k];
 
 menu.addEventListener("click",e=>{
-  const f=e.target.closest(".flip,[data-go]");
+  const f=e.target.closest(".flip");
   if(f){const c=f.closest(".cookie");const sl=c.querySelector(".slides");
-    const i=f.dataset.go!==undefined?Number(f.dataset.go):(c.classList.contains("open")?0:1);
+    const i=c.classList.contains("open")?0:1;
     goSlide(sl,i);return}
   const b=e.target.closest("button[data-id]");if(b)cambiar(b);
 });
 function cambiar(b){
-  const id=b.dataset.id;cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
-  if(!cart[id])delete cart[id];render();
+  if(pagoAbierto())return;
+  const id=b.dataset.id,quita=b.dataset.d<0&&cart[id]===1&&b.closest("#lines");
+  if(b.dataset.d>0&&((cart[id]||0)>=tope(id)||lleno()))return;
+  cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));
+  if(!cart[id])delete cart[id];$("ajuste").hidden=true;otroPedido();render();
+  if(quita)ofrecerDeshacer(`Quitaste la ${PRODUCTS.find(p=>p.id===id).name}.`,()=>{if(!cart[id]&&tope(id)&&!lleno())cart[id]=1});else cerrarDeshacer();
 }
+/* ---- deshacer ---- */
+let volver=null,tDeshacer;
+function cerrarDeshacer(){clearTimeout(tDeshacer);volver=null;$("deshacer").classList.add("fuera")}
+function ofrecerDeshacer(texto,fn){
+  clearTimeout(tDeshacer);volver=fn;
+  $("deshacerTexto").textContent=texto;$("deshacer").classList.remove("fuera");
+  tDeshacer=setTimeout(cerrarDeshacer,8000);
+}
+document.getElementById("deshacerBoton").addEventListener("click",()=>{
+  const fn=volver;cerrarDeshacer();if(!fn||pagoAbierto())return;
+  fn();render();$("tuPedido").focus({preventScroll:true});
+});
 document.getElementById("lines").addEventListener("click",e=>{
   const b=e.target.closest("button[data-id]");if(!b)return;
   cambiar(b);
-  (document.getElementById(b.id)||document.getElementById("tuPedido")).focus({preventScroll:true});
+  (b.closest("[inert]")?document.getElementById("tuPedido"):b).focus({preventScroll:true});
 });
 document.querySelectorAll(".add-mix").forEach(b=>b.addEventListener("click",()=>{
-  PRODUCTS.forEach(p=>cart[p.id]=(cart[p.id]||0)+1);render();
-  const t=b.textContent;b.textContent="¡Agregadas!";b.disabled=true;setTimeout(()=>{b.textContent=t;b.disabled=false},1400);
+  if(pagoAbierto())return;
+  PRODUCTS.forEach(p=>{if((cart[p.id]||0)<tope(p.id)&&!lleno())cart[p.id]=(cart[p.id]||0)+1});$("ajuste").hidden=true;otroPedido();render();cerrarDeshacer();
+  b.dataset.listo="1";pintarMix();setTimeout(()=>{delete b.dataset.listo;pintarMix()},1400);
 }));
-const entrega=document.getElementById("entrega");
-entrega.addEventListener("change",render);
-const pago=document.getElementById("pago");
-pago.addEventListener("change",render);
-const datosCliente=["nombre","direccion","cuando"].map(id=>document.getElementById(id));
-datosCliente.forEach(el=>el.addEventListener("input",render));
-const [nombre,direccion,cuando]=datosCliente;
-
-function calc(){
-  const lines=PRODUCTS.filter(p=>cart[p.id]).map(p=>({p,q:cart[p.id]}));
-  const n=lines.reduce((a,l)=>a+l.q,0);
-  const sub=lines.reduce((a,l)=>a+l.q*l.p.price,0);
-  const desc=n>=DESC_DESDE?Math.round(sub*DESC):0;
-  return {lines,n,sub,desc,total:sub-desc};
+/* El botón dice por qué no se puede usar */
+function pintarMix(){
+  const no=PRODUCTS.some(p=>!tope(p.id))?"Hoy falta un sabor":lleno()?"Llegaste al máximo":"";
+  document.querySelectorAll(".add-mix").forEach(b=>{b.dataset.texto??=b.textContent;b.disabled=Boolean(no||b.dataset.listo);b.textContent=b.dataset.listo?"¡Agregadas!":no||b.dataset.texto});
 }
+/* La comuna la descubre el mapa con la dirección. Aquí queda solo la que dijo el cliente: al elegirla o en su ficha */
+const COMUNAS=["La Serena","Coquimbo"];
+let dicha="";
+const entrega={get value(){return dicha},set value(v){dicha=COMUNAS.includes(v)?v:""}};
+const comuna=()=>cot?.comuna||dicha;
+const pago={get value(){return document.querySelector("[name=pago]:checked").value},set value(v){document.getElementById("pago-"+v).checked=true}};
+document.getElementById("pago").addEventListener("change",()=>{ponerPlazo();render()});
+/* stock de cada sabor; sin servidor no hay tope */
+let stock=null;
+const tope=id=>stock?stock[id]??0:Infinity;
+/* Por Instagram no hay máximo */
+const lleno=()=>modo==="web"&&calc().n>=TIENDA.MAXIMO;
+let modo="ig",dias=[],diasFirma="",fecha="",enviando=false,eligioIg=false;
+/* envío: `tramos` es null si se cobra aparte. `cot` es la respuesta para la dirección escrita */
+let tramos=null,cot=null,cargado=false;
+const cotizaciones=new Map();
+const datosCliente=["nombre","direccion","cuando","referencia"].map(id=>document.getElementById(id));
+datosCliente.forEach(el=>el.addEventListener("input",render));
+const [nombre,direccion,cuando,referencia]=datosCliente;
+
+const $=id=>document.getElementById(id);
+const calc=()=>TIENDA.calcular(cart,cot?.precio,cupon?.pct);
+/* Código personal: `cupon` es el que ya revisó el servidor; `porRevisar`, el que llegó en el enlace o quedó escrito antes */
+let cupon=null,porRevisar="",hayCodigos=false;
+const suCodigo={get value(){return cupon?.codigo||porRevisar},set value(v){porRevisar=v}};
+const fechaCorta=f=>new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
+/* Con un código del 10%, llegar a 6 no le descuenta más: no se lo ofrecemos */
+const yaTiene=()=>cupon&&cupon.pct/100>=TIENDA.DESC;
+function pintarCodigo(error){
+  const nota=$("codigoNota"),{n,conCodigo}=calc();
+  if(error!==undefined||cupon){nota.className=cupon?"bien":"mal";
+    nota.textContent=!cupon?error:!n||conCodigo?`Código ${cupon.codigo}: ${cupon.pct}% de descuento en las galletas de tu primer pedido, hasta el ${fechaCorta(cupon.vence)}.`
+      :`Con ${DESC_DESDE} o más galletas ya tienes un 10% de descuento. No se suma con el de tu código.`}
+  $("codigoCaja").hidden=!cupon&&!nota.textContent&&!(hayCodigos&&n);
+  $("codigoQuitar").hidden=!cupon;$("codigoAbrir").hidden=!!cupon;if(cupon)$("codigoForm").hidden=true;
+  $("codigoAbrir").setAttribute("aria-expanded",String(!$("codigoForm").hidden));
+}
+async function usarCodigo(codigo){
+  let error="";
+  try{const r=await fetch("api/codigo",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({codigo})}),d=await r.json();
+    if(r.ok)cupon=d;else error=d.error}catch(e){error="No pudimos revisar tu código. Inténtalo de nuevo."}
+  porRevisar="";$("codigo").value=cupon?"":codigo;pintarCodigo(error);guardarDatos();render();return Boolean(cupon);
+}
+function quitarCodigo(error=""){cupon=null;porRevisar="";pintarCodigo(error);guardarDatos();render()}
+$("codigoAbrir").addEventListener("click",()=>{$("codigoForm").hidden=!$("codigoForm").hidden;pintarCodigo();if(!$("codigoForm").hidden)$("codigo").focus()});
+$("codigo").addEventListener("input",()=>{$("codigoNota").textContent=""});
+$("codigoQuitar").addEventListener("click",()=>{quitarCodigo();($("codigoCaja").hidden?$("tuPedido"):$("codigoAbrir")).focus({preventScroll:true})});
+$("codigoForm").addEventListener("submit",async e=>{
+  e.preventDefault();const b=e.target.querySelector("button"),v=$("codigo").value.trim();
+  if(!v){pintarCodigo("Escribe tu código.");$("codigo").focus();return}
+  if(b.disabled)return;
+  b.disabled=true;const ok=await usarCodigo(v);b.disabled=false;
+  (ok?$("codigoQuitar"):$("codigo")).focus({preventScroll:true});
+});
 const gal=k=>k+(k===1?" galleta":" galletas");
 function nudgeText(n){
   if(!n) return "";
   if(n<MINIMO) return `El pedido mínimo es de ${MINIMO} galletas. Agrega ${gal(MINIMO-n)} más.`;
+  if(yaTiene()&&n<DESC_DESDE) return "";
   if(n<DESC_DESDE) return `Agrega ${gal(DESC_DESDE-n)} más y obtienes un 10% de descuento.`;
-  return "¡Listo! Tienes un 10% de descuento en tu pedido.";
+  if(modo==="web"&&n>=TIENDA.MAXIMO) return `Llegaste al máximo de ${TIENDA.MAXIMO} por pedido. Si quieres más, escríbenos por Instagram.`;
+  return "¡Listo! Tienes un 10% de descuento en tus galletas.";
 }
 /* la caja: un espacio por galleta, con el mínimo y el descuento marcados */
 let antes=null;
@@ -547,63 +833,580 @@ function pintarCaja(n){
     for(let k=0;k<q;k++){ids.push(p);nuevas.push(k>=q0)}});
   antes={...cart};
   const total=Math.min(TOPE,Math.max(DESC_DESDE,Math.ceil(n/3)*3));
-  let h="",orden=0;
+  const caja=document.getElementById("caja"),h=[];let orden=0;
   for(let k=0;k<total;k++){
-    if(n>TOPE&&k===TOPE-1)h+=`<div class="hueco lleno">+${n-TOPE+1}</div>`;
-    else if(ids[k])h+=`<div class="hueco lleno${nuevas[k]?" nueva":""}"><img src="${ids[k].img}" alt=""${nuevas[k]?` style="animation-delay:${orden++*90}ms"`:""}></div>`;
-    else h+=`<div class="hueco">${k===MINIMO-1?"Mínimo":k===DESC_DESDE-1?"10% dcto.":""}</div>`;
+    if(n>TOPE&&k===TOPE-1)h.push(`<div class="hueco lleno">+${n-TOPE+1}</div>`);
+    else if(ids[k])h.push(`<div class="hueco lleno${nuevas[k]?" nueva":""}"><img src="${ids[k].img}" alt=""${nuevas[k]?` style="animation-delay:${orden++*90}ms"`:""}></div>`);
+    else h.push(`<div class="hueco">${k===MINIMO-1?"Mínimo":k===DESC_DESDE-1&&!yaTiene()?"10% dcto.":""}</div>`);
   }
-  document.getElementById("caja").innerHTML=h;
+  /* Solo se cambian los espacios distintos: así una galleta que viene cayendo no se corta */
+  h.forEach((x,k)=>{
+    const va=caja.children[k],igual=va?.dataset.es===x.replace(/ nueva| style="[^"]*"/g,"");
+    if(igual&&!nuevas[k])return;
+    const t=document.createElement("template");t.innerHTML=x;const e=t.content.firstChild;
+    e.dataset.es=x.replace(/ nueva| style="[^"]*"/g,"");
+    va?va.replaceWith(e):caja.append(e);
+  });
+  while(caja.children.length>h.length)caja.lastChild.remove();
+}
+/* Cada sabor conserva su línea: entra y sale abriendo el espacio, siempre en su mismo lugar */
+let lineasListas=false;
+function pintarLineas(){
+  const ul=document.getElementById("lines");
+  PRODUCTS.forEach(p=>{
+    const q=cart[p.id]||0;let li=document.getElementById("l-"+p.id);
+    if(!q){if(li&&!li.sale)mover(li,false);return}
+    const nueva=!li;
+    if(nueva){
+      li=document.createElement("li");li.id="l-"+p.id;
+      li.innerHTML=`<span>${p.name}</span><span class="qty"><button type="button" id="lm-${p.id}" data-id="${p.id}" data-d="-1" aria-label="Quitar una ${p.name}">−</button><output></output><button type="button" class="plus" id="lp-${p.id}" data-id="${p.id}" data-d="1" aria-label="Añadir una ${p.name}">+</button></span><span></span>`;
+      const sigue=PRODUCTS.slice(PRODUCTS.indexOf(p)+1).map(x=>document.getElementById("l-"+x.id)).find(Boolean);
+      ul.insertBefore(li,sigue||null);li.querySelector("output").textContent=q;
+    }
+    ponerCantidad(li.querySelector("output"),q);
+    li.lastElementChild.textContent=clp(q*p.price);
+    li.querySelector(".plus").disabled=q>=tope(p.id)||lleno();
+    if(nueva||li.sale)mover(li,true);
+  });
+  lineasListas=true;
+}
+function mover(li,entra){
+  const alto=li.offsetHeight,de=li.anim?getComputedStyle(li):null,ahora=de?{height:de.height,marginBottom:de.marginBottom,opacity:de.opacity}:null;
+  li.anim?.cancel();li.anim=null;li.style.overflow="";li.sale=!entra;li.inert=!entra;
+  if(quieto()||!lineasListas||!alto){if(!entra)li.remove();return}
+  const cero={height:"0px",marginBottom:"-8px",opacity:0},lleno={height:li.offsetHeight+"px",marginBottom:"0px",opacity:1};
+  li.style.overflow="hidden";
+  li.anim=li.animate([ahora||(entra?cero:lleno),entra?lleno:cero],{duration:320,easing:SUAVE});
+  li.anim.onfinish=()=>{li.anim=null;li.style.overflow="";if(!entra)li.remove()};
 }
 function render(){
   try{localStorage.setItem("mrb-cart",JSON.stringify(cart))}catch(e){}
-  const {lines,n,sub,desc,total}=calc();
-  PRODUCTS.forEach(p=>{document.getElementById("q-"+p.id).textContent=cart[p.id]||0});
+  const {lines,n,sub,desc,total,conCodigo}=calc();
+  PRODUCTS.forEach(p=>{ponerCantidad(document.getElementById("q-"+p.id),cart[p.id]||0);document.getElementById("plus-"+p.id).disabled=(cart[p.id]||0)>=tope(p.id)||lleno()});
   document.getElementById("empty").hidden=n>0;
   document.getElementById("datos").hidden=!n;
-  document.getElementById("msgWrap").hidden=n<MINIMO;
-  document.getElementById("lines").innerHTML=lines.map(({p,q})=>`<li><span>${p.name}</span><span class="qty"><button type="button" id="lm-${p.id}" data-id="${p.id}" data-d="-1" aria-label="Quitar una ${p.name}">−</button><output>${q}</output><button type="button" class="plus" id="lp-${p.id}" data-id="${p.id}" data-d="1" aria-label="Añadir una ${p.name}">+</button></span><span>${clp(q*p.price)}</span></li>`).join("");
+  document.getElementById("msgWrap").hidden=n<MINIMO||modo==="web";
+  pintarLineas();
   const nd=document.getElementById("nudge");
   nd.hidden=!n; nd.classList.toggle("ok",n>=DESC_DESDE);
   document.getElementById("nudgeText").textContent=nudgeText(n);
   pintarCaja(n);
-  document.getElementById("subRow").hidden=!desc;
+  const envio=n&&cot?.estado==="ok"?cot.precio:null;
+  document.getElementById("subRow").hidden=!desc&&envio===null;
   document.getElementById("discRow").hidden=!desc;
+  const discTexto=conCodigo?`Descuento ${cupon.pct}% con tu código`:"Descuento 10%";$("discTexto").textContent=discTexto;pintarCodigo();
   document.getElementById("subtotal").textContent=clp(sub);
   document.getElementById("discount").textContent="−"+clp(desc);
+  document.getElementById("envRow").hidden=envio===null;
+  document.getElementById("envio").textContent=clp(envio||0);
+  const notaEnvio=envio!==null?"Envío incluido":!tramos?"Envío por pagar":cot?.estado==="fuera"?"Envío por coordinar":["no_ubicada","sin_mapa","elegir"].includes(cot?.estado)?"+ envío por confirmar":"+ envío según tu dirección";
+  ["totalNota","totalCercaNota"].forEach(id=>document.getElementById(id).textContent=notaEnvio);
+  pintarTramos(envio);
   document.getElementById("totalRow").hidden=!n;
-  document.getElementById("total").textContent=clp(total);
+  document.getElementById("total").textContent=clp(total);["totalVe","totalCercaVe"].forEach(id=>contar(document.getElementById(id),total,clp));
   const okMin=n>=MINIMO;
+  if(okMin&&(modo==="ig"||n<=TIENDA.MAXIMO))limpiarFalta("pedido");
+  /* Para quien usa lector de pantalla: una frase con lo que cambió, no el pedido entero */
+  const voz=n?`${gal(n)}, ${clp(total)}. ${nudgeText(n)}`:"";
+  if($("voz").textContent!==voz)$("voz").textContent=voz;
+  document.getElementById("confirmar").setAttribute("aria-disabled",String(!okMin||enviando));
+  if(!enviando)document.getElementById("confirmar").textContent=textoConfirmar();
+  pintarDias(n);
   ["copy","openIg"].forEach(id=>{const el=document.getElementById(id);if(el)el.setAttribute("aria-disabled",String(!okMin))});
   document.getElementById("msg").value = okMin
     ? `¡Hola Mr Browkies! Quiero hacer este pedido:\n${lines.map(({p,q})=>`• ${q} × ${p.name} (${clp(q*p.price)})`).join("\n")}\n`+
-      (desc?`Subtotal: ${clp(sub)}\nDescuento 10%: −${clp(desc)}\n`:"")+
-      `Total: ${clp(total)} + envío por pagar\n\nEntrega: ${entrega.value}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${direccion.value.trim()}\nDía y hora: ${cuando.value.trim()}`
+      (desc?`Subtotal: ${clp(sub)}\n${conCodigo?`Descuento ${cupon.pct}% con mi código ${cupon.codigo}`:"Descuento 10%"}: −${clp(desc)}\n`:"")+(envio!==null?`Envío: ${clp(envio)}\n`:"")+
+      `Total: ${clp(total)}${envio!==null?"":tramos?" + envío":" + envío por pagar"}\n\nEntrega: Envío${comuna()?" a "+comuna():""}${tramos?"":" (por pagar)"}\nPago: ${pago.value}\nNombre: ${nombre.value.trim()}\nDirección: ${[direccion,referencia].map(e=>e.value.trim()).filter(Boolean).join(", ")}\nDía: ${cuando.value.trim()}`
     : "";
-  const tt=document.getElementById("toast");if(tt)tt.textContent="";
+  decir(pintarCopia());pintarMix();
   if(typeof updateBar==="function")updateBar();
+}
+/* Lo que se copió para Instagram: si el pedido cambia después, hay que copiarlo otra vez */
+let copiado="";
+function pintarCopia(){
+  const m=$("msg").value,listo=Boolean(m)&&m===copiado,cambio=Boolean(copiado&&m)&&!listo;
+  $("copy").textContent=listo?"Copiado ✓":cambio?"Copiar de nuevo":"Copiar pedido";
+  $("copy").classList.toggle("ghost",listo);$("abrirIg").classList.toggle("ghost",!listo);
+  return cambio&&modo==="ig"?"Tu pedido cambió. Cópialo de nuevo antes de enviarlo.":"";
 }
 let pedirVisible=false;
 try{new IntersectionObserver(es=>{pedirVisible=es[0].isIntersecting;updateBar()},{threshold:.15}).observe(document.getElementById("pedir"))}catch(e){}
 function updateBar(){
   const {n,total}=calc();
-  document.getElementById("cbCount").textContent=gal(n)+" · "+clp(total);
-  document.getElementById("cbTotal").textContent=n<MINIMO?`Mínimo ${MINIMO} · te faltan ${MINIMO-n}`:n<DESC_DESDE?`Agrega ${DESC_DESDE-n} más y obtén 10% dcto.`:"10% de descuento aplicado";
-  document.getElementById("cartbar").hidden=!n||pedirVisible;
+  contar(document.getElementById("cbCount"),total,v=>gal(n)+" · "+clp(v));
+  document.getElementById("cbTotal").textContent=n<MINIMO?MINIMO-n===1?"Te falta 1":`Te faltan ${MINIMO-n}`:yaTiene()?`Con ${cupon.pct}% dcto.`:n<DESC_DESDE?`${DESC_DESDE-n} más: 10% dcto.`:"Con 10% dcto.";
+  document.getElementById("cartbar").classList.toggle("fuera",!n||pedirVisible);
 }
-render();
 
-const toast=document.getElementById("toast");
+/* ====== Pedido en la página ======
+   Si el servidor responde, se elige el día y se confirma aquí. Si no, queda el pedido por Instagram. */
+const contacto=$("contacto"),correo=$("correo"),promos=$("promos"),toast=$("toast"),confirmar=$("confirmar");
+/* `mal`: es un error, y va en rojo como los avisos junto a los campos */
+function decir(t,mal=false){const e=$("toast");if(e.textContent!==t)e.textContent=t;e.classList.toggle("mal",mal);if(mal&&t)e.scrollIntoView({block:"nearest"})}
+const fechaLarga=f=>new Intl.DateTimeFormat("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T12:00:00Z"));
+const hh=h=>String(h).padStart(2,"0")+":00";
+const parteDia=(f,o)=>new Intl.DateTimeFormat("es-CL",{...o,timeZone:"UTC"}).format(new Date(f+"T12:00:00Z")).replace(".","");
+function ponerModo(m){
+  modo=m;decir("");
+  document.querySelectorAll("[data-modo]").forEach(e=>e.hidden=e.dataset.modo!==m);
+  $("volverWeb").hidden=!dias.length;
+  ponerTarjeta();
+  render();
+}
+/* La tarjeta se paga al confirmar en la página, así que por Instagram no se ofrece */
+let tarjeta=false,plazo=null;
+const horas=()=>plazo===1?"1 hora":plazo+" horas";
+/* Lo mismo que calcula `limite` en api/_lib/db.mjs: de madrugada se alarga, y el día de la entrega se hornea a las 08:00 */
+function textoPlazo(){
+  const [dia,h]=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).format(new Date(Date.now()+plazo*36e5)).split(" ");
+  const tope=fecha&&dia>=fecha?"08:00":Number(h.slice(0,2))<10?"10:00":"";
+  return tope?`Tienes hasta las ${tope} de la mañana para transferir.`:`Tienes ${horas()} para transferir después de confirmar.`;
+}
+function ponerPlazo(){
+  const conTarjeta=pago.value==="Tarjeta";
+  $("plazoNota").hidden=modo!=="web"||!(conTarjeta||plazo);
+  /* Los 15 minutos son PARA_PAGAR, en api/_lib/pago.mjs */
+  $("plazoNota").textContent=conTarjeta?"Después pasas al sitio de SumUp para pagar. Guardamos tus galletas 15 minutos mientras lo haces.":plazo?textoPlazo():"";
+}
+let pagoGuardado="";
+function ponerTarjeta(){
+  const va=tarjeta&&modo==="web";
+  $("pagoTarjeta").hidden=!va;
+  if(!va&&pago.value==="Tarjeta")pago.value="Transferencia";
+  if(va&&pagoGuardado){pago.value=pagoGuardado;pagoGuardado=""}
+  $("faqTarjeta").hidden=!tarjeta;
+  $("faqPlazo").hidden=!plazo;$("faqPlazo").textContent=`Si pagas por transferencia, tienes ${horas()} para hacerla. Si pides de noche, tienes hasta la mañana. Te decimos la hora exacta al confirmar.`;
+  ponerPlazo();
+}
+const textoConfirmar=()=>pago.value==="Tarjeta"?"Ir a pagar":"Confirmar pedido";
+const marca=document.createElement("div");marca.className="marca";
+function marcarDia(desliza){
+  const e=fecha&&$("d-"+fecha)?.parentElement;
+  if(!e?.offsetWidth){marca.classList.remove("ver");return}
+  /* Si no había ninguno elegido, aparece en su lugar en vez de venir desde otro */
+  const salta=!desliza||!marca.classList.contains("ver");
+  if(salta)marca.style.transition="opacity .2s";
+  Object.assign(marca.style,{width:e.offsetWidth+"px",height:e.offsetHeight+"px",transform:`translate(${e.offsetLeft}px,${e.offsetTop}px)`});
+  if(salta){marca.offsetWidth;marca.style.transition=""}
+  marca.classList.add("ver");
+}
+new ResizeObserver(()=>marcarDia(false)).observe(document.getElementById("dias"));
+new ResizeObserver(([e])=>e.target.style.setProperty("--alto",e.target.offsetHeight+"px")).observe($("resumen"));
+function pintarDias(n){
+  if(!dias.length)return;
+  const cabe=d=>d.libre>0&&d.libre>=n;
+  if(fecha&&!dias.some(d=>d.fecha===fecha&&cabe(d))){fecha="";ponerPlazo()}
+  const firma=JSON.stringify([dias,n]);
+  if(firma===diasFirma){dias.forEach(d=>$("d-"+d.fecha).checked=d.fecha===fecha);marcarDia(true);return}
+  diasFirma=firma;
+  const fila=$("dias"),x=fila.scrollLeft,foco=document.activeElement?.name==="dia";
+  fila.innerHTML=dias.map(d=>`<div class="dia"><input type="radio" name="dia" id="d-${d.fecha}" value="${d.fecha}"${d.fecha===fecha?" checked":""}${cabe(d)?"":" disabled"}><label for="d-${d.fecha}"><span>${parteDia(d.fecha,{weekday:"short"})}</span><b>${Number(d.fecha.slice(8))}</b><span>${d.cerrado?"Cerrado":!d.libre?"Agotado":d.libre<=12?(d.libre===1?"Queda 1":"Quedan "+d.libre):parteDia(d.fecha,{month:"short"})}</span></label></div>`).join("");
+  fila.append(marca);marcarDia(false);
+  fila.scrollLeft=x;
+  if(foco)fila.querySelector(":checked")?.focus({preventScroll:true});
+}
+/* ---- WhatsApp para consultas: el número se escribe en el panel, y sin él no aparece nada ---- */
+let wsp="";
+const wspLink=t=>`https://wa.me/${wsp}?text=${encodeURIComponent(t)}`;
+function ponerWsp(w){
+  wsp=/^\+569\d{8}$/.test(w?.numero)?w.numero.slice(1):"";
+  document.querySelectorAll("[data-wsp]").forEach(e=>e.hidden=!wsp);
+  document.querySelectorAll(".wsp[data-texto]").forEach(a=>{if(wsp)a.href=wspLink(a.dataset.texto);else a.removeAttribute("href")});
+  $("wspHorario").textContent=wsp&&w.horario?`Horario: ${w.horario.replace(/\.$/,"")}.`:"";
+}
+/* ---- envío según la distancia ---- */
+const lugar=()=>({direccion:direccion.value.replace(/\s+/g," ").trim(),comuna:entrega.value});
+let tEnvio;
+function pintarEnvio(calculando){
+  const ve=$("veNota");ve.hidden=!calculando&&!cot;
+  for(const e of [$("envioNota"),ve])if(!e.hidden||e!==ve)escribirEnvio(e,calculando);
+}
+function escribirEnvio(e,calculando){
+  /* El mensaje se arma al tocar, con lo que haya en el pedido en ese momento */
+  const escribir=`<span class="comunas">${wsp?`<a data-lejos="wsp" href="${wspLink("Hola")}" target="_blank" rel="noopener">WhatsApp</a>`:""}<a data-lejos="ig" href="https://ig.me/m/${IG}" target="_blank" rel="noopener">Instagram</a></span><small class="lejos-listo"></small>`;
+  const botones=`<span class="comunas" role="group" aria-label="Comuna">${COMUNAS.map(c=>`<button type="button" data-comuna="${c}" aria-pressed="${comuna()===c}">${c}</button>`).join("")}</span>`,aqui=e.id==="envioNota";
+  if(!tramos){e.hidden=!aqui||!cargado;if(aqui)e.innerHTML="¿En qué comuna recibes?"+botones;return}
+  if(aqui)e.hidden=false;
+  e.innerHTML=calculando?"Calculando tu envío…":!cot?"Escribe tu dirección y te mostramos el valor del envío.":{
+    ok:()=>`<b>Envío a ${cot.comuna}: ${clp(cot.precio)}</b><small>Hasta ${String(cot.hasta).replace(".",",")} km · <span class="ubicada"></span></small>${cot.sin_numero?`<span class="sin-numero">${/\d/.test(cot.escrita)?"Encontramos la calle, pero no el número. Revísalo. Si está bien, sigue igual.":"Falta el número. Agrégalo para que lleguemos bien."}</span>`:""}<button type="button" class="otra-comuna" data-comuna="${COMUNAS.find(c=>c!==cot.comuna)}">¿Es en ${COMUNAS.find(c=>c!==cot.comuna)}?</button>`,
+    elegir:()=>`Esa calle está en las dos comunas. ¿Cuál es la tuya?${botones}`,
+    fuera:()=>`<b class="lejos-titulo">Coordinemos tu entrega</b>${cot.ciudad?`<span class="ubicada"></span> queda`:`Esa dirección queda a más de ${String(cot.maximo).replace(".",",")} km,`} fuera de nuestro reparto habitual. Escríbenos y vemos contigo si podemos enviarte y cuánto cuesta. El mensaje ya lleva tu dirección${calc().n?" y tus galletas":""}.${escribir}`,
+    no_ubicada:()=>`No encontramos esa dirección${dicha?" en "+dicha:""}. Revisa la calle y el número, y si es en otra ciudad, agrégala. ${aqui?"Si está bien, elige tu comuna y confirma así: te escribiremos con el valor del envío."+botones:""}`,
+    sin_mapa:()=>aqui?"No pudimos calcular tu envío. Elige tu comuna y confirma igual: te escribiremos con el valor."+botones:"No pudimos calcularlo ahora. Mira la tabla o inténtalo en un momento."
+  }[cot.estado]();
+  const u=!calculando&&e.querySelector(".ubicada");if(u)u.textContent=cot.direccion||cot.ciudad;
+}
+async function cotizar(){
+  clearTimeout(tEnvio);
+  const l=lugar(),k=JSON.stringify(l);
+  if(!tramos||l.direccion.length<5){cot=null;pintarEnvio();render();return}
+  if(!cotizaciones.has(k)){
+    cot=null;pintarEnvio(true);render();
+    cotizaciones.set(k,(async()=>{
+      try{const r=await fetch("api/envio",{method:"POST",headers:{"content-type":"application/json"},body:k});if(r.ok)return await r.json()}catch(e){}
+      cotizaciones.delete(k);return {estado:"sin_mapa"};
+    })());
+  }
+  const c=await cotizaciones.get(k);
+  if(k!==JSON.stringify(lugar()))return;
+  cot=c.sin_numero?{...c,escrita:l.direccion}:c;pintarEnvio();render();
+}
+/* Fuera del reparto: se coordina por interno, con un mensaje que ya dice adónde y qué */
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-lejos]");if(!a)return;
+  const pide=PRODUCTS.filter(p=>cart[p.id]).map(p=>`${cart[p.id]} ${p.name}`).join(", ");
+  const t=`Hola, quiero ${pide?"hacer un pedido":"saber si pueden enviarme galletas"} a una dirección fuera de su reparto.\nDirección: ${lugar().direccion}${pide?"\nGalletas: "+pide:""}\n¿Podemos coordinar la entrega?`;
+  if(a.dataset.lejos==="wsp"){a.href=wspLink(t);return}
+  const nota=a.closest(".envio-nota").querySelector(".lejos-listo");
+  try{navigator.clipboard.writeText(t).then(()=>nota.textContent="Copiamos tu mensaje. Pégalo en el chat de Instagram.",()=>{})}catch(x){}
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-comuna]");if(!b)return;
+  const nota=b.closest(".envio-nota");
+  entrega.value=b.dataset.comuna;guardarDatos();limpiarFalta("comuna");cotizar();
+  /* El botón se vuelve a dibujar: el foco queda en el recuadro */
+  nota.focus({preventScroll:true});
+});
+direccion.addEventListener("input",()=>{clearTimeout(tEnvio);cot=null;dicha="";pintarEnvio();render();if(/\d/.test(direccion.value))tEnvio=setTimeout(cotizar,1200)});
+direccion.addEventListener("change",cotizar);
+/* Para saber el envío sin armar un pedido: la dirección queda puesta para cuando lo armen */
+$("verEnvio").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("veDireccion").value.trim(),nota=$("veNota");
+  if(v.length<5){nota.hidden=false;nota.textContent="Escribe tu calle y número.";$("veDireccion").focus();return}
+  if(direccion.value.trim()!==v)dicha="";
+  direccion.value=v;guardarDatos();cotizar();
+});
+$("veDireccion").addEventListener("input",()=>{if(cot){cot=null;pintarEnvio();render()}$("veNota").hidden=true});
+/* Con el envío ya calculado, la tabla de tramos sobra */
+function pintarTramos(envio){
+  const vacio=envio===null&&!calc().n;
+  $("tramos").hidden=!tramos||envio!==null||vacio&&cot?.estado==="ok";
+  /* Con galletas elegidas, la dirección se escribe en el pedido */
+  if($("verEnvio").hidden!==(!tramos||!vacio)){$("verEnvio").hidden=!tramos||!vacio;$("veDireccion").value=direccion.value}
+  $("tramosTexto").textContent=envio!==null?`El envío a tu dirección cuesta ${clp(envio)} y ya está en tu total.`:"El envío se suma a tu total según la distancia"+($("tramos").hidden?".":":");
+}
+function ponerTramos(t){
+  const cambio=JSON.stringify(t)!==JSON.stringify(tramos);
+  tramos=t;
+  document.querySelectorAll("[data-envio]").forEach(e=>e.hidden=(e.dataset.envio==="tramos")!==Boolean(t));
+  if(!cambio)return;
+  if(t){$("tramos").innerHTML=t.map(x=>`<li><span>Hasta ${String(x.hasta).replace(".",",")} km</span><b>${clp(x.precio)}</b></li>`).join("");$("maximoKm").textContent=String(t.at(-1).hasta).replace(".",",")}
+  cotizaciones.clear();cotizar();
+}
+
+/* ---- cuenta con correo ---- */
+let cuenta=null;
+async function pedirCuenta(metodo,cuerpo){
+  const r=await fetch("api/cuenta",{method:metodo,cache:"no-store",headers:cuerpo?{"content-type":"application/json"}:{},body:cuerpo?JSON.stringify(cuerpo):undefined});
+  const d=await r.json();if(!r.ok)throw new Error(d.error);return d;
+}
+function ponerCuenta(c,pisar){
+  cuenta=c;
+  $("cuentaAbrir").hidden=!!c;$("cuentaDentro").hidden=!c;correo.readOnly=!!c;$("quizas").textContent="";
+  if(c){
+    $("cuentaForm").hidden=true;$("cuentaNombre").textContent=c.nombre.split(" ")[0];
+    const vacia=!direccion.value;
+    [[nombre,c.nombre],[contacto,c.contacto],[direccion,c.direccion]].forEach(([el,v])=>{if(pisar||!el.value)el.value=v});
+    /* La referencia es de esa dirección: no se mezcla con otra ya escrita */
+    if(pisar||vacia){entrega.value=c.comuna;referencia.value=c.referencia}
+    correo.value=c.correo;promos.checked=c.promos;cotizar();
+  }
+  try{c?localStorage.setItem("mrb-cuenta","1"):localStorage.removeItem("mrb-cuenta")}catch(e){}
+}
+function pasoCuenta(n){$("paso1").hidden=n!==1;$("paso2").hidden=n!==2;$("cuentaBoton").textContent=n===1?"Enviarme un código":"Entrar";$(n===1?"cCorreo":"cCodigo").focus()}
+$("cuentaAbrir").addEventListener("click",()=>{const f=$("cuentaForm");f.hidden=!f.hidden;$("cuentaAbrir").setAttribute("aria-expanded",String(!f.hidden));$("cuentaToast").textContent="";if(!f.hidden){$("cCorreo").value||=correo.value;$("cCodigo").value="";pasoCuenta(1)}});
+$("cuentaForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const b=$("cuentaBoton"),t=$("cuentaToast"),m=$("cCorreo").value.trim();if(b.disabled)return;
+  b.disabled=true;t.textContent="";
+  try{
+    if($("paso2").hidden){await pedirCuenta("POST",{accion:"codigo",correo:m});pasoCuenta(2);t.textContent=`Si ya pediste con ${m}, te llegó un código. Revisa también el correo no deseado.`}
+    else{ponerCuenta((await pedirCuenta("POST",{accion:"entrar",correo:m,codigo:$("cCodigo").value})).cuenta,true);$("cuentaSalir").focus()}
+  }catch(x){t.textContent=x.message||"Sin conexión. Inténtalo de nuevo."}
+  b.disabled=false;
+});
+$("cuentaSalir").addEventListener("click",async()=>{
+  try{await pedirCuenta("DELETE")}catch(e){return}
+  ponerCuenta(null);[nombre,contacto,direccion,referencia,correo].forEach(el=>el.value="");promos.checked=false;olvidarDatos();$("cuentaAbrir").setAttribute("aria-expanded","false");cotizar();$("cuentaAbrir").focus();
+});
+let buscoCuenta=false;
+function activarCuentas(si){
+  $("cuenta").hidden=!si;
+  if(!si||buscoCuenta)return;buscoCuenta=true;
+  let antes=null;try{antes=localStorage.getItem("mrb-cuenta")}catch(e){}
+  if(antes)pedirCuenta("GET").then(d=>ponerCuenta(d.cuenta)).catch(()=>{});
+}
+
+$("dias").addEventListener("change",e=>{fecha=e.target.value;ponerPlazo();render()});
+/* ---- lo escrito no se pierde si la página se recarga: queda en la pestaña, hasta cerrarla o confirmar ---- */
+const ESCRITOS=[nombre,direccion,referencia,cuando,correo,contacto,entrega,suCodigo];
+function guardarDatos(){try{sessionStorage.setItem("mrb-datos",JSON.stringify({campos:ESCRITOS.map(e=>e.value),fecha,pago:pago.value,promos:promos.checked}))}catch(e){}}
+function olvidarDatos(){try{sessionStorage.removeItem("mrb-datos")}catch(e){}}
+["input","change"].forEach(t=>$("armar").addEventListener(t,guardarDatos));
+try{const g=JSON.parse(sessionStorage.getItem("mrb-datos"));
+  if(g){ESCRITOS.forEach((e,i)=>{if(g.campos[i])e.value=g.campos[i]});fecha=g.fecha;promos.checked=g.promos;pagoGuardado=g.pago}}catch(e){}
+/* El enlace que se manda con cada código lo deja puesto */
+{const u=new URL(location),c=u.searchParams.get("codigo");if(c){porRevisar=c.slice(0,20);u.searchParams.delete("codigo");history.replaceState(null,"",u);guardarDatos()}}
+async function cargarDias(){
+  try{
+    const r=await fetch("api/disponibilidad",{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    dias=d.dias;
+    document.querySelectorAll(".salida").forEach(e=>e.textContent=hh(d.salida));
+    document.querySelectorAll(".reparto").forEach(e=>e.textContent=TIENDA.nombrarDias(d.reparto));
+    stock=d.stock;
+    ponerWsp(d.whatsapp);ponerTramos(d.tramos);activarCuentas(d.cuentas);hayCodigos=d.codigos===true;if(porRevisar&&!cupon&&!porPagar)usarCodigo(porRevisar);tarjeta=d.tarjeta===true;plazo=d.plazo;ponerTarjeta();cargado=true;if(!tramos)pintarEnvio();
+    const menos=[];
+    PRODUCTS.forEach(p=>{
+      const q=tope(p.id),c=$("c-"+p.id);
+      c.classList.toggle("pausada",!q);
+      c.querySelector(".noHay")?.remove();
+      if(q<=12)c.querySelector(".buy").insertAdjacentHTML(q?"beforebegin":"beforeend",`<span class="noHay">${!q?"Agotada por ahora":q===1?"¡Queda 1!":`¡Quedan ${q}!`}</span>`);
+      if((cart[p.id]||0)>q){menos.push(q?`de ${p.name} ${q===1?"queda 1":"quedan "+q}`:`${p.name} se agotó`);if(q)cart[p.id]=q;else delete cart[p.id]}
+    });
+    if(dias.length&&modo==="ig"&&!eligioIg)ponerModo("web");else render();
+    /* Va en “Tu pedido”, que se ve aunque haya quedado vacío */
+    if(menos.length){$("ajuste").textContent=`Ajustamos tu pedido: ${menos.join(", ")}.`;$("ajuste").hidden=false}
+  }catch(e){}
+}
+document.querySelectorAll("[data-cambiar]").forEach(b=>b.addEventListener("click",()=>{eligioIg=b.dataset.cambiar==="ig";ponerModo(b.dataset.cambiar)}));
+
+/* El aviso va junto a lo que falta: al final quedaría fuera de la pantalla */
+const CAMPOS={nombre,correo,contacto,direccion,comuna:$("envioNota"),dia:$("dias"),pedido:$("tuPedido")};
+function limpiarFalta(donde){
+  (donde?[donde]:Object.keys(CAMPOS)).forEach(d=>{
+    $("falta-"+d)?.remove();
+    if(CAMPOS[d].matches("input")){CAMPOS[d].removeAttribute("aria-invalid");CAMPOS[d].removeAttribute("aria-errormessage")}
+  });
+}
+function marcarFalta(donde,texto,alerta){
+  const e=CAMPOS[donde],p=document.createElement("p");
+  p.className="falta";p.id="falta-"+donde;if(alerta)p.role="alert";
+  e.after(p);p.textContent=texto;
+  if(e.matches("input")){e.setAttribute("aria-invalid","true");e.setAttribute("aria-errormessage",p.id)}
+}
+/* Marca todo lo que falta de una vez y lleva a lo primero */
+function avisarEn(...avisos){
+  limpiarFalta();decir("");
+  avisos.forEach(([donde,texto],i)=>marcarFalta(donde,texto,!i));
+  const [donde]=avisos[0],e=CAMPOS[donde];
+  (donde==="dia"?e.querySelector("input:not(:disabled)"):donde==="comuna"?e.querySelector("button"):e)?.focus({preventScroll:true});$("falta-"+donde).scrollIntoView({block:"center"});
+}
+["input","change"].forEach(t=>$("pedir").addEventListener(t,e=>{const d=e.target.name==="dia"?"dia":e.target.id;if(CAMPOS[d])limpiarFalta(d)}));
+/* Lo que está mal escrito, no lo que falta: eso se dice al confirmar */
+const malEscrito={
+  direccion(){const c=lugar().direccion;return c&&tramos&&c.length<5?"Escribe tu dirección completa: calle y número.":""},
+  correo(){return correo.value.trim()&&!correo.validity.valid?"Ese correo está incompleto. Ejemplo: nombre@correo.cl":""}
+};
+/* Un dominio casi igual a uno conocido suele ser un error de tipeo. Se ofrece el correcto, sin obligar */
+const DOMINIOS=["gmail.com","hotmail.com","outlook.com","icloud.com","yahoo.com","live.com","hotmail.cl","outlook.cl","live.cl","yahoo.es","hotmail.es","outlook.es","mail.com","email.com","ymail.com","me.com","mac.com","msn.com","gmx.com"];
+function unaLetra(a,b){
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const x=a.slice(i),y=b.slice(i);
+  return x.slice(1)===y||y.slice(1)===x||x.slice(1)===y.slice(1)||x.length>1&&x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2);
+}
+function correoProbable(mail){
+  const k=mail.lastIndexOf("@"),d=mail.slice(k+1).toLowerCase();
+  if(k<1||DOMINIOS.includes(d))return "";
+  const bien=d.startsWith("gmail.")?"gmail.com":DOMINIOS.slice(0,12).find(x=>unaLetra(d,x));
+  return bien?mail.slice(0,k+1)+bien:"";
+}
+let correoVisto="";
+function ofrecerCorreo(){
+  const mail=correo.value.trim(),otro=correo.readOnly||!correo.validity.valid?"":correoProbable(mail);
+  $("quizas").textContent="";
+  if(!otro)return false;
+  const b=document.createElement("button");b.type="button";b.textContent=otro;
+  b.addEventListener("click",()=>{correo.value=otro;$("quizas").textContent="";decir("");guardarDatos();correo.focus({preventScroll:true})});
+  $("quizas").append("¿Quisiste escribir ",b,"?");
+  const nuevo=correoVisto!==mail;correoVisto=mail;return nuevo;
+}
+correo.addEventListener("input",()=>{$("quizas").textContent="";decir("")});
+/* Con una pausa: si alguien pasa directo a tocar un botón, el aviso no se lo mueve */
+Object.keys(malEscrito).forEach(d=>CAMPOS[d].addEventListener("blur",()=>setTimeout(()=>{
+  if(enviando||document.activeElement===CAMPOS[d]||$("falta-"+d))return;
+  const texto=malEscrito[d]();if(texto)marcarFalta(d,texto,true);else if(d==="correo")ofrecerCorreo();
+},250)));
+
+let intento={};
+const FALTA_COMUNA="Elige si es en La Serena o en Coquimbo.";
+confirmar.addEventListener("click",async()=>{
+  if(enviando)return;
+  const {n}=calc();
+  const calle=lugar().direccion,mail=correo.value.trim(),mal={direccion:malEscrito.direccion(),correo:malEscrito.correo()};
+  const falta=[[n>=MINIMO,"pedido",`El pedido mínimo es de ${MINIMO} galletas.`],[n<=TIENDA.MAXIMO,"pedido",`En la página se piden hasta ${TIENDA.MAXIMO} galletas. Para más, escríbenos por Instagram.`],[fecha,"dia","Elige el día de entrega."],
+    [calle&&!mal.direccion,"direccion",mal.direccion||"Falta tu dirección."],[comuna()||!calle||mal.direccion||tramos&&(!cot||cot.estado==="fuera"),"comuna",FALTA_COMUNA],[nombre.value.trim(),"nombre","Falta tu nombre."],
+    [mail&&!mal.correo,"correo",mal.correo||"Falta tu correo."],[contacto.value.trim(),"contacto","Falta tu Instagram o celular."]].filter(x=>!x[0]).map(x=>x.slice(1));
+  if(falta.length){avisarEn(...falta);return}
+  limpiarFalta();
+  /* A ese correo llegan los datos para pagar: se pregunta una vez, y si está bien se confirma igual */
+  if(ofrecerCorreo()){decir("Revisa tu correo. Si está bien escrito, confirma de nuevo.",true);$("quizas").scrollIntoView({block:"center"});return}
+  if(tramos&&!cot){
+    /* nadie confirma sin haber visto el total con su envío */
+    decir("Calculando tu envío…");await cotizar();
+    if(cot?.estado==="ok"){decir(`Sumamos el envío: tu total es ${clp(calc().total)}. Toca “${textoConfirmar()}” para seguir.`);return}
+    if(cot?.estado!=="fuera"&&!comuna()){avisarEn(["comuna",FALTA_COMUNA]);return}
+    if(cot?.estado!=="fuera"){decir("No pudimos calcular tu envío. Revisa la dirección, o confirma igual y te escribiremos con el valor.",true);return}
+  }
+  if(cot?.estado==="fuera"){avisarEn(["direccion","Queda fuera de nuestro reparto. Escríbenos para coordinarlo."]);return}
+  const {total,conCodigo}=calc();
+  const datos={items:{...cart},total,codigo:conCodigo?cupon.codigo:undefined,fecha,nombre:nombre.value,correo:correo.value.trim(),promos:promos.checked,contacto:contacto.value,...lugar(),comuna:comuna(),referencia:referencia.value.trim(),cotizacion:cot?.cotizacion,pago:pago.value};
+  /* misma clave al reintentar el mismo pedido: así no se duplica */
+  const firma=JSON.stringify(datos);
+  if(intento.firma!==firma)intento={firma,clave:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")};
+  cerrarDeshacer();enviando=true;confirmar.textContent="Enviando…";decir("");render();
+  let campo,error="No pudimos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo.";
+  try{
+    const r=await fetch("api/pedidos",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...datos,clave:intento.clave})});
+    const d=await r.json();
+    if(r.ok&&d.pagar){
+      try{localStorage.setItem("mrb-pago",JSON.stringify({...datos,clave:intento.clave}))}catch(e){}
+      location.href=d.pagar;return;
+    }
+    if(r.ok){error="";intento={};cupon=null;olvidarDatos();Object.assign(d,queYDonde(datos));try{localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
+      for(const k in cart)delete cart[k];mostrarListo(d,true)}
+    else{error=d.error||error;campo=d.campo;
+      /* el servidor soltó ese pedido: el próximo intento es uno nuevo */
+      if(r.status===409||r.status===502)intento={};
+      if(r.status===409){await cargarDias();cotizaciones.clear();await cotizar()}}
+  }catch(e){}
+  enviando=false;render();
+  if(campo==="codigo"){
+    /* Ya no sirve: se quita, y se confirma de nuevo viendo el total sin él */
+    quitarCodigo(error);$("codigoCaja").scrollIntoView({block:"center"});decir(`Quitamos tu código y tu total ahora es ${clp(calc().total)}. Confirma de nuevo si estás de acuerdo.`,true);
+  }else if(CAMPOS[campo])avisarEn([campo,error]);else decir(error,Boolean(error));
+});
+/* Lo que se pidió y adónde va, para que se pueda revisar en la confirmación */
+const queYDonde=g=>({items:g.items,lugar:g.direccion?[g.direccion,g.referencia,g.comuna].filter(Boolean).join(", "):""});
+const sabores=d=>PRODUCTS.filter(p=>d.items?.[p.id]).map(p=>`${d.items[p.id]} ${p.name}`).join(", ")||gal(d.galletas);
+function ponerTitulo(){$("pedirTitulo").hidden=!($("listo").hidden&&$("pagando").hidden)}
+function mostrarListo(d,enfocar){
+  const conTarjeta=d.pago==="Tarjeta",transfiere=d.pago==="Transferencia",cuenta=d.transferencia||"";
+  $("listoCodigo").textContent=d.codigo;
+  $("listoWsp").dataset.texto=`Hola, tengo una consulta por mi pedido ${d.codigo}.`;if(wsp)$("listoWsp").href=wspLink($("listoWsp").dataset.texto);
+  $("listoDatos").replaceChildren(...[["Entrega",`${fechaLarga(d.fecha)}, desde\u00a0las\u00a0${hh(d.salida)}`],...(d.lugar?[["Dirección",d.lugar]]:[]),["Pedido",sabores(d)],...(d.envio==null?[]:[["Envío",clp(d.envio)]]),["Total",clp(d.total)+(d.envio==null?" + envío":"")]]
+    .flatMap(([a,b])=>[["dt",a],["dd",b]].map(([t,x])=>{const e=document.createElement(t);e.textContent=x;return e})));
+  $("listoPago").textContent=conTarjeta?"Pagado con tarjeta":transfiere?"Paga por transferencia":"Pagas en efectivo al recibir";
+  $("listoCuenta").hidden=!transfiere||!cuenta;$("listoCuenta").textContent=cuenta;
+  $("listoNota").textContent=(d.envioPorConfirmar?"Te escribiremos con el valor del envío. "+(transfiere?"Espera nuestro mensaje para transferir todo junto. ":""):d.envio==null?"El envío lo pagas al recibir. ":"")
+    +(!transfiere?"Te escribiremos para coordinar la entrega."
+    :cuenta?`Escribe ${d.codigo} en el mensaje de la transferencia. Al recibirla, te escribimos para confirmar.`:"Te escribiremos con los datos para transferir.")
+    +(d.copia?" Te enviamos una copia a tu correo.":"")+(d.confirmarNovedades?" Ahí mismo confirma que quieres recibir novedades.":"");
+  $("listoHasta").hidden=!(transfiere&&cuenta&&d.hasta);$("listoHasta").textContent=`Tienes hasta ${d.hasta} para transferir.`;
+  $("copiarCuenta").hidden=!transfiere||!cuenta;
+  $("copiarCuenta").onclick=()=>{const ok=()=>$("listoToast").textContent="Datos copiados.",no=()=>$("listoToast").textContent="No se pudo copiar. Mantén presionado el texto para seleccionarlo.";
+    try{navigator.clipboard.writeText(`${cuenta}\nMonto: ${clp(d.total)}\nMensaje: ${d.codigo}`).then(ok,no)}catch(e){no()}};
+  $("listo").hidden=false;$("armar").hidden=true;ponerTitulo();
+  if(enfocar){$("listoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView()}
+}
+/* ---- vuelta desde la página de pago ---- */
+let porPagar=null,preguntando=false;
+/* Con un pago pendiente el pedido no se cambia: primero hay que terminarlo o soltarlo */
+function pagoAbierto(){
+  if(!porPagar)return false;
+  $("pagandoNota").textContent="Para cambiar tu pedido, primero termina este pago o toca “Volver a mi pedido”.";
+  $("pagandoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView();
+  return true;
+}
+/* Una consulta a la vez: dos toques seguidos no la repiten */
+async function deAUna(fn){
+  if(preguntando||!porPagar)return;
+  const bs=[$("pagandoRevisar"),$("pagandoSoltar")];
+  preguntando=true;bs.forEach(b=>b.disabled=true);
+  try{await fn()}finally{preguntando=false;bs.forEach(b=>b.disabled=false)}
+}
+function verPagando(si){$("pagando").hidden=!si;$("armar").hidden=si;if(si)$("listo").hidden=true;ponerTitulo()}
+function terminarPago(d){
+  Object.assign(d,queYDonde(porPagar));porPagar=null;intento={};cupon=null;porRevisar="";olvidarDatos();
+  try{localStorage.removeItem("mrb-pago");localStorage.setItem("mrb-pedido",JSON.stringify(d))}catch(e){}
+  for(const k in cart)delete cart[k];
+  verPagando(false);render();mostrarListo(d,true);
+}
+/* Las galletas vuelven al carrito, porque estaban reservadas para este pago */
+async function volverAlPedido(aviso){
+  if(!porPagar)return;
+  for(const k in cart)delete cart[k];Object.assign(cart,porPagar.items);
+  const g=porPagar;
+  porPagar=null;intento={};try{localStorage.removeItem("mrb-pago")}catch(e){}
+  verPagando(false);
+  /* El navegador puede haber borrado lo que estaba escrito */
+  if(g.fecha){nombre.value=g.nombre;correo.value=g.correo;contacto.value=g.contacto;direccion.value=g.direccion;referencia.value=g.referencia||"";entrega.value=g.comuna;promos.checked=g.promos;fecha=g.fecha}
+  /* Recién ahora su código vuelve a estar libre */
+  porRevisar="";await cargarDias();if(g.codigo&&!cupon)await usarCodigo(g.codigo);
+  if(!$("pagoTarjeta").hidden){pago.value="Tarjeta";ponerPlazo()}
+  await cotizar();render();decir(aviso,Boolean(aviso));
+  $("tuPedido").focus({preventScroll:true});$("pedir").scrollIntoView();
+}
+async function preguntarPago(cuerpo){
+  const r=await fetch(cuerpo?"api/pago":"api/pago?clave="+porPagar.clave,cuerpo?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(cuerpo)}:{cache:"no-store"});
+  if(r.status===404)return {resultado:"soltado"};
+  if(!r.ok)throw 0;
+  return r.json();
+}
+const revisarPago=()=>deAUna(async()=>{
+  verPagando(true);$("pagandoNota").textContent="Revisando tu pago…";$("pagandoIr").hidden=true;
+  $("pagandoTitulo").focus({preventScroll:true});$("pedir").scrollIntoView();
+  try{
+    const r=await preguntarPago();
+    if(r.resultado==="pagado")return terminarPago(r.pedido);
+    if(r.resultado==="soltado")return volverAlPedido("El pago no se completó y no te cobramos. Tu pedido sigue aquí para que lo intentes de nuevo.");
+    $("pagandoNota").textContent=(r.rechazado?"La tarjeta fue rechazada. Puedes probar con otra. ":"Todavía no vemos tu pago. ")+"Guardamos tus galletas por unos minutos.";
+    if(r.url){$("pagandoIr").href=r.url;$("pagandoIr").hidden=false}
+  }catch(e){$("pagandoNota").textContent="No pudimos revisar tu pago. Si ya pagaste, no pagues otra vez: espera un momento y toca “Ya pagué, revisar”."}
+});
+$("pagandoRevisar").addEventListener("click",revisarPago);
+$("pagandoSoltar").addEventListener("click",()=>deAUna(async()=>{
+  $("pagandoNota").textContent="Un momento…";
+  try{
+    const r=await preguntarPago({accion:"soltar",clave:porPagar.clave});
+    if(r.resultado==="pagado")terminarPago(r.pedido);else await volverAlPedido("");
+  }catch(e){$("pagandoNota").textContent="No pudimos cerrar el pago. Revisa tu conexión e inténtalo de nuevo."}
+}));
+function volverDePagar(){
+  enviando=false;
+  const u=new URL(location),clave=u.searchParams.get("pago");
+  let g=null;try{g=JSON.parse(localStorage.getItem("mrb-pago"))}catch(e){}
+  if(clave){u.searchParams.delete("pago");history.replaceState(null,"",u)}
+  if(clave&&/^[\w-]{16,64}$/.test(clave)&&g?.clave!==clave)g={clave,items:{...cart}};
+  if(!g?.clave)return false;
+  porPagar=g;revisarPago();return true;
+}
+/* Volver atrás desde SumUp puede mostrar la página tal como quedó */
+addEventListener("pageshow",e=>{if(e.persisted){volverDePagar();render()}});
+/* Agregar galletas después de confirmar empieza un pedido nuevo */
+function otroPedido(){
+  if($("listo").hidden)return;
+  $("listo").hidden=true;$("armar").hidden=false;ponerTitulo();$("listoToast").textContent="";fecha="";cargarDias();
+}
+$("otro").addEventListener("click",()=>{
+  try{localStorage.removeItem("mrb-pedido")}catch(e){}
+  otroPedido();$("tuPedido").focus();
+});
+render();
+cargarDias();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!enviando)cargarDias()});
+/* La última confirmación se vuelve a mostrar solo si no hay un pedido nuevo en el carrito */
+try{const d=volverDePagar()?null:JSON.parse(localStorage.getItem("mrb-pedido"));
+  if(d&&d.fecha<new Date(Date.now()-864e5).toISOString().slice(0,10))localStorage.removeItem("mrb-pedido");
+  else if(d&&!calc().n)mostrarListo(d);}catch(e){}
+
 document.getElementById("copy").addEventListener("click",()=>{
   const ta=document.getElementById("msg");
   const {n}=calc();
-  if(n<MINIMO){toast.textContent=`El pedido mínimo es de ${MINIMO} galletas. Te ${MINIMO-n===1?"falta":"faltan"} ${gal(MINIMO-n)}.`;return}
-  const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día y hora"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
-  const ok=()=>toast.textContent="Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":"");
-  const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();toast.textContent="Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram."};
+  if(n<MINIMO){decir(`El pedido mínimo es de ${MINIMO} galletas. Te ${MINIMO-n===1?"falta":"faltan"} ${gal(MINIMO-n)}.`,true);return}
+  const falta=[[nombre,"nombre"],[direccion,"dirección"],[cuando,"día"]].filter(([el])=>!el.value.trim()).map(x=>x[1]);
+  const texto=ta.value,ok=()=>{copiado=texto;if(pintarCopia())return render();decir("Pedido copiado. Abre Instagram y pégalo en un mensaje a @"+IG+"."+(falta.length?" Falta completar: "+falta.join(", ")+".":""))};
+  const fallback=()=>{document.getElementById("msgWrap").open=true;ta.focus();ta.select();decir("Pedido seleccionado. Cópialo y pégalo en un mensaje por Instagram.")};
   try{navigator.clipboard.writeText(ta.value).then(ok,fallback)}catch(e){fallback()}
 });
-document.getElementById("clear").addEventListener("click",()=>{for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");render();document.getElementById("tuPedido").focus()});
+document.querySelectorAll("[data-vaciar]").forEach(b=>b.addEventListener("click",()=>{
+  const campos=[...datosCliente,contacto,correo],eran={...cart},textos=campos.map(e=>e.value),promo=promos.checked;
+  if(calc().n)ofrecerDeshacer("Vaciaste tu pedido.",()=>{
+    PRODUCTS.forEach(p=>{const q=Math.min(eran[p.id]||0,tope(p.id));if(q)cart[p.id]=q});
+    campos.forEach((e,i)=>e.value=textos[i]);promos.checked=promo;guardarDatos();cotizar();
+  });
+  copiado="";$("quizas").textContent="";for(const k in cart)delete cart[k];datosCliente.forEach(el=>el.value="");contacto.value=correo.value="";promos.checked=false;olvidarDatos();if(cuenta)ponerCuenta(cuenta,true);else cotizar();render();document.getElementById("tuPedido").focus()}));
 
 document.querySelectorAll(".ig-handle").forEach(e=>e.textContent="@"+IG);
 document.querySelectorAll(".ig-link").forEach(a=>a.href="https://instagram.com/"+IG);
@@ -611,5 +1414,7 @@ document.querySelectorAll(".ig-dm").forEach(a=>a.href="https://ig.me/m/"+IG);
 document.getElementById("year").textContent=new Date().getFullYear();
 
 </script>
+<script src="bruki-figura.js"></script>
+<script src="bruki.js"></script>
 
 </body></html>

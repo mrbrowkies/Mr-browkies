@@ -12,12 +12,16 @@ const DESTELLOS = ["M1010 180 Q1020.66 251.34 1092 262 Q1020.66 272.66 1010 344 
 const espejo = b => b.map((v, i) => i % 2 ? v : 1200 - v);
 const abajoI = [330, 965, 295, 985, 262, 1015, 240, 1046, 216, 1082], arribaI = [330, 930, 285, 925, 245, 900, 222, 862, 206, 826];
 const abajoD = espejo(abajoI), arribaD = espejo(arribaI), sombreroD = [872, 800, 915, 740, 940, 670, 944, 600, 944, 560];
+// el sombrero del oficial: inclinado 10 grados, sobre la punta y sin tapar los hombros de la gota
+const TALLA = .82, puesto = {sx: 628, sy: 520, sr: 10, talla: TALLA};
+// la mano derecha sujeta siempre la punta del ala, esté donde esté el sombrero
+const toma = (sx, sy, sr, talla = 1) => { const a = sr * Math.PI / 180, u = 334 * talla, v = -4 * talla, x = sx + u * Math.cos(a) - v * Math.sin(a) - 944, y = sy + u * Math.sin(a) + v * Math.cos(a) - 560; return {sx, sy, sr, talla, agarra: 1, brazoD: sombreroD.map((w, i) => i < 2 ? w : w + (i % 2 ? y : x) * (i < 4 ? .3 : i < 6 ? .7 : 1))}; };
 const base = {                   // la pose oficial: se toma el sombrero y guiña
   ojoI: 0, ojoD: 1,              // 1 abierto, 0 guiño
   miraX: 0, miraY: 0,            // -1 a 1
-  brazoI: abajoI, brazoD: sombreroD,
-  agarra: 1,                     // 1: la mano derecha sujeta el ala y se abre el corte
-  sombrero: 1, sx: 640, sy: 478, sr: 10, talla: 1,   // talla: 1 es el tamaño del oficial
+  brazoI: abajoI,
+  ...toma(puesto.sx, puesto.sy, puesto.sr, TALLA),   // agarra 1: la mano derecha sujeta el ala y se abre el corte
+  sombrero: 1,
   botas: 0,                      // -1 caminan a la izquierda, 0 de frente, 1 a la derecha
   lado: 0, alto: 0, estira: 0,
   destellos: 1, sombra: 0
@@ -44,14 +48,9 @@ function dibujar(pose, objeto = "") {
   + (p.destellos > .02 ? `<g fill="${CAFE}" opacity="${n(Math.min(1, p.destellos))}">${DESTELLOS.map(d => `<path d="${d}"/>`).join("")}</g>` : "") + `</g></g>`;
 }
 const entre = (A, B, t) => { const o = {}; for (const k in base) o[k] = mez(A[k] ?? base[k], B[k] ?? base[k], t); return o; };
-// la mano derecha sujeta siempre la punta del ala, esté donde esté el sombrero
-const toma = (sx, sy, sr, talla = 1) => { const a = sr * Math.PI / 180, u = 334 * talla, v = -4 * talla, x = sx + u * Math.cos(a) - v * Math.sin(a) - 944, y = sy + u * Math.sin(a) + v * Math.cos(a) - 560; return {sx, sy, sr, talla, agarra: 1, brazoD: sombreroD.map((w, i) => i < 2 ? w : w + (i % 2 ? y : x) * (i < 4 ? .3 : i < 6 ? .7 : 1))}; };
-// sombrero propuesto: 18% más chico y más abajo, con la inclinación del oficial. Deja ver los hombros de la gota
-const TALLA = .82, puesto = {sx: 628, sy: 520, sr: 10, talla: TALLA};
 const reposo = {ojoI: 1, ojoD: 1, brazoD: abajoD, agarra: 0, ...puesto, destellos: 0};
 const poses = {
   oficial: {}, reposo,
-  guina: toma(628, 520, 10, TALLA),            // la pose oficial con el sombrero propuesto
   toma: {...reposo, ...toma(628, 520, 10, TALLA)},
   saluda: {...toma(672, 398, 20, TALLA), ojoI: 0, ojoD: 1, destellos: 0},
   salta: {...reposo, brazoI: arribaI, brazoD: arribaD, sy: 474},

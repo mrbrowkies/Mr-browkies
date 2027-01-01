@@ -5,7 +5,7 @@ description: "Dibujar a Bruki, la mascota de Mr. Browkies, siempre igual. Usar c
 
 # Bruki, la mascota de Mr. Browkies
 
-Bruki es una gota de chocolate con sombrero bombín y botas oscuras. Es simpático y caballero: saluda levantando el sombrero y guiña un ojo. El dibujo de abajo es el oficial, aprobado el 1 de enero de 2027.
+Bruki es una gota de chocolate con sombrero bombín y botas oscuras. Es simpático y caballero: saluda levantando el sombrero y guiña un ojo. El sombrero es lo que lo hace "Mr.": es parte de su nombre, no un accesorio. El dibujo de abajo es el oficial, aprobado el 1 de enero de 2027, con el sombrero más chico.
 
 **Regla principal:** parte siempre del SVG oficial y cambia solo lo que se pidió. No lo redibujes de memoria ni lo generes con IA de imágenes, porque cambia el personaje.
 
@@ -13,8 +13,8 @@ Bruki es una gota de chocolate con sombrero bombín y botas oscuras. Es simpáti
 
 | Parte | Cómo va |
 |---|---|
-| Cuerpo | Gota de chocolate: redonda abajo, con la punta escondida bajo el sombrero. Cacao `#5A231C`, con un brillo suave a la izquierda |
-| Sombrero | Bombín espresso `#291612`, cinta cacao, ala curvada hacia arriba, inclinado 10 grados |
+| Cuerpo | Gota de chocolate lisa: redonda abajo, con los hombros a la vista y la punta escondida bajo el sombrero. Cacao `#5A231C`, con un brillo suave a la izquierda |
+| Sombrero | Bombín espresso `#291612`, cinta cacao, ala curvada hacia arriba casi del ancho del cuerpo, inclinado 10 grados. Va puesto sobre la punta, sin tapar los hombros |
 | Ojos | Blancos, grandes, pupila espresso con un puntito de brillo. El guiño es un arco blanco |
 | Boca | No tiene. La expresión va en los ojos, los brazos y el sombrero |
 | Brazos y manos | Brazos delgados color cacao, manos en forma de anillo |
@@ -29,6 +29,8 @@ Entre las piezas hay un corte fino, sin contornos. Es parte del estilo.
 - **Una línea que separe la suela de la bota, o un corte en el taco.** Tampoco gustó.
 - **Botas que terminen en seco abajo.** Parecen cortadas: la punta y el talón tienen que cerrar redondeados.
 - Cuerpo de bola perfecta. Era la versión antigua de la web.
+- **Puntos, chips o textura en el cuerpo.** Bruki es liso y no es una galleta.
+- **Sombrero más grande o más arriba que el oficial.** Así era antes y parecía en equilibrio. Tampoco más abajo: si tapa los hombros, la gota parece una bola.
 - Contornos, degradados, amarillo fuerte o colores fuera de la marca.
 - Boca, nariz, cejas o dedos, salvo que se pidan.
 
@@ -57,8 +59,11 @@ Responde en español de Chile, con tono cercano, y cuenta en una línea qué cam
 - **Mirada:** mueve la pupila y su brillo juntos, sin salirse del blanco.
 - **Mover una mano:** cambia el final del brazo en `brazos` y el centro del círculo en `manos`. El brazo termina en el borde del anillo, no en su centro.
 - **Mano derecha lejos del sombrero:** mueve también el círculo de la máscara `aire-mano`, o quítala. Si no, queda un hueco en el ala.
+- **En reposo, con los dos brazos abajo:** brazo derecho `M870 965 C905 985 938 1015 960 1046`, mano en `cx="984" cy="1082"`, ojos abiertos, sin destellos y sin la máscara `aire-mano`. El sombrero no se mueve.
+- **De lado, caminando:** las dos botas apuntan al mismo lado. Sepáralas 14 más cada una (498 y 702) para que no se junten en una mancha.
 - **Sostener algo** (galleta, caja, cartel): dibuja el objeto justo antes de `manos`, para que la mano quede por delante. Ejemplo probado con la mano izquierda arriba: brazo `M330 930 C285 925 245 900 222 862`, mano en `cx="206" cy="826"`, galleta con centro en `160 690` y radio 104.
-- **Cambiar la inclinación del sombrero:** usa el mismo `transform` en `sombrero` y en la máscara `aire-sombrero`.
+- **Mover o inclinar el sombrero:** usa el mismo `transform` en `sombrero` y en la máscara `aire-sombrero`, y conserva el `scale(.82)`.
+- **Animarlo:** en el repositorio de Mr. Browkies, `marca/bruki/bruki.js` mueve estas mismas piezas.
 - **Accesorios de temporada:** agrégalos como piezas nuevas, planas y con los colores de la marca. Mantén el bombín, salvo que pidan otro gorro.
 - **Sombra de piso** (solo con fondo blanco): justo después de `</defs>`, `<ellipse cx="600" cy="1384" rx="270" ry="20" fill="#F4E9D8"/>`.
 
@@ -91,17 +96,17 @@ Responde en español de Chile, con tono cercano, y cuenta en una línea qué cam
   </g>
   <clipPath id="recorte-copa"><use href="#copa"/></clipPath>
   <!-- Las máscaras hacen los cortes (aire) entre piezas, transparentes de verdad -->
-  <mask id="aire-sombrero" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1450"><rect width="1200" height="1450" fill="#fff"/><g transform="translate(640 478) rotate(10)" stroke="#000" stroke-width="28" stroke-linejoin="round"><use href="#copa"/><use href="#ala"/></g></mask>
+  <mask id="aire-sombrero" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1450"><rect width="1200" height="1450" fill="#fff"/><g transform="translate(628 520) rotate(10) scale(.82)" stroke="#000" stroke-width="34" stroke-linejoin="round"><use href="#copa"/><use href="#ala"/></g></mask>
   <mask id="aire-cuerpo" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1450"><rect width="1200" height="1450" fill="#fff"/><use href="#cuerpo" stroke="#000" stroke-width="28"/></mask>
-  <mask id="aire-mano" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1450"><rect width="1200" height="1450" fill="#fff"/><circle cx="944" cy="560" r="64"/></mask>
+  <mask id="aire-mano" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1450"><rect width="1200" height="1450" fill="#fff"/><circle cx="898" cy="564" r="64"/></mask>
 </defs>
 <g id="piernas-y-botas" mask="url(#aire-cuerpo)"><use href="#bota" transform="translate(512 0) scale(-1 1)"/><use href="#bota" transform="translate(688 0)"/></g>
-<g id="brazos" mask="url(#aire-cuerpo)" fill="none" stroke="#5A231C" stroke-width="34" stroke-linecap="round"><path d="M872 800 C915 740 940 670 944 600"/><path d="M330 965 C295 985 262 1015 240 1046"/></g>
+<g id="brazos" mask="url(#aire-cuerpo)" fill="none" stroke="#5A231C" stroke-width="34" stroke-linecap="round"><path d="M872 800 C901 741 908 673 898 604"/><path d="M330 965 C295 985 262 1015 240 1046"/></g>
 <g id="cuerpo-pintado" mask="url(#aire-sombrero)"><use href="#cuerpo" fill="#5A231C"/><path d="M372 800 C384 742 410 700 446 664" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="26" stroke-linecap="round"/></g>
 <path id="ojo-guino" d="M428 866 Q488 812 548 866" fill="none" stroke="#fff" stroke-width="27" stroke-linecap="round"/>
 <g id="ojo-abierto"><circle cx="712" cy="850" r="69" fill="#fff"/><circle cx="716" cy="852" r="37" fill="#291612"/><circle cx="730" cy="837" r="11" fill="#fff"/></g>
-<g id="sombrero" mask="url(#aire-mano)"><g transform="translate(640 478) rotate(10)"><use href="#copa" fill="#291612"/><path clip-path="url(#recorte-copa)" d="M-230 -98 C-100 -80 100 -80 230 -98 V10 H-230 Z" fill="#5A231C"/><path d="M-136 -196 C-120 -242 -84 -268 -32 -276" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="20" stroke-linecap="round"/><use href="#ala" fill="#291612"/></g></g>
-<g id="manos" fill="none" stroke="#5A231C" stroke-width="28"><circle cx="944" cy="560" r="36"/><circle cx="216" cy="1082" r="36"/></g>
+<g id="sombrero" mask="url(#aire-mano)"><g transform="translate(628 520) rotate(10) scale(.82)"><use href="#copa" fill="#291612"/><path clip-path="url(#recorte-copa)" d="M-230 -98 C-100 -80 100 -80 230 -98 V10 H-230 Z" fill="#5A231C"/><path d="M-136 -196 C-120 -242 -84 -268 -32 -276" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="20" stroke-linecap="round"/><use href="#ala" fill="#291612"/></g></g>
+<g id="manos" fill="none" stroke="#5A231C" stroke-width="28"><circle cx="898" cy="564" r="36"/><circle cx="216" cy="1082" r="36"/></g>
 <g id="destellos" fill="#5A231C"><path d="M1010 180 Q1020.66 251.34 1092 262 Q1020.66 272.66 1010 344 Q999.34 272.66 928 262 Q999.34 251.34 1010 180 Z"/><path d="M1088 384 Q1092.68 415.32 1124 420 Q1092.68 424.68 1088 456 Q1083.32 424.68 1052 420 Q1083.32 415.32 1088 384 Z"/><path d="M214 514 Q219.98 554.02 260 560 Q219.98 565.98 214 606 Q208.02 565.98 168 560 Q208.02 554.02 214 514 Z"/></g>
 </svg>
 ```

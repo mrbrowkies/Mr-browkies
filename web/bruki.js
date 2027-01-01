@@ -171,7 +171,7 @@ function molestar(cuanto) {                                           // la mole
   const t = ahora(); molestia = Math.min(1, Math.max(0, molestia - (t - tMolestia) / 1000 * .07) + cuanto); tMolestia = t;
   if (!enojado && molestia < .6) return;
   if (!enojado) { enojado = true; ir({ceno: 1}); decir(FRASES.enojo, 2000); }
-  clearTimeout(tCalma); tCalma = setTimeout(calmar, (molestia - .15) / .07 * 1000);
+  clearTimeout(tCalma); tCalma = setTimeout(calmar, 2500 + (molestia - .6) * 5000);   // se le pasa entre 2,5 y 4,5 segundos después de dejarlo tranquilo
 }
 function calmar() { clearTimeout(tCalma); molestia = 0; enojado = false; ir({ceno: 0}); }
 const taimarse = () => { const l = caja.dataset.lado === "der" ? 1 : -1; gesto([[1500, {miraX: l, miraY: -.15, gira: l * 3, sy: 536}]]); };   // mira hacia el borde, dando vuelta la cara
